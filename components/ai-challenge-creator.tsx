@@ -64,21 +64,21 @@ export function AIChallengeCreator() {
   return (
     <div className="w-full max-w-3xl mx-auto px-4">
       <div className="relative">
-        {/* Glow effect on focus */}
+        {/* Glow effect on focus - suave */}
         <div 
-          className={`absolute -inset-1 bg-gradient-to-r from-green-500/15 via-transparent to-green-500/15 rounded-2xl blur-2xl transition-all duration-500 ${
+          className={`absolute -inset-1 bg-gradient-to-r from-green-500/8 via-transparent to-green-500/8 rounded-2xl blur-2xl transition-all duration-500 ${
             isFocused ? 'opacity-100' : 'opacity-0'
           }`} 
         />
 
-        {/* Main input card - Intensidad 100% (segunda ancla visual) */}
-        <div className={`relative bg-secondary/30 backdrop-blur-md border border-green-500/40 rounded-2xl p-2 shadow-2xl transition-all duration-300 ${
-          isFocused ? 'shadow-green-500/20 border-green-500/60' : ''
+        {/* Main input card - suave y relajante para descansar la vista */}
+        <div className={`relative bg-secondary/15 backdrop-blur-sm border border-border/30 rounded-2xl p-2 shadow-lg transition-all duration-400 ${
+          isFocused ? 'shadow-xl border-green-500/25' : ''
         }`}>
-          <div className="bg-background/50 rounded-lg p-8">
+          <div className="bg-background/30 rounded-lg p-8">
             {/* Input and Button wrapper */}
             <div className="flex flex-col gap-4 sm:gap-0 sm:flex-row sm:items-center">
-              {/* Input container - Intensidad 100% */}
+              {/* Input container - suave para descansar */}
               <div className="flex-1 sm:pr-4">
                 <input
                   type="text"
@@ -88,7 +88,7 @@ export function AIChallengeCreator() {
                   onFocus={() => setIsFocused(true)}
                   onBlur={() => setIsFocused(false)}
                   placeholder={displayedPlaceholder}
-                  className="w-full bg-transparent border-0 px-0 py-4 text-foreground placeholder-muted-foreground/60 focus:outline-none text-base transition-all duration-300 font-medium"
+                  className="w-full bg-transparent border-0 px-0 py-4 text-foreground/90 placeholder-muted-foreground/45 focus:outline-none text-base transition-all duration-300"
                 />
               </div>
 

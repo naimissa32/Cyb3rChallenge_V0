@@ -311,25 +311,25 @@ export function HeroSection() {
             Public beta
           </div>
 
-          {/* Train before - Intensidad 85% / Threats arrive - Intensidad 70% */}
+          {/* Train before (degradé blanco-verde) / Threats arrive (blanco) */}
           <h1 className="font-mono text-2xl font-bold tracking-tight sm:text-4xl lg:text-5xl relative leading-relaxed">
             <span className="invisible" aria-hidden="true">
               <span className="text-balance">Train before threats arrive.</span>
             </span>
 
             <span className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-balance text-foreground/85">
+              <span className="text-balance bg-gradient-to-r from-white via-white to-green-500/80 bg-clip-text text-transparent">
                 {displayedText1}
                 {displayedText2 === "" && (
-                  <span className="inline-block w-[2px] h-[0.85em] bg-green-500/85 ml-0.5" style={{animation: 'none'}} />
+                  <span className="inline-block w-[2px] h-[0.85em] bg-green-500/70 ml-0.5" style={{animation: 'none'}} />
                 )}
               </span>
-              <span className="text-balance text-green-500/70">
+              <span className="text-balance text-white">
                 {displayedText2}
                 {displayedText2 !== "" && (
                   <span
-                    className={`inline-block w-[2px] h-[0.85em] bg-green-500/70 ml-0.5`}
-                    style={{opacity: isTypingDone ? 0.5 : 0.7}}
+                    className={`inline-block w-[2px] h-[0.85em] bg-green-500/60 ml-0.5`}
+                    style={{opacity: isTypingDone ? 0.4 : 0.6}}
                   />
                 )}
               </span>
