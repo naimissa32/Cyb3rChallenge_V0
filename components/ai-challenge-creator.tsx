@@ -62,24 +62,24 @@ export function AIChallengeCreator() {
   }
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4">
+    <div className="w-full mx-auto">
       <div className="relative">
-        {/* Glow effect on focus */}
+        {/* Enhanced glow effect on focus */}
         <div 
-          className={`absolute -inset-1 bg-gradient-to-r from-green-500/15 via-transparent to-green-500/15 rounded-2xl blur-2xl transition-all duration-500 ${
+          className={`absolute -inset-2 bg-gradient-to-r from-green-500/25 via-transparent to-green-500/25 rounded-2xl blur-2xl transition-all duration-400 ${
             isFocused ? 'opacity-100' : 'opacity-0'
           }`} 
         />
 
-        {/* Main input card - elevated and prominent */}
-        <div className={`relative bg-secondary/25 backdrop-blur-md border border-border/35 rounded-2xl p-2 shadow-xl transition-all duration-300 ${
-          isFocused ? 'shadow-2xl border-green-500/30 border-opacity-50' : ''
+        {/* Main input card - protagonist */}
+        <div className={`relative bg-secondary/15 backdrop-blur-lg border border-green-500/25 rounded-2xl p-2 shadow-2xl transition-all duration-400 ${
+          isFocused ? 'shadow-green-500/20 border-green-500/40' : ''
         }`}>
-          <div className="bg-background/40 rounded-lg p-8">
+          <div className="bg-background/50 rounded-lg p-8 sm:p-10">
             {/* Input and Button wrapper */}
             <div className="flex flex-col gap-4 sm:gap-0 sm:flex-row sm:items-center">
               {/* Input container */}
-              <div className="flex-1 sm:pr-4">
+              <div className="flex-1 sm:pr-5">
                 <input
                   type="text"
                   value={input}
@@ -88,34 +88,34 @@ export function AIChallengeCreator() {
                   onFocus={() => setIsFocused(true)}
                   onBlur={() => setIsFocused(false)}
                   placeholder={displayedPlaceholder}
-                  className="w-full bg-transparent border-0 px-0 py-4 text-foreground placeholder-muted-foreground/50 focus:outline-none text-base transition-all duration-300"
+                  className="w-full bg-transparent border-0 px-0 py-5 text-foreground placeholder-muted-foreground/50 focus:outline-none text-base sm:text-lg transition-all duration-300 font-mono"
                 />
               </div>
 
-              {/* Button - strategic action */}
+              {/* Button - Generate Challenge */}
               <Button
                 onClick={handleLaunchChallenge}
                 disabled={!input.trim()}
-                className="px-8 py-4 h-auto bg-green-600 hover:bg-green-600/90 text-white font-semibold text-base rounded-lg transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-lg active:scale-95 whitespace-nowrap"
+                className="px-7 py-5 h-auto bg-green-600 hover:bg-green-600/95 text-white font-semibold text-base rounded-lg transition-all duration-300 disabled:opacity-25 disabled:cursor-not-allowed hover:shadow-lg hover:scale-102 active:scale-98 whitespace-nowrap"
               >
-                Launch Challenge
+                Generate Challenge
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
             </div>
 
-            {/* Trust signals */}
-            <div className="mt-5 flex flex-col sm:flex-row gap-4 text-xs text-muted-foreground/70">
+            {/* Micro trust signals */}
+            <div className="mt-6 flex flex-col sm:flex-row gap-5 text-xs text-muted-foreground/60">
               <div className="flex items-center gap-2">
-                <span>⚡</span>
-                <span>Real vulnerabilities ingested daily</span>
+                <span className="text-green-500/60">→</span>
+                <span>Real vulnerabilities daily</span>
               </div>
               <div className="flex items-center gap-2">
-                <span>🔐</span>
-                <span>No infrastructure required</span>
+                <span className="text-green-500/60">→</span>
+                <span>No infrastructure</span>
               </div>
               <div className="flex items-center gap-2">
-                <span>🧠</span>
-                <span>AI-powered threat intelligence</span>
+                <span className="text-green-500/60">→</span>
+                <span>AI threat intelligence</span>
               </div>
             </div>
           </div>
