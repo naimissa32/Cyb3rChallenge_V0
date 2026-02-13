@@ -285,67 +285,77 @@ export function HeroSection() {
   let cumulativePercent = 0
 
   return (
-    <section className="relative overflow-hidden pt-16 pb-20 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-32">
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#1a1a1a_1px,transparent_1px),linear-gradient(to_bottom,#1a1a1a_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-15 [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
+    <section className="relative overflow-hidden">
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#1a1a1a_1px,transparent_1px),linear-gradient(to_bottom,#1a1a1a_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-10 [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
 
       <canvas
         ref={canvasRef}
-        className="absolute inset-0 w-full h-full pointer-events-none opacity-40 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_20%,#000_40%,transparent_100%)]"
+        className="absolute inset-0 w-full h-full pointer-events-none opacity-30 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_20%,#000_40%,transparent_100%)]"
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-4xl text-center">
-          <h2 className="font-mono text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance mb-6 leading-tight">
-            <span className="bg-gradient-to-r from-[#C8F7C8] via-[#A8E6A1] to-[#4CAF50] bg-clip-text text-transparent opacity-85">
+      {/* Hero - 100vh centered */}
+      <div className="relative min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-4xl text-center w-full py-20">
+          {/* Brand Title - Intensity 100% */}
+          <h2 className="font-mono text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-balance mb-4 leading-tight">
+            <span className="bg-gradient-to-r from-[#4CAF50] via-[#45a049] to-[#3d8b40] bg-clip-text text-transparent">
               Cyb3rChallenge
             </span>
           </h2>
 
-          <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-border/40 bg-secondary/30 px-3 py-1 text-xs text-muted-foreground/80 backdrop-blur-sm">
+          {/* Badge - Intensity 70% */}
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-green-500/20 bg-green-500/5 px-3 py-1 text-xs text-green-500/70 backdrop-blur-sm">
             <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-pulse rounded-full bg-green-500 opacity-50" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500/70" />
+              <span className="absolute inline-flex h-full w-full animate-pulse rounded-full bg-green-500 opacity-40" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500/60" />
             </span>
             Public beta
           </div>
 
-          <h1 className="font-mono text-2xl font-bold tracking-tight sm:text-4xl lg:text-5xl relative leading-relaxed">
+          {/* Headline - Line 1: 85%, Line 2: 70% */}
+          <h1 className="font-mono text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl relative leading-relaxed mb-3">
             <span className="invisible" aria-hidden="true">
               <span className="text-balance">Train before threats arrive.</span>
             </span>
 
             <span className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-balance text-foreground/90">
+              <span className="text-balance text-foreground/85">
                 {displayedText1}
                 {displayedText2 === "" && (
-                  <span className="inline-block w-[2px] h-[0.85em] bg-green-500/80 ml-0.5" style={{animation: 'none'}} />
+                  <span className="inline-block w-[2px] h-[0.85em] bg-green-500/70 ml-0.5" style={{animation: 'none'}} />
                 )}
               </span>
-              <span className="text-balance text-green-500/95">
+              <span className="text-balance text-green-500/70">
                 {displayedText2}
                 {displayedText2 !== "" && (
                   <span
-                    className={`inline-block w-[2px] h-[0.85em] bg-green-500/80 ml-0.5`}
-                    style={{opacity: isTypingDone ? 0.5 : 0.8}}
+                    className={`inline-block w-[2px] h-[0.85em] bg-green-500/70 ml-0.5`}
+                    style={{opacity: isTypingDone ? 0.4 : 0.7}}
                   />
                 )}
               </span>
             </span>
           </h1>
 
-          <p className="mx-auto mt-8 max-w-2xl text-base text-muted-foreground/85 sm:text-lg leading-relaxed">
+          {/* Subheadline - Intensity 40% */}
+          <p className="mx-auto max-w-2xl text-sm text-muted-foreground/40 sm:text-base leading-relaxed mb-10">
             AI-powered personalized cybersecurity challenges. Real threats. Real training.
           </p>
 
-          <div className="mt-14 mb-24">
+          {/* Primary Input - Protagonist */}
+          <div className="mt-8">
             <AIChallengeCreator />
           </div>
         </div>
+      </div>
 
-        <div className={`mt-32 relative transition-all duration-700 ${
-          dashboardVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
+      {/* Dashboard - Only visible after scroll */}
+      <div className="relative">
+        <div className={`transition-all duration-500 ease-out ${
+          dashboardVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'
         }`} ref={dashboardRef}>
-          <div className="absolute -inset-4 bg-gradient-to-r from-green-500/10 via-green-500/5 to-green-500/10 blur-3xl opacity-30" />
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16">
+            <div className="absolute -inset-4 bg-gradient-to-r from-green-500/5 via-transparent to-green-500/5 blur-3xl opacity-20" />
 
           <div className="relative overflow-x-auto pb-4 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
             <div className="relative rounded-xl border border-border/60 bg-[#141414] backdrop-blur-sm overflow-hidden shadow-2xl min-w-[900px] lg:min-w-0">
@@ -637,6 +647,8 @@ export function HeroSection() {
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>Scroll to explore</span>
               <ArrowRight className="h-3 w-3 animate-pulse" />
+            </div>
+          </div>
             </div>
           </div>
         </div>

@@ -96,27 +96,20 @@ export function AIChallengeCreator() {
               <Button
                 onClick={handleLaunchChallenge}
                 disabled={!input.trim()}
-                className="px-8 py-4 h-auto bg-green-600 hover:bg-green-600/90 text-white font-semibold text-base rounded-lg transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-lg active:scale-95 whitespace-nowrap"
+                className="px-7 py-4 h-auto bg-green-600 hover:bg-green-600/95 text-white font-semibold text-base rounded-lg transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-lg hover:scale-102 active:scale-98 whitespace-nowrap"
               >
-                Launch Challenge
+                Generate Challenge
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
             </div>
 
-            {/* Trust signals */}
-            <div className="mt-5 flex flex-col sm:flex-row gap-4 text-xs text-muted-foreground/70">
-              <div className="flex items-center gap-2">
-                <span>⚡</span>
-                <span>Real vulnerabilities ingested daily</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span>🔐</span>
-                <span>No infrastructure required</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span>🧠</span>
-                <span>AI-powered threat intelligence</span>
-              </div>
+            {/* Trust microcopy */}
+            <div className="mt-4 flex flex-wrap justify-center sm:justify-start gap-x-4 gap-y-1 text-xs text-muted-foreground/60">
+              <span>Real vulnerabilities ingested daily</span>
+              <span className="hidden sm:inline text-muted-foreground/30">·</span>
+              <span>No infrastructure required</span>
+              <span className="hidden sm:inline text-muted-foreground/30">·</span>
+              <span>AI-generated scenarios</span>
             </div>
           </div>
         </div>
