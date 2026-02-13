@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react"
 import { Button } from "@/components/ui/button"
+import { AIChallengeCreator } from "@/components/ai-challenge-creator"
 import {
   ArrowRight,
   GitBranch,
@@ -272,7 +273,7 @@ export function HeroSection() {
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl text-center">
           <h2 className="font-mono text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-balance mb-8">
-            <span className="bg-gradient-to-r from-[#FFEFBA] via-[#FFD89B] to-[#FF9A56] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#C8F7C8] via-[#A8E6A1] to-[#4CAF50] bg-clip-text text-transparent">
               Cyb3rChallenge
             </span>
           </h2>
@@ -293,7 +294,7 @@ export function HeroSection() {
             </span>
 
             <span className="absolute inset-0 flex flex-col items-center">
-              <span className="text-balance bg-gradient-to-r from-[#FFEFBA] to-[#FFFFFF] bg-clip-text text-transparent">
+              <span className="text-balance bg-gradient-to-r from-[#C8F7C8] to-[#FFFFFF] bg-clip-text text-transparent">
                 {displayedText1}
                 {displayedText2 === "" && (
                   <span className="inline-block w-[3px] h-[0.9em] bg-accent ml-1 animate-pulse" />
@@ -316,6 +317,8 @@ export function HeroSection() {
             AI-powered personalized cybersecurity challenges based on real, current threats. Train your team with
             interactive scenarios, gamification, and real-time threat intelligence.
           </p>
+
+          <AIChallengeCreator />
 
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Button size="lg" className="w-full sm:w-auto">
