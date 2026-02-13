@@ -71,15 +71,15 @@ export function AIChallengeCreator() {
           }`} 
         />
 
-        {/* Main input card - suave y relajante para descansar la vista */}
-        <div className={`relative bg-secondary/15 backdrop-blur-sm border border-border/30 rounded-2xl p-2 shadow-lg transition-all duration-400 ${
+        {/* Main input card - suave y relajante con más aire */}
+        <div className={`relative bg-secondary/15 backdrop-blur-sm border border-border/30 rounded-2xl p-3 shadow-lg transition-all duration-400 ${
           isFocused ? 'shadow-xl border-green-500/25' : ''
         }`}>
-          <div className="bg-background/30 rounded-lg p-8">
+          <div className="bg-background/30 rounded-lg p-10">
             {/* Input and Button wrapper */}
-            <div className="flex flex-col gap-4 sm:gap-0 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-6 sm:gap-0 sm:flex-row sm:items-center">
               {/* Input container - texto más visible */}
-              <div className="flex-1 sm:pr-4">
+              <div className="flex-1 sm:pr-6">
                 <input
                   type="text"
                   value={input}
@@ -88,7 +88,7 @@ export function AIChallengeCreator() {
                   onFocus={() => setIsFocused(true)}
                   onBlur={() => setIsFocused(false)}
                   placeholder={displayedPlaceholder}
-                  className="w-full bg-transparent border-0 px-0 py-4 text-white font-medium placeholder-white/60 focus:outline-none text-base transition-all duration-300"
+                  className="w-full bg-transparent border-0 px-0 py-5 text-white font-medium placeholder-white/60 focus:outline-none text-base transition-all duration-300"
                 />
               </div>
 
@@ -110,7 +110,7 @@ export function AIChallengeCreator() {
             </div>
 
             {/* Trust signals */}
-            <div className="mt-5 flex flex-col sm:flex-row gap-4 text-xs text-muted-foreground/70">
+            <div className="mt-8 flex flex-col sm:flex-row gap-5 text-xs text-muted-foreground/70">
               <div className="flex items-center gap-2">
                 <span>⚡</span>
                 <span>Real vulnerabilities ingested daily</span>
