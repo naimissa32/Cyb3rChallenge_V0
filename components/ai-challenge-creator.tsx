@@ -71,14 +71,14 @@ export function AIChallengeCreator() {
           }`} 
         />
 
-        {/* Main input card - elevated and prominent */}
-        <div className={`relative bg-secondary/25 backdrop-blur-md border border-border/35 rounded-2xl p-2 shadow-xl transition-all duration-300 ${
-          isFocused ? 'shadow-2xl border-green-500/30 border-opacity-50' : ''
+        {/* Main input card - Intensidad 100% (segunda ancla visual) */}
+        <div className={`relative bg-secondary/30 backdrop-blur-md border border-green-500/40 rounded-2xl p-2 shadow-2xl transition-all duration-300 ${
+          isFocused ? 'shadow-green-500/20 border-green-500/60' : ''
         }`}>
-          <div className="bg-background/40 rounded-lg p-8">
+          <div className="bg-background/50 rounded-lg p-8">
             {/* Input and Button wrapper */}
             <div className="flex flex-col gap-4 sm:gap-0 sm:flex-row sm:items-center">
-              {/* Input container */}
+              {/* Input container - Intensidad 100% */}
               <div className="flex-1 sm:pr-4">
                 <input
                   type="text"
@@ -88,15 +88,15 @@ export function AIChallengeCreator() {
                   onFocus={() => setIsFocused(true)}
                   onBlur={() => setIsFocused(false)}
                   placeholder={displayedPlaceholder}
-                  className="w-full bg-transparent border-0 px-0 py-4 text-foreground placeholder-muted-foreground/50 focus:outline-none text-base transition-all duration-300"
+                  className="w-full bg-transparent border-0 px-0 py-4 text-foreground placeholder-muted-foreground/60 focus:outline-none text-base transition-all duration-300 font-medium"
                 />
               </div>
 
-              {/* Button - strategic action */}
+              {/* CTA Button - Intensidad 90% (claro pero no compite con input) */}
               <Button
                 onClick={handleLaunchChallenge}
                 disabled={!input.trim()}
-                className="px-8 py-4 h-auto bg-green-600 hover:bg-green-600/90 text-white font-semibold text-base rounded-lg transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-lg active:scale-95 whitespace-nowrap"
+                className="px-8 py-4 h-auto bg-green-600/90 hover:bg-green-600 text-white/90 font-semibold text-base rounded-lg transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-lg active:scale-95 whitespace-nowrap"
               >
                 Launch Challenge
                 <ArrowRight className="ml-2 h-5 w-5" />

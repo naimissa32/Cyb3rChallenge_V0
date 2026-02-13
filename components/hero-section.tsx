@@ -295,49 +295,49 @@ export function HeroSection() {
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl text-center">
-          {/* Cyb3rChallenge - Intensidad máxima (100%) */}
+          {/* Cyb3rChallenge - Intensidad 100% (más fuerte - verde principal) */}
           <h2 className="font-mono text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance mb-6 leading-tight">
-            <span className="bg-gradient-to-r from-[#4CAF50] via-[#45a049] to-[#3d8b40] bg-clip-text text-transparent">
+            <span className="text-green-500">
               Cyb3rChallenge
             </span>
           </h2>
 
-          {/* Public beta - Intensidad 80% */}
-          <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-green-500/30 bg-green-500/10 px-3 py-1 text-xs text-green-500/80 backdrop-blur-sm">
+          {/* Public beta - Intensidad 70% */}
+          <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-green-500/25 bg-green-500/8 px-3 py-1 text-xs text-green-500/70 backdrop-blur-sm">
             <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-pulse rounded-full bg-green-500 opacity-60" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500/80" />
+              <span className="absolute inline-flex h-full w-full animate-pulse rounded-full bg-green-500 opacity-50" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500/70" />
             </span>
             Public beta
           </div>
 
-          {/* Train before (70%) / Threats arrive (60%) - Degradé descendente */}
+          {/* Train before - Intensidad 85% / Threats arrive - Intensidad 70% */}
           <h1 className="font-mono text-2xl font-bold tracking-tight sm:text-4xl lg:text-5xl relative leading-relaxed">
             <span className="invisible" aria-hidden="true">
               <span className="text-balance">Train before threats arrive.</span>
             </span>
 
             <span className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-balance text-foreground/70">
+              <span className="text-balance text-foreground/85">
                 {displayedText1}
                 {displayedText2 === "" && (
-                  <span className="inline-block w-[2px] h-[0.85em] bg-green-500/70 ml-0.5" style={{animation: 'none'}} />
+                  <span className="inline-block w-[2px] h-[0.85em] bg-green-500/85 ml-0.5" style={{animation: 'none'}} />
                 )}
               </span>
-              <span className="text-balance text-green-500/60">
+              <span className="text-balance text-green-500/70">
                 {displayedText2}
                 {displayedText2 !== "" && (
                   <span
-                    className={`inline-block w-[2px] h-[0.85em] bg-green-500/60 ml-0.5`}
-                    style={{opacity: isTypingDone ? 0.4 : 0.6}}
+                    className={`inline-block w-[2px] h-[0.85em] bg-green-500/70 ml-0.5`}
+                    style={{opacity: isTypingDone ? 0.5 : 0.7}}
                   />
                 )}
               </span>
             </span>
           </h1>
 
-          {/* Subheadline - Intensidad 45% */}
-          <p className="mx-auto mt-8 max-w-2xl text-base text-muted-foreground/45 sm:text-lg leading-relaxed">
+          {/* Subheadline - Intensidad 40% (muy sutil) */}
+          <p className="mx-auto mt-8 max-w-2xl text-base text-muted-foreground/40 sm:text-lg leading-relaxed">
             AI-powered personalized cybersecurity challenges. Real threats. Real training.
           </p>
 
