@@ -5,38 +5,38 @@ const docCategories = [
   {
     icon: Zap,
     title: "Getting Started",
-    description: "Quick start guide to deploy your first app in minutes",
-    links: ["Installation", "Quick Start", "First Deployment"],
+    description: "Quick start guide to create your first challenge in minutes",
+    links: ["Sign Up", "Quick Start", "First Challenge"],
   },
   {
     icon: Code2,
-    title: "Framework Guides",
-    description: "Detailed guides for React, Next.js, Vue, and more",
-    links: ["Next.js", "React", "Vue.js", "Svelte"],
+    title: "Challenge Creation",
+    description: "Guides for creating and customizing security challenges",
+    links: ["AI Generation", "Custom Challenges", "Threat Scenarios"],
   },
   {
     icon: Terminal,
-    title: "CLI Reference",
-    description: "Complete command reference for the Devflow CLI",
-    links: ["Commands", "Configuration", "Plugins"],
+    title: "API Reference",
+    description: "Complete API documentation for developers and integrations",
+    links: ["REST API", "SDK", "Webhooks"],
   },
   {
     icon: GitBranch,
-    title: "Git Integration",
-    description: "Connect your repositories for automatic deployments",
-    links: ["GitHub", "GitLab", "Bitbucket"],
+    title: "Integrations",
+    description: "Connect with your existing security and learning management tools",
+    links: ["LDAP/AD", "LMS", "SIEM Tools"],
   },
   {
     icon: Layers,
-    title: "API Reference",
-    description: "REST and GraphQL APIs for programmatic access",
-    links: ["REST API", "GraphQL", "Webhooks"],
+    title: "Team Management",
+    description: "Manage users, groups, permissions, and access control",
+    links: ["User Roles", "Groups", "SSO/SAML"],
   },
   {
     icon: Shield,
-    title: "Security",
-    description: "Best practices for securing your applications",
-    links: ["SSL/TLS", "Environment Variables", "Access Control"],
+    title: "Security & Compliance",
+    description: "Best practices for implementing security training programs",
+    links: ["Compliance", "Best Practices", "Reporting"],
   },
 ]
 
@@ -51,7 +51,7 @@ export function DocsSection() {
           </div>
           <h2 className="mt-4 font-mono text-3xl font-bold tracking-tight sm:text-4xl">Everything you need to know</h2>
           <p className="mt-4 text-muted-foreground">
-            Comprehensive documentation to help you get started and master every feature of Devflow.
+            Comprehensive documentation to help you get started and master every feature of Cyb3rChallenge.
           </p>
         </div>
 

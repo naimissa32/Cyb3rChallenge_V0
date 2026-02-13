@@ -4,10 +4,10 @@ import { useState, useEffect, useRef } from "react"
 import { Check, AppWindow } from "lucide-react"
 
 const features = [
-  "Instant environment provisioning",
-  "Live preview and hot reload",
-  "Built-in terminal and Git integration",
-  "Team-ready collaboration tools",
+  "AI generates challenges in seconds",
+  "Real-time threat data integration",
+  "Team engagement & analytics",
+  "Ready to deploy and train",
 ]
 
 export function DeveloperExperience() {
@@ -17,13 +17,13 @@ export function DeveloperExperience() {
   const [visibleChecks, setVisibleChecks] = useState<number[]>([])
   const sectionRef = useRef<HTMLElement>(null)
 
-  const fullText = `$ devflow start
+  const fullText = `$ cyb3r challenge generate
 
-✓ Environment ready in 1.2s
-✓ Hot reload enabled
-✓ Preview: https://preview.devflow.app
+✓ Challenge created in 1.2s
+✓ Gamification enabled
+✓ Threat data: Current
 
-Ready for development ▸`
+Ready for team training ▸`
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -93,11 +93,11 @@ Ready for development ▸`
             <div className="flex items-center gap-2">
               <AppWindow className="h-4 w-4 text-accent" />
               <p className="font-mono text-sm font-medium uppercase tracking-wider text-accent">
-                Developer Experience First
+                Security Training First
               </p>
             </div>
             <h2 className="mt-2 font-mono text-3xl font-bold tracking-tight sm:text-4xl text-balance">
-              Designed around how developers actually work
+              Designed for modern security teams
             </h2>
             <p className="mt-4 text-lg text-muted-foreground">
               Devflow adapts to your workflow — not the other way around. Build once. Run anywhere. Collaborate

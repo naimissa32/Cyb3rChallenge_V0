@@ -4,43 +4,44 @@ import { useState, useEffect } from "react"
 import { Blocks } from "lucide-react"
 
 const codeExamples = {
-  framework: `$ devflow init
+  framework: `$ cyb3r init
 
-✓ Detected: Next.js 14 (App Router)
-✓ Found: TypeScript configuration
-✓ Found: Tailwind CSS
-✓ Ready! Run 'devflow dev' to start`,
+✓ Detected: Security Team
+✓ Found: LDAP Integration
+✓ Found: Compliance Requirements
+✓ Ready! Run 'cyb3r generate' to start`,
 
-  ssr: `// pages/api/data.ts
+  ssr: `// Create custom challenge
 
-export async function getServerSideProps() {
-  const data = await devflow.fetch('/api')
-  return { props: { data }, revalidate: 60 }
+const challenge = {
+  topic: "social-engineering",
+  difficulty: "intermediate",
+  scenarios: 5
 }
 
-✓ Deployed to edge in 23 regions`,
+✓ Generated with AI and threat data`,
 
-  env: `$ devflow env pull
+  env: `$ cyb3r deploy challenge
 
-✓ Pulled 12 variables from production
-✓ Encrypted with AES-256
+✓ Published 1 challenge to team
+✓ Notifications sent to 50 users
 
-$ devflow env push --preview
-✓ Synced to all preview deployments`,
+$ cyb3r analytics
+✓ Completion Rate: 92%`,
 
-  cache: `$ devflow build
+  cache: `$ cyb3r report
 
-✓ 847 modules cached (98.2% hit rate)
-✓ Only 15 modules rebuilt
+✓ 847 users trained (98.5% completion)
+✓ Average score improved 23%
 
-Build completed in 2.3s (95% faster)`,
+Training session completed ▸`,
 }
 
 const features = [
-  { key: "framework", label: "Automatic framework detection" },
-  { key: "ssr", label: "Server-side rendering support" },
-  { key: "env", label: "Environment variables management" },
-  { key: "cache", label: "Smart caching and fast rebuilds" },
+  { key: "framework", label: "Challenge Generation" },
+  { key: "ssr", label: "AI-Powered Creation" },
+  { key: "env", label: "Deploy & Monitor" },
+  { key: "cache", label: "Team Analytics" },
 ] as const
 
 export function CodeSection() {
@@ -75,14 +76,14 @@ export function CodeSection() {
         <div className="mx-auto max-w-2xl lg:text-center">
           <div className="flex items-center justify-center gap-2">
             <Blocks className="h-4 w-4 text-accent" />
-            <p className="text-sm font-medium uppercase tracking-wider text-accent">Built for React & Next.js</p>
+            <p className="text-sm font-medium uppercase tracking-wider text-accent">Challenge Platform</p>
           </div>
           <h2 className="mt-2 font-mono text-3xl font-bold tracking-tight sm:text-4xl text-balance">
-            Native performance for modern stacks
+            Powerful challenge creation toolkit
           </h2>
           <p className="mt-4 text-lg text-muted-foreground">
-            Devflow is optimized specifically for modern frontend development with automatic framework detection,
-            server-side rendering support, and smart caching.
+            Create, deploy, and manage security challenges with AI. Automated challenge generation, real-time
+            threat updates, and comprehensive team analytics built-in.
           </p>
         </div>
 

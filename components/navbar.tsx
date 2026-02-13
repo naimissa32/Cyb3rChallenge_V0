@@ -29,7 +29,7 @@ export function Navbar() {
         <div className="flex items-center gap-8">
           <Link href="/" className="flex items-center gap-2">
             
-            <span className="text-lg font-semibold tracking-tight font-mono">Devflow</span>
+            <span className="text-lg font-semibold tracking-tight font-mono">Cyb3rChallenge</span>
           </Link>
           <nav className="hidden items-center gap-6 md:flex">
             <a
@@ -40,18 +40,18 @@ export function Navbar() {
               Features
             </a>
             <a
-              href="#developer-experience"
-              onClick={(e) => handleSmoothScroll(e, "#developer-experience")}
+              href="#training"
+              onClick={(e) => handleSmoothScroll(e, "#training")}
               className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
             >
-              Experience
+              Training
             </a>
             <a
-              href="#built-for-react"
-              onClick={(e) => handleSmoothScroll(e, "#built-for-react")}
+              href="#how-it-works"
+              onClick={(e) => handleSmoothScroll(e, "#how-it-works")}
               className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
             >
-              Built for React
+              How It Works
             </a>
             <a
               href="#docs"
@@ -97,18 +97,18 @@ export function Navbar() {
               Features
             </a>
             <a
-              href="#developer-experience"
-              onClick={(e) => handleSmoothScroll(e, "#developer-experience")}
+              href="#training"
+              onClick={(e) => handleSmoothScroll(e, "#training")}
               className="text-sm text-muted-foreground cursor-pointer"
             >
-              Developer Experience
+              Training
             </a>
             <a
-              href="#built-for-react"
-              onClick={(e) => handleSmoothScroll(e, "#built-for-react")}
+              href="#how-it-works"
+              onClick={(e) => handleSmoothScroll(e, "#how-it-works")}
               className="text-sm text-muted-foreground cursor-pointer"
             >
-              Built for React
+              How It Works
             </a>
             <a
               href="#docs"

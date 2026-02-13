@@ -25,41 +25,42 @@ export function HeroSection() {
   const [isTypingDone, setIsTypingDone] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
-  const text1 = "Build faster."
-  const text2 = "Deploy smarter."
+  const text1 = "Train before."
+  const text2 = "Threats arrive."
 
   const codeLines = [
-    "import { createClient } from '@devflow/sdk'",
-    "import { cache } from 'react'",
+    "import { createChallenge } from '@cyb3rchallenge/sdk'",
+    "import { withAI } from '@cyb3rchallenge/ai'",
     "",
-    "const client = createClient({",
-    "  project: 'my-app',",
-    "  region: 'auto'",
+    "const challenge = createChallenge({",
+    "  topic: 'phishing-detection',",
+    "  difficulty: 'intermediate',",
+    "  team: 'security-team'",
     "})",
     "",
-    "export const getUser = cache(async (id) => {",
-    "  return client.users.get(id)",
-    "})",
+    "export const PhishingChallenge = withAI(challenge)",
     "",
-    "export async function Dashboard() {",
-    "  const user = await getUser('1')",
-    "  const analytics = await client.analytics()",
-    "  return <DashboardView data={analytics} />",
-    "}",
-    "",
-    "// API Route Handler",
-    "export async function GET(request: Request) {",
-    "  const data = await client.query({",
-    "    metrics: ['pageviews', 'sessions'],",
-    "    period: '7d'",
+    "export async function generateScenario() {",
+    "  const scenario = await challenge.generate({",
+    "    includeLatestThreats: true,",
+    "    gamification: 'enabled'",
     "  })",
-    "  return Response.json(data)",
+    "  return <ChallengeUI scenario={scenario} />",
     "}",
     "",
-    "// Edge Middleware",
-    "export function middleware(req: Request) {",
-    "  const geo = req.headers.get('x-geo')",
-    "  return client.route(geo)",
+    "// Real-time threat intelligence",
+    "export async function getThreatUpdates() {",
+    "  const threats = await challenge.threats({",
+    "    currentDate: new Date(),",
+    "    region: 'global'",
+    "  })",
+    "  return Response.json(threats)",
+    "}",
+    "",
+    "// Team leaderboard & analytics",
+    "export function analytics(req: Request) {",
+    "  const stats = challenge.team.stats()",
+    "  return stats",
     "}",
   ]
 
@@ -280,9 +281,9 @@ export function HeroSection() {
 
           <h1 className="font-mono text-4xl font-bold tracking-tight sm:text-6xl lg:text-7xl relative">
             <span className="invisible" aria-hidden="true">
-              <span className="text-balance">Build faster.</span>
+              <span className="text-balance">Train before.</span>
               <br />
-              <span className="text-balance">Deploy smarter.</span>
+              <span className="text-balance">Threats arrive.</span>
             </span>
 
             <span className="absolute inset-0 flex flex-col items-center">
@@ -306,17 +307,17 @@ export function HeroSection() {
           </h1>
 
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground sm:text-xl lg:text-2xl">
-            A powerful developer experience engineered for speed, reliability, and scalability. Build with React,
-            Next.js, and modern cloud technologies.
+            AI-powered personalized cybersecurity challenges based on real, current threats. Train your team with
+            interactive scenarios, gamification, and real-time threat intelligence.
           </p>
 
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Button size="lg" className="w-full sm:w-auto">
-              Get started
+              Get Started
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
             <Button size="lg" variant="outline" className="w-full sm:w-auto bg-transparent">
-              View documentation
+              Request Demo
             </Button>
           </div>
         </div>
@@ -333,7 +334,7 @@ export function HeroSection() {
                     <div className="h-3 w-3 rounded-full bg-yellow-500/80" />
                     <div className="h-3 w-3 rounded-full bg-green-500/80" />
                   </div>
-                  <span className="text-xs text-muted-foreground font-mono">devflow dashboard</span>
+                  <span className="text-xs text-muted-foreground font-mono">cyb3rchallenge dashboard</span>
                 </div>
                 <div className="flex items-center gap-4">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">

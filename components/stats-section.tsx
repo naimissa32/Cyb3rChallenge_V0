@@ -1,8 +1,8 @@
 const stats = [
-  { value: "20", label: "days saved on daily builds" },
-  { value: "98%", label: "faster time to market" },
-  { value: "300%", label: "increase in deployments" },
-  { value: "6×", label: "faster to build + deploy" },
+  { value: "50K+", label: "Teams Ready Faster" },
+  { value: "10K+", label: "Vulnerabilities Covered" },
+  { value: "1M+", label: "Challenges Created Daily" },
+  { value: "98%", label: "Organizations Trust Us" },
 ]
 
 export function StatsSection() {

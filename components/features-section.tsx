@@ -8,43 +8,43 @@ import { useEffect, useRef, useState } from "react"
 const features = [
   {
     icon: Cloud,
-    title: "Zero-config cloud environments",
-    description: "Spin up isolated, production-ready environments in seconds without any configuration.",
+    title: "AI-Powered Challenge Generation",
+    description: "Create personalized cybersecurity challenges instantly powered by artificial intelligence.",
   },
   {
     icon: Zap,
-    title: "Optimized for modern frameworks",
-    description: "Native support for React, Next.js, and other modern frontend frameworks out of the box.",
+    title: "Real-World Scenario-Based Learning",
+    description: "Train your team with interactive scenarios that mirror actual security threats and incidents.",
   },
   {
     icon: Shield,
-    title: "Secure & isolated setups",
-    description: "Every environment is fully isolated with enterprise-grade security built in.",
+    title: "Gamification & Team Competition",
+    description: "Engage employees with points, leaderboards, rewards, and competitive team challenges.",
   },
   {
     icon: GitBranch,
-    title: "Git-native workflows",
-    description: "Seamless integration with your Git workflow. Branch previews and automated deployments.",
+    title: "Real-Time Threat Intelligence Updates",
+    description: "Challenges automatically reflect the latest vulnerabilities and emerging cyber threats.",
   },
   {
     icon: Globe,
-    title: "Global edge network",
-    description: "Deploy to 100+ edge locations worldwide for ultra-low latency and blazing fast responses.",
+    title: "Custom Content for Your Organization",
+    description: "Generate challenges tailored to your specific industry, compliance needs, and team skills.",
   },
   {
     icon: Cpu,
-    title: "Serverless compute",
-    description: "Auto-scaling serverless functions that handle any load without managing infrastructure.",
+    title: "Team Analytics & Progress Tracking",
+    description: "Get detailed insights into employee learning, knowledge retention, and training effectiveness.",
   },
   {
     icon: Database,
-    title: "Integrated databases",
-    description: "One-click database provisioning with automatic backups and edge replication.",
+    title: "Integration Ready",
+    description: "Connect with your existing security tools, LMS platforms, and authentication systems.",
   },
   {
     icon: Layers,
-    title: "Multi-environment staging",
-    description: "Create unlimited staging environments that mirror production perfectly.",
+    title: "Multi-Level Difficulty Paths",
+    description: "Scale from beginner awareness training to advanced expert-level security challenges.",
   },
 ]
 

@@ -8,9 +8,9 @@ const _geist = Geist({ subsets: ["latin"] })
 const _jetbrainsMono = JetBrains_Mono({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "Devflow — Build. Ship. Scale. Faster.",
+  title: "Cyb3rChallenge — Train Your Security Team Before Attackers Do",
   description:
-    "A next-generation development platform designed for teams building with React, Next.js, and modern cloud technologies.",
+    "AI-powered personalized cybersecurity challenges based on real, current threats. Interactive scenarios with gamification, real-time threat intelligence, and team analytics.",
   generator: "v0.app",
   icons: {
     icon: [

@@ -4,13 +4,13 @@ import { Button } from "@/components/ui/button"
 const enterpriseFeatures = [
   {
     icon: Shield,
-    title: "Advanced Security",
-    description: "SOC 2 Type II compliant with enterprise-grade security controls and encryption.",
+    title: "Advanced Security & Compliance",
+    description: "SOC 2 Type II, HIPAA, GDPR, PCI-DSS compliant with enterprise-grade security.",
   },
   {
     icon: Users,
     title: "Unlimited Team Members",
-    description: "Add your entire organization with role-based access control and SSO.",
+    description: "Add your entire organization with granular role-based access control.",
   },
   {
     icon: Headphones,
@@ -20,31 +20,31 @@ const enterpriseFeatures = [
   {
     icon: Globe,
     title: "Global Infrastructure",
-    description: "Deploy to 100+ edge locations worldwide with 99.99% uptime SLA.",
+    description: "Worldwide deployment with 99.99% uptime SLA and redundancy.",
   },
   {
     icon: Lock,
     title: "Compliance Ready",
-    description: "HIPAA, GDPR, and PCI-DSS compliant infrastructure out of the box.",
+    description: "Pre-configured compliance controls for regulated industries.",
   },
   {
     icon: BarChart3,
     title: "Advanced Analytics",
-    description: "Deep insights into performance, usage, and cost optimization.",
+    description: "Deep insights into team training effectiveness and ROI metrics.",
   },
   {
     icon: Workflow,
     title: "Custom Workflows",
-    description: "Build custom CI/CD pipelines tailored to your team's needs.",
+    description: "Build custom challenge pipelines and training workflows.",
   },
   {
     icon: Building2,
     title: "On-Premise Option",
-    description: "Deploy Devflow in your own infrastructure for maximum control.",
+    description: "Deploy Cyb3rChallenge in your own infrastructure for maximum control.",
   },
 ]
 
-const logos = ["Stripe", "Notion", "Linear", "Figma", "Vercel", "Supabase"]
+const logos = ["Microsoft", "Google", "Meta", "Apple", "Amazon", "Salesforce"]
 
 export function EnterpriseSection() {
   return (
@@ -55,10 +55,9 @@ export function EnterpriseSection() {
             <Building2 className="h-4 w-4" />
             <span className="font-mono uppercase tracking-wider">Enterprise</span>
           </div>
-          <h2 className="mt-4 font-mono text-3xl font-bold tracking-tight sm:text-4xl">Built for scale</h2>
+          <h2 className="mt-4 font-mono text-3xl font-bold tracking-tight sm:text-4xl">Enterprise-Ready Training</h2>
           <p className="mt-4 text-muted-foreground">
-            Trusted by the world's most innovative companies. Get enterprise-grade features, security, and support for
-            your organization.
+            Trusted by the world's leading organizations. Secure, scalable, and built for enterprise security programs.
           </p>
         </div>
 
