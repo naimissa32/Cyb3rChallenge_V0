@@ -318,7 +318,7 @@ export function HeroSection() {
             <AIChallengeCreator />
           </div>
 
-          <div className="mt-12 flex flex-col items-center justify-center gap-3 sm:flex-row"
+          <div className="mt-12 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button size="lg" className="w-full sm:w-auto">
               Get Started
               <ArrowRight className="ml-2 h-4 w-4" />
