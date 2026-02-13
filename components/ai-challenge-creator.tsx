@@ -92,16 +92,12 @@ export function AIChallengeCreator() {
                 />
               </div>
 
-              {/* CTA Button - Generate Challenge ultra brillante */}
+              {/* CTA Button - Generate Challenge nítido y brillante */}
               <Button
                 onClick={handleLaunchChallenge}
                 disabled={!input.trim()}
-                className="px-8 py-4 h-auto bg-green-600 hover:bg-green-500 !text-white font-extrabold text-base rounded-lg transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-xl hover:shadow-green-500/40 active:scale-95 whitespace-nowrap shadow-lg shadow-green-600/20 [&>*]:!text-white"
-                style={{ 
-                  color: '#FFFFFF !important',
-                  textShadow: '0 0 8px rgba(255, 255, 255, 0.9), 0 0 15px rgba(255, 255, 255, 0.5)',
-                  filter: 'brightness(1.1)'
-                }}
+                className="px-8 py-4 h-auto bg-green-600 hover:bg-green-500 !text-white font-black text-base rounded-lg transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-xl hover:shadow-green-500/40 active:scale-95 whitespace-nowrap shadow-lg shadow-green-600/20 [&_svg]:!text-white"
+                style={{ color: '#FFFFFF' }}
               >
                 Generate Challenge
                 <ArrowRight className="ml-2 h-5 w-5" />
