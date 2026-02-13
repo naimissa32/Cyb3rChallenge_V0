@@ -74,11 +74,6 @@ export function HeroSection() {
     }
   }, [])
 
-  // Code animation loop disabled
-  useEffect(() => {
-    return
-  }, [codeLines.length])
-
   // Original animation code removed to avoid user distraction
   /*
   useEffect(() => {
