@@ -23,38 +23,38 @@ export function AIChallengeCreator() {
   }
 
   return (
-    <div className="mt-16 w-full max-w-3xl mx-auto px-4">
-      {/* Container with refined styling */}
+    <div className="w-full max-w-2xl mx-auto">
+      {/* Refined container with subtle styling */}
       <div className="relative">
-        {/* Subtle glow effect - appears on focus */}
+        {/* Very subtle glow on focus - almost imperceptible */}
         <div 
-          className={`absolute -inset-1 bg-gradient-to-r from-green-500/5 via-transparent to-green-500/5 rounded-3xl blur-2xl transition-opacity duration-700 ${
+          className={`absolute -inset-0.5 bg-gradient-to-r from-green-500/8 via-transparent to-green-500/8 rounded-2xl blur-xl transition-opacity duration-500 ${
             isFocused ? 'opacity-100' : 'opacity-0'
           }`} 
         />
 
-        {/* Main card with increased vertical presence */}
-        <div className={`relative bg-secondary/30 backdrop-blur-md border border-border/40 rounded-3xl p-1 shadow-lg transition-all duration-500 ${
-          isFocused ? 'shadow-2xl border-border/60' : ''
+        {/* Main card - minimal styling, premium feel */}
+        <div className={`relative bg-secondary/20 backdrop-blur-sm border border-border/30 rounded-2xl p-1.5 shadow-sm transition-all duration-500 ${
+          isFocused ? 'shadow-md border-border/50' : ''
         }`}>
-          {/* Inner content with generous spacing */}
-          <div className="bg-background/40 rounded-2xl p-8 sm:p-10">
-            {/* Input and Button wrapper - vertical on mobile, horizontal on desktop */}
-            <div className="flex flex-col gap-6 sm:gap-4 sm:flex-row sm:items-end">
-              {/* Input container - now the protagonist */}
+          {/* Inner content */}
+          <div className="bg-background/30 rounded-lg p-5 sm:p-6">
+            {/* Input and Button wrapper */}
+            <div className="flex flex-col gap-4 sm:gap-3 sm:flex-row sm:items-center">
+              {/* Input container */}
               <div className="flex-1">
-                <div className="relative flex items-center h-full">
-                  {/* Icons inside input */}
-                  <div className="absolute left-5 flex gap-2 pointer-events-none">
-                    <Wand2 className={`h-5 w-5 transition-all duration-500 ${
-                      isFocused ? 'text-green-500/80' : 'text-green-500/40'
-                    }`} />
-                    <Sparkles className={`h-5 w-5 transition-all duration-500 ${
+                <div className="relative flex items-center">
+                  {/* Icons - minimal presence */}
+                  <div className="absolute left-4 flex gap-1.5 pointer-events-none">
+                    <Wand2 className={`h-4 w-4 transition-all duration-300 ${
                       isFocused ? 'text-green-500/60' : 'text-green-500/30'
+                    }`} />
+                    <Sparkles className={`h-4 w-4 transition-all duration-300 ${
+                      isFocused ? 'text-green-500/40' : 'text-green-500/15'
                     }`} />
                   </div>
 
-                  {/* Input field - generously sized */}
+                  {/* Input field - clean and spacious */}
                   <input
                     type="text"
                     value={input}
@@ -62,8 +62,8 @@ export function AIChallengeCreator() {
                     onKeyPress={handleKeyPress}
                     onFocus={() => setIsFocused(true)}
                     onBlur={() => setIsFocused(false)}
-                    placeholder="Design a phishing simulation for my security awareness program"
-                    className="w-full bg-transparent border-0 rounded-xl pl-16 pr-5 py-4 text-foreground placeholder-muted-foreground/60 focus:outline-none text-base transition-all duration-300 placeholder:text-sm"
+                    placeholder="Design a phishing simulation..."
+                    className="w-full bg-transparent border-0 rounded-lg pl-14 pr-4 py-3 text-foreground placeholder-muted-foreground/50 focus:outline-none text-sm transition-all duration-300"
                   />
                 </div>
               </div>
@@ -72,40 +72,20 @@ export function AIChallengeCreator() {
               <Button
                 onClick={handleCreateChallenge}
                 disabled={!input.trim()}
-                size="lg"
-                className="px-6 py-3 h-auto bg-green-600/90 hover:bg-green-600 text-white/95 font-medium text-sm rounded-xl transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed hover:shadow-lg"
+                className="px-5 py-2.5 h-auto bg-green-600/85 hover:bg-green-600/95 text-white/95 font-medium text-sm rounded-lg transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-md"
               >
                 Generate
-                <ArrowRight className="ml-2 h-4 w-4" />
+                <ArrowRight className="ml-2 h-3.5 w-3.5" />
               </Button>
             </div>
 
-            {/* Refined microcopy - integrated, not defensive */}
-            <div className="flex flex-col sm:flex-row gap-6 mt-8 text-xs text-muted-foreground/70">
-              <div className="flex items-start gap-3">
-                <span className="text-green-500/70 mt-0.5">→</span>
-                <span>Ejecuta al instante. Sin configuración.</span>
-              </div>
-              <div className="flex items-start gap-3">
-                <span className="text-green-500/70 mt-0.5">→</span>
-                <span>Impulsado por inteligencia en tiempo real.</span>
-              </div>
+            {/* Minimal microcopy */}
+            <div className="mt-3 text-xs text-muted-foreground/60 text-center sm:text-left">
+              No infrastructure • Real-time intelligence
             </div>
           </div>
         </div>
       </div>
-
-      {/* Breathing cursor animation hint */}
-      <style>{`
-        @keyframes breathe {
-          0%, 100% { opacity: 0.6; }
-          50% { opacity: 1; }
-        }
-        
-        input:focus-visible {
-          animation: none;
-        }
-      `}</style>
     </div>
   )
 }
