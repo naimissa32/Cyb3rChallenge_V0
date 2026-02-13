@@ -116,6 +116,7 @@ export function HeroSection() {
   }, [codeLines.length])
 
   useEffect(() => {
+    // Canvas animations disabled to avoid user distraction
     const canvas = canvasRef.current
     if (!canvas) return
 
@@ -129,151 +130,24 @@ export function HeroSection() {
     }
     resizeCanvas()
     window.addEventListener("resize", resizeCanvas)
-
-    interface GridDot {
-      x: number
-      y: number
-      direction: "horizontal" | "vertical"
-      speed: number
-      size: number
-      opacity: number
-      color: string
-      targetX: number
-      targetY: number
-      trail: { x: number; y: number }[]
-    }
-
-    const colors = ["rgba(255, 255, 255, 0.5)"] // Changed colors array to white with 0.5 opacity
-    const gridSize = 64 // 4rem = 64px to match the grid background
-    const dotCount = 30 // Increased dot count from 12 to 30
-
-    const snapToGrid = (value: number) => Math.round(value / gridSize) * gridSize
-
-    const gridDots: GridDot[] = []
-
-    for (let i = 0; i < dotCount; i++) {
-      const isHorizontal = Math.random() > 0.5
-      const x = snapToGrid(Math.random() * canvas.offsetWidth)
-      const y = snapToGrid(Math.random() * canvas.offsetHeight)
-
-      gridDots.push({
-        x,
-        y,
-        direction: isHorizontal ? "horizontal" : "vertical",
-        speed: Math.random() * 9 + 7.5,
-        size: Math.random() * 2 + 2,
-        opacity: Math.random() * 0.5 + 0.3,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        targetX: x,
-        targetY: y,
-        trail: [],
-      })
-    }
-
-    let animationId: number
-    let lastTime = 0
-    const frameInterval = 1000 / 30
-
-    const animate = (currentTime: number) => {
-      animationId = requestAnimationFrame(animate)
-
-      const deltaTime = currentTime - lastTime
-      if (deltaTime < frameInterval) return
-      lastTime = currentTime - (deltaTime % frameInterval)
-
-      ctx.clearRect(0, 0, canvas.offsetWidth, canvas.offsetHeight)
-
-      gridDots.forEach((dot) => {
-        dot.trail.unshift({ x: dot.x, y: dot.y })
-        if (dot.trail.length > 10) dot.trail.pop()
-
-        if (dot.direction === "horizontal") {
-          if (Math.abs(dot.x - dot.targetX) < dot.speed) {
-            dot.x = dot.targetX
-            if (Math.random() > 0.7) {
-              dot.direction = "vertical"
-              const steps = Math.floor(Math.random() * 5) + 1
-              dot.targetY = dot.y + (Math.random() > 0.5 ? 1 : -1) * steps * gridSize
-            } else {
-              const steps = Math.floor(Math.random() * 8) + 2
-              dot.targetX = dot.x + (Math.random() > 0.5 ? 1 : -1) * steps * gridSize
-            }
-          } else {
-            dot.x += dot.x < dot.targetX ? dot.speed : -dot.speed
-          }
-        } else {
-          if (Math.abs(dot.y - dot.targetY) < dot.speed) {
-            dot.y = dot.targetY
-            if (Math.random() > 0.7) {
-              dot.direction = "horizontal"
-              const steps = Math.floor(Math.random() * 8) + 2
-              dot.targetX = dot.x + (Math.random() > 0.5 ? 1 : -1) * steps * gridSize
-            } else {
-              const steps = Math.floor(Math.random() * 5) + 1
-              dot.targetY = dot.y + (Math.random() > 0.5 ? 1 : -1) * steps * gridSize
-            }
-          } else {
-            dot.y += dot.y < dot.targetY ? dot.speed : -dot.speed
-          }
-        }
-
-        if (dot.x < -gridSize) {
-          dot.x = canvas.offsetWidth + gridSize
-          dot.targetX = dot.x
-          dot.trail = []
-        }
-        if (dot.x > canvas.offsetWidth + gridSize) {
-          dot.x = -gridSize
-          dot.targetX = dot.x
-          dot.trail = []
-        }
-        if (dot.y < -gridSize) {
-          dot.y = canvas.offsetHeight + gridSize
-          dot.targetY = dot.y
-          dot.trail = []
-        }
-        if (dot.y > canvas.offsetHeight + gridSize) {
-          dot.y = -gridSize
-          dot.targetY = dot.y
-          dot.trail = []
-        }
-
-        if (dot.trail.length > 1) {
-          ctx.beginPath()
-          ctx.moveTo(dot.x, dot.y)
-          for (let i = 0; i < dot.trail.length; i++) {
-            ctx.lineTo(dot.trail[i].x, dot.trail[i].y)
-          }
-          ctx.strokeStyle = dot.color
-          ctx.globalAlpha = dot.opacity * 0.4
-          ctx.lineWidth = dot.size
-          ctx.lineCap = "round"
-          ctx.stroke()
-        }
-
-        ctx.beginPath()
-        ctx.arc(dot.x, dot.y, dot.size * 4, 0, Math.PI * 2)
-        ctx.fillStyle = dot.color
-        ctx.globalAlpha = dot.opacity * 0.15
-        ctx.fill()
-
-        ctx.beginPath()
-        ctx.arc(dot.x, dot.y, dot.size, 0, Math.PI * 2)
-        ctx.fillStyle = dot.color
-        ctx.globalAlpha = dot.opacity
-        ctx.fill()
-      })
-
-      ctx.globalAlpha = 1
-    }
-
-    animationId = requestAnimationFrame(animate)
-
+    
+    // Animation disabled - returning early
     return () => {
       window.removeEventListener("resize", resizeCanvas)
-      cancelAnimationFrame(animationId)
     }
   }, [])
+
+  // Code animation loop disabled
+  useEffect(() => {
+    return
+  }, [codeLines.length])
+
+  // Original animation code removed to avoid user distraction
+  /*
+  useEffect(() => {
+    // All canvas animation code has been disabled
+  }, [])
+  */
 
   const chartData = [
     { label: "API Routes", value: 45, color: "#10b981" },
