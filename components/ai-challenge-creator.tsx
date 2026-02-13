@@ -1,16 +1,55 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { ArrowRight, Wand2, Sparkles } from "lucide-react"
+import { ArrowRight } from "lucide-react"
+
+const PLACEHOLDER_EXAMPLES = [
+  "Create an AWS IAM privilege escalation challenge",
+  "Simulate a phishing attack for HR",
+  "Train my team on OAuth token abuse",
+  "Build a Kubernetes misconfiguration scenario",
+]
 
 export function AIChallengeCreator() {
   const [input, setInput] = useState("")
   const [isFocused, setIsFocused] = useState(false)
+  const [placeholderIndex, setPlaceholderIndex] = useState(0)
+  const [displayedPlaceholder, setDisplayedPlaceholder] = useState("")
+  const [isDeleting, setIsDeleting] = useState(false)
   const router = useRouter()
 
-  const handleCreateChallenge = () => {
+  // Rotating placeholder with typewriter effect
+  useEffect(() => {
+    let timeout: NodeJS.Timeout
+    const currentExample = PLACEHOLDER_EXAMPLES[placeholderIndex]
+
+    if (isDeleting) {
+      if (displayedPlaceholder.length > 0) {
+        timeout = setTimeout(() => {
+          setDisplayedPlaceholder(displayedPlaceholder.slice(0, -1))
+        }, 30)
+      } else {
+        setIsDeleting(false)
+        setPlaceholderIndex((prev) => (prev + 1) % PLACEHOLDER_EXAMPLES.length)
+      }
+    } else {
+      if (displayedPlaceholder.length < currentExample.length) {
+        timeout = setTimeout(() => {
+          setDisplayedPlaceholder(currentExample.slice(0, displayedPlaceholder.length + 1))
+        }, 40)
+      } else {
+        timeout = setTimeout(() => {
+          setIsDeleting(true)
+        }, 3500)
+      }
+    }
+
+    return () => clearTimeout(timeout)
+  }, [displayedPlaceholder, isDeleting, placeholderIndex])
+
+  const handleLaunchChallenge = () => {
     if (input.trim()) {
       router.push(`/create-challenge?prompt=${encodeURIComponent(input)}`)
     }
@@ -18,70 +57,66 @@ export function AIChallengeCreator() {
 
   const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
-      handleCreateChallenge()
+      handleLaunchChallenge()
     }
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto">
-      {/* Refined container with subtle styling */}
+    <div className="w-full max-w-3xl mx-auto px-4">
       <div className="relative">
-        {/* Very subtle glow on focus - almost imperceptible */}
+        {/* Glow effect on focus */}
         <div 
-          className={`absolute -inset-0.5 bg-gradient-to-r from-green-500/8 via-transparent to-green-500/8 rounded-2xl blur-xl transition-opacity duration-500 ${
+          className={`absolute -inset-1 bg-gradient-to-r from-green-500/15 via-transparent to-green-500/15 rounded-2xl blur-2xl transition-all duration-500 ${
             isFocused ? 'opacity-100' : 'opacity-0'
           }`} 
         />
 
-        {/* Main card - minimal styling, premium feel */}
-        <div className={`relative bg-secondary/20 backdrop-blur-sm border border-border/30 rounded-2xl p-1.5 shadow-sm transition-all duration-500 ${
-          isFocused ? 'shadow-md border-border/50' : ''
+        {/* Main input card - elevated and prominent */}
+        <div className={`relative bg-secondary/25 backdrop-blur-md border border-border/35 rounded-2xl p-2 shadow-xl transition-all duration-300 ${
+          isFocused ? 'shadow-2xl border-green-500/30 border-opacity-50' : ''
         }`}>
-          {/* Inner content */}
-          <div className="bg-background/30 rounded-lg p-5 sm:p-6">
+          <div className="bg-background/40 rounded-lg p-8">
             {/* Input and Button wrapper */}
-            <div className="flex flex-col gap-4 sm:gap-3 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-4 sm:gap-0 sm:flex-row sm:items-center">
               {/* Input container */}
-              <div className="flex-1">
-                <div className="relative flex items-center">
-                  {/* Icons - minimal presence */}
-                  <div className="absolute left-4 flex gap-1.5 pointer-events-none">
-                    <Wand2 className={`h-4 w-4 transition-all duration-300 ${
-                      isFocused ? 'text-green-500/60' : 'text-green-500/30'
-                    }`} />
-                    <Sparkles className={`h-4 w-4 transition-all duration-300 ${
-                      isFocused ? 'text-green-500/40' : 'text-green-500/15'
-                    }`} />
-                  </div>
-
-                  {/* Input field - clean and spacious */}
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyPress={handleKeyPress}
-                    onFocus={() => setIsFocused(true)}
-                    onBlur={() => setIsFocused(false)}
-                    placeholder="Design a phishing simulation..."
-                    className="w-full bg-transparent border-0 rounded-lg pl-14 pr-4 py-3 text-foreground placeholder-muted-foreground/50 focus:outline-none text-sm transition-all duration-300"
-                  />
-                </div>
+              <div className="flex-1 sm:pr-4">
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  onFocus={() => setIsFocused(true)}
+                  onBlur={() => setIsFocused(false)}
+                  placeholder={displayedPlaceholder}
+                  className="w-full bg-transparent border-0 px-0 py-4 text-foreground placeholder-muted-foreground/50 focus:outline-none text-base transition-all duration-300"
+                />
               </div>
 
-              {/* Button - refined and subtle */}
+              {/* Button - strategic action */}
               <Button
-                onClick={handleCreateChallenge}
+                onClick={handleLaunchChallenge}
                 disabled={!input.trim()}
-                className="px-5 py-2.5 h-auto bg-green-600/85 hover:bg-green-600/95 text-white/95 font-medium text-sm rounded-lg transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-md"
+                className="px-8 py-4 h-auto bg-green-600 hover:bg-green-600/90 text-white font-semibold text-base rounded-lg transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-lg active:scale-95 whitespace-nowrap"
               >
-                Generate
-                <ArrowRight className="ml-2 h-3.5 w-3.5" />
+                Launch Challenge
+                <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
             </div>
 
-            {/* Minimal microcopy */}
-            <div className="mt-3 text-xs text-muted-foreground/60 text-center sm:text-left">
-              No infrastructure • Real-time intelligence
+            {/* Trust signals */}
+            <div className="mt-5 flex flex-col sm:flex-row gap-4 text-xs text-muted-foreground/70">
+              <div className="flex items-center gap-2">
+                <span>⚡</span>
+                <span>Real vulnerabilities ingested daily</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span>🔐</span>
+                <span>No infrastructure required</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span>🧠</span>
+                <span>AI-powered threat intelligence</span>
+              </div>
             </div>
           </div>
         </div>
