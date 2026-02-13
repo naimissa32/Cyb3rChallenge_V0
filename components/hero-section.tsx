@@ -285,7 +285,7 @@ export function HeroSection() {
   let cumulativePercent = 0
 
   return (
-    <section className="relative overflow-hidden pt-16 pb-20 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-32">
+    <section className="relative overflow-hidden">
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#1a1a1a_1px,transparent_1px),linear-gradient(to_bottom,#1a1a1a_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-15 [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
 
       <canvas
@@ -293,8 +293,9 @@ export function HeroSection() {
         className="absolute inset-0 w-full h-full pointer-events-none opacity-40 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_20%,#000_40%,transparent_100%)]"
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-4xl text-center">
+      {/* Hero content - centered in viewport */}
+      <div className="relative min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-4xl text-center w-full">
           <h2 className="font-mono text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance mb-6 leading-tight">
             <span className="bg-gradient-to-r from-[#C8F7C8] via-[#A8E6A1] to-[#4CAF50] bg-clip-text text-transparent opacity-85">
               Cyb3rChallenge
@@ -337,12 +338,15 @@ export function HeroSection() {
             AI-powered personalized cybersecurity challenges. Real threats. Real training.
           </p>
 
-          <div className="mt-14 mb-24">
+          <div className="mt-14">
             <AIChallengeCreator />
           </div>
         </div>
+      </div>
 
-        <div className={`mt-32 relative transition-all duration-700 ${
+      {/* Dashboard - only visible on scroll */}
+      <div className="relative">
+        <div className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 transition-all duration-700 ${
           dashboardVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
         }`} ref={dashboardRef}>
           <div className="absolute -inset-4 bg-gradient-to-r from-green-500/10 via-green-500/5 to-green-500/10 blur-3xl opacity-30" />
@@ -639,6 +643,7 @@ export function HeroSection() {
               <ArrowRight className="h-3 w-3 animate-pulse" />
             </div>
           </div>
+        </div>
         </div>
       </div>
     </section>
