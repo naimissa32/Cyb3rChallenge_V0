@@ -271,6 +271,12 @@ export function HeroSection() {
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl text-center">
+          <h2 className="font-mono text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-balance mb-8">
+            <span className="bg-gradient-to-r from-[#FFEFBA] via-[#FFD89B] to-[#FF9A56] bg-clip-text text-transparent">
+              Cyb3rChallenge
+            </span>
+          </h2>
+
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border/60 bg-secondary/50 px-4 py-1.5 text-sm text-muted-foreground">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />

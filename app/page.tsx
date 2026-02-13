@@ -1,5 +1,4 @@
 import { Navbar } from "@/components/navbar"
-import { TitleSection } from "@/components/title-section"
 import { HeroSection } from "@/components/hero-section"
 import { StatsSection } from "@/components/stats-section"
 import { FeaturesSection } from "@/components/features-section"
@@ -15,7 +14,6 @@ export default function Home() {
   return (
     <main className="min-h-screen bg-background">
       <Navbar />
-      <TitleSection />
       <HeroSection />
       <StatsSection />
       <FeaturesSection />
