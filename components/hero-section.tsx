@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react"
 import { Button } from "@/components/ui/button"
+import { AIChallengeCreator } from "@/components/ai-challenge-creator"
 import {
   ArrowRight,
   GitBranch,
@@ -316,6 +317,8 @@ export function HeroSection() {
             AI-powered personalized cybersecurity challenges based on real, current threats. Train your team with
             interactive scenarios, gamification, and real-time threat intelligence.
           </p>
+
+          <AIChallengeCreator />
 
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Button size="lg" className="w-full sm:w-auto">
