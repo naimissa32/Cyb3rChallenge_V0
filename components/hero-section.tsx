@@ -285,69 +285,62 @@ export function HeroSection() {
   let cumulativePercent = 0
 
   return (
-    <section className="relative overflow-hidden">
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#1a1a1a_1px,transparent_1px),linear-gradient(to_bottom,#1a1a1a_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-10 [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
+    <section className="relative overflow-hidden pt-16 pb-20 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-32">
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#1a1a1a_1px,transparent_1px),linear-gradient(to_bottom,#1a1a1a_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-15 [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
 
       <canvas
         ref={canvasRef}
-        className="absolute inset-0 w-full h-full pointer-events-none opacity-25 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_20%,#000_40%,transparent_100%)]"
+        className="absolute inset-0 w-full h-full pointer-events-none opacity-40 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_20%,#000_40%,transparent_100%)]"
       />
 
-      {/* Hero - 100vh centered, nothing from dashboard visible */}
-      <div className="relative min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-4xl text-center w-full">
-          {/* Cyb3rChallenge - Intensidad 100% (más intenso) */}
-          <h2 className="font-mono text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-balance mb-4 leading-tight">
-            <span className="bg-gradient-to-r from-[#4CAF50] via-[#45a049] to-[#3d8b40] bg-clip-text text-transparent">
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-4xl text-center">
+          <h2 className="font-mono text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance mb-6 leading-tight">
+            <span className="bg-gradient-to-r from-[#C8F7C8] via-[#A8E6A1] to-[#4CAF50] bg-clip-text text-transparent opacity-85">
               Cyb3rChallenge
             </span>
           </h2>
 
-          {/* Public beta - Intensidad 80% */}
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-green-500/30 bg-green-500/10 px-3 py-1 text-xs text-green-500/80 backdrop-blur-sm">
+          <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-border/40 bg-secondary/30 px-3 py-1 text-xs text-muted-foreground/80 backdrop-blur-sm">
             <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-pulse rounded-full bg-green-500 opacity-60" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500/80" />
+              <span className="absolute inline-flex h-full w-full animate-pulse rounded-full bg-green-500 opacity-50" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500/70" />
             </span>
             Public beta
           </div>
 
-          {/* Train before - Intensidad 70% / Threats arrive - Intensidad 60% */}
-          <h1 className="font-mono text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl relative leading-relaxed mb-4">
+          <h1 className="font-mono text-2xl font-bold tracking-tight sm:text-4xl lg:text-5xl relative leading-relaxed">
             <span className="invisible" aria-hidden="true">
               <span className="text-balance">Train before threats arrive.</span>
             </span>
 
             <span className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-balance text-foreground/70">
+              <span className="text-balance text-foreground/90">
                 {displayedText1}
                 {displayedText2 === "" && (
-                  <span className="inline-block w-[2px] h-[0.85em] bg-green-500/70 ml-0.5" style={{animation: 'none'}} />
+                  <span className="inline-block w-[2px] h-[0.85em] bg-green-500/80 ml-0.5" style={{animation: 'none'}} />
                 )}
               </span>
-              <span className="text-balance text-green-500/60">
+              <span className="text-balance text-green-500/95">
                 {displayedText2}
                 {displayedText2 !== "" && (
                   <span
-                    className={`inline-block w-[2px] h-[0.85em] bg-green-500/60 ml-0.5`}
-                    style={{opacity: isTypingDone ? 0.4 : 0.6}}
+                    className={`inline-block w-[2px] h-[0.85em] bg-green-500/80 ml-0.5`}
+                    style={{opacity: isTypingDone ? 0.5 : 0.8}}
                   />
                 )}
               </span>
             </span>
           </h1>
 
-          {/* Subheadline - Intensidad 40% */}
-          <p className="mx-auto max-w-2xl text-sm text-muted-foreground/40 sm:text-base leading-relaxed mb-10">
+          <p className="mx-auto mt-8 max-w-2xl text-base text-muted-foreground/85 sm:text-lg leading-relaxed">
             AI-powered personalized cybersecurity challenges. Real threats. Real training.
           </p>
 
-          {/* Primary Input - donde "descansa" la intensidad */}
-          <div className="mt-8">
+          <div className="mt-14 mb-24">
             <AIChallengeCreator />
           </div>
         </div>
-      </div>
 
         <div className={`mt-32 relative transition-all duration-700 ${
           dashboardVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
@@ -648,7 +641,6 @@ export function HeroSection() {
           </div>
         </div>
       </div>
-    </div>
     </section>
   )
 }
