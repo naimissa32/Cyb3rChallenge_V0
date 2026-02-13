@@ -78,7 +78,7 @@ export function AIChallengeCreator() {
           <div className="bg-background/30 rounded-lg p-8">
             {/* Input and Button wrapper */}
             <div className="flex flex-col gap-4 sm:gap-0 sm:flex-row sm:items-center">
-              {/* Input container - suave para descansar */}
+              {/* Input container - texto más visible */}
               <div className="flex-1 sm:pr-4">
                 <input
                   type="text"
@@ -88,7 +88,7 @@ export function AIChallengeCreator() {
                   onFocus={() => setIsFocused(true)}
                   onBlur={() => setIsFocused(false)}
                   placeholder={displayedPlaceholder}
-                  className="w-full bg-transparent border-0 px-0 py-4 text-foreground/90 placeholder-muted-foreground/45 focus:outline-none text-base transition-all duration-300"
+                  className="w-full bg-transparent border-0 px-0 py-4 text-white font-medium placeholder-white/60 focus:outline-none text-base transition-all duration-300"
                 />
               </div>
 

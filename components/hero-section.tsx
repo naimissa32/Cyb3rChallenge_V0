@@ -336,13 +336,13 @@ export function HeroSection() {
             </span>
           </h1>
 
-          {/* Subheadline - Intensidad 40% (muy sutil) */}
-          <p className="mx-auto mt-8 max-w-2xl text-base text-muted-foreground/40 sm:text-lg leading-relaxed">
+          {/* Subheadline - más cerca del input, más blanca y negrita */}
+          <p className="mx-auto mt-6 max-w-2xl text-base text-white/80 sm:text-lg leading-relaxed font-semibold">
             AI-powered personalized cybersecurity challenges. Real threats. Real training.
           </p>
 
           {/* Input - Punto focal donde descansa la mirada */}
-          <div className="mt-14 mb-24">
+          <div className="mt-8 mb-24">
             <AIChallengeCreator />
           </div>
         </div>
