@@ -7,6 +7,7 @@ import { ArrowRight, Wand2, Sparkles } from "lucide-react"
 
 export function AIChallengeCreator() {
   const [input, setInput] = useState("")
+  const [isFocused, setIsFocused] = useState(false)
   const router = useRouter()
 
   const handleCreateChallenge = () => {
@@ -22,63 +23,89 @@ export function AIChallengeCreator() {
   }
 
   return (
-    <div className="mt-10 w-full max-w-2xl mx-auto px-4">
-      {/* Container with subtle glow on hover */}
+    <div className="mt-16 w-full max-w-3xl mx-auto px-4">
+      {/* Container with refined styling */}
       <div className="relative">
-        {/* Glow effect background - only visible on hover */}
-        <div className="absolute -inset-0.5 bg-gradient-to-r from-green-500/10 via-transparent to-green-500/10 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+        {/* Subtle glow effect - appears on focus */}
+        <div 
+          className={`absolute -inset-1 bg-gradient-to-r from-green-500/5 via-transparent to-green-500/5 rounded-3xl blur-2xl transition-opacity duration-700 ${
+            isFocused ? 'opacity-100' : 'opacity-0'
+          }`} 
+        />
 
-        {/* Main card */}
-        <div className="relative bg-secondary/50 backdrop-blur-md border border-border/40 rounded-2xl p-1 shadow-lg hover:shadow-2xl hover:border-border/60 transition-all duration-300">
-          {/* Inner content with proper spacing */}
-          <div className="bg-background/50 rounded-xl p-5 sm:p-6">
-            {/* Input and Button wrapper */}
-            <div className="flex flex-col sm:flex-row gap-0 sm:gap-3 items-stretch sm:items-center">
-              {/* Input container with icons */}
-              <div className="relative flex-1 flex items-center">
-                {/* Icons inside input */}
-                <div className="absolute left-4 flex gap-2 pointer-events-none">
-                  <Wand2 className="h-4 w-4 text-green-500/60" />
-                  <Sparkles className="h-4 w-4 text-green-500/50" />
+        {/* Main card with increased vertical presence */}
+        <div className={`relative bg-secondary/30 backdrop-blur-md border border-border/40 rounded-3xl p-1 shadow-lg transition-all duration-500 ${
+          isFocused ? 'shadow-2xl border-border/60' : ''
+        }`}>
+          {/* Inner content with generous spacing */}
+          <div className="bg-background/40 rounded-2xl p-8 sm:p-10">
+            {/* Input and Button wrapper - vertical on mobile, horizontal on desktop */}
+            <div className="flex flex-col gap-6 sm:gap-4 sm:flex-row sm:items-end">
+              {/* Input container - now the protagonist */}
+              <div className="flex-1">
+                <div className="relative flex items-center h-full">
+                  {/* Icons inside input */}
+                  <div className="absolute left-5 flex gap-2 pointer-events-none">
+                    <Wand2 className={`h-5 w-5 transition-all duration-500 ${
+                      isFocused ? 'text-green-500/80' : 'text-green-500/40'
+                    }`} />
+                    <Sparkles className={`h-5 w-5 transition-all duration-500 ${
+                      isFocused ? 'text-green-500/60' : 'text-green-500/30'
+                    }`} />
+                  </div>
+
+                  {/* Input field - generously sized */}
+                  <input
+                    type="text"
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyPress={handleKeyPress}
+                    onFocus={() => setIsFocused(true)}
+                    onBlur={() => setIsFocused(false)}
+                    placeholder="Design a phishing simulation for my security awareness program"
+                    className="w-full bg-transparent border-0 rounded-xl pl-16 pr-5 py-4 text-foreground placeholder-muted-foreground/60 focus:outline-none text-base transition-all duration-300 placeholder:text-sm"
+                  />
                 </div>
-
-                {/* Input field */}
-                <input
-                  type="text"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  placeholder="Create an AWS IAM privilege escalation challenge..."
-                  className="w-full bg-transparent border-0 rounded-lg pl-16 pr-4 py-3 text-foreground placeholder-muted-foreground/70 focus:outline-none text-sm sm:text-base transition-colors duration-200"
-                />
               </div>
 
-              {/* Button */}
+              {/* Button - refined and subtle */}
               <Button
                 onClick={handleCreateChallenge}
                 disabled={!input.trim()}
                 size="lg"
-                className="w-full sm:w-auto bg-gradient-to-r from-[#4CAF50] to-[#45a049] hover:from-[#45a049] hover:to-[#3d8b40] text-white font-semibold rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-6 py-3 h-auto bg-green-600/90 hover:bg-green-600 text-white/95 font-medium text-sm rounded-xl transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed hover:shadow-lg"
               >
-                Create Challenge
+                Generate
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </div>
 
-            {/* Helper text */}
-            <div className="flex flex-col sm:flex-row gap-4 mt-4 text-xs text-muted-foreground/70 justify-center sm:justify-start">
-              <div className="flex items-center gap-1 justify-center sm:justify-start">
-                <span>✓</span>
-                <span>No infrastructure needed</span>
+            {/* Refined microcopy - integrated, not defensive */}
+            <div className="flex flex-col sm:flex-row gap-6 mt-8 text-xs text-muted-foreground/70">
+              <div className="flex items-start gap-3">
+                <span className="text-green-500/70 mt-0.5">→</span>
+                <span>Ejecuta al instante. Sin configuración.</span>
               </div>
-              <div className="flex items-center gap-1 justify-center sm:justify-start">
-                <span>🔒</span>
-                <span>Your data is safe</span>
+              <div className="flex items-start gap-3">
+                <span className="text-green-500/70 mt-0.5">→</span>
+                <span>Impulsado por inteligencia en tiempo real.</span>
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Breathing cursor animation hint */}
+      <style>{`
+        @keyframes breathe {
+          0%, 100% { opacity: 0.6; }
+          50% { opacity: 1; }
+        }
+        
+        input:focus-visible {
+          animation: none;
+        }
+      `}</style>
     </div>
   )
 }
