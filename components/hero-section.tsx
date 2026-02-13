@@ -649,10 +649,11 @@ export function HeroSection() {
               <ArrowRight className="h-3 w-3 animate-pulse" />
             </div>
           </div>
-            </div>
-          </div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
     </section>
   )
 }
