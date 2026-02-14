@@ -1,10 +1,10 @@
 import { Navbar } from "@/components/navbar"
 import { HeroSection } from "@/components/hero-section"
 import { StatsSection } from "@/components/stats-section"
+import { ProblemsSection } from "@/components/problems-section"
+import { SolutionSection } from "@/components/solution-section"
+import { ChallengeDemo } from "@/components/challenge-demo"
 import { FeaturesSection } from "@/components/features-section"
-import { DeveloperExperience } from "@/components/developer-experience"
-import { CodeSection } from "@/components/code-section"
-import { DocsSection } from "@/components/docs-section"
 import { PricingSection } from "@/components/pricing-section"
 import { EnterpriseSection } from "@/components/enterprise-section"
 import { CTASection } from "@/components/cta-section"
@@ -16,10 +16,10 @@ export default function Home() {
       <Navbar />
       <HeroSection />
       <StatsSection />
+      <ProblemsSection />
+      <SolutionSection />
+      <ChallengeDemo />
       <FeaturesSection />
-      <DeveloperExperience />
-      <CodeSection />
-      <DocsSection />
       <PricingSection />
       <EnterpriseSection />
       <CTASection />

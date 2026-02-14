@@ -65,16 +65,14 @@ export function AIChallengeCreator() {
     <div className="w-full max-w-3xl mx-auto px-4">
       <div className="relative">
         {/* Glow effect on focus - suave */}
-        <div 
-          className={`absolute -inset-1 bg-gradient-to-r from-green-500/8 via-transparent to-green-500/8 rounded-2xl blur-2xl transition-all duration-500 ${
-            isFocused ? 'opacity-100' : 'opacity-0'
-          }`} 
+        <div
+          className={`absolute -inset-1 bg-gradient-to-r from-green-500/8 via-transparent to-green-500/8 rounded-2xl blur-2xl transition-all duration-500 ${isFocused ? 'opacity-100' : 'opacity-0'
+            }`}
         />
 
         {/* Main input card - suave y relajante para descansar la vista */}
-        <div className={`relative bg-secondary/15 backdrop-blur-sm border border-border/30 rounded-2xl p-2 shadow-lg transition-all duration-400 ${
-          isFocused ? 'shadow-xl border-green-500/25' : ''
-        }`}>
+        <div className={`relative bg-secondary/15 backdrop-blur-sm border border-border/30 rounded-2xl p-2 shadow-lg transition-all duration-400 ${isFocused ? 'shadow-xl border-green-500/25' : ''
+          }`}>
           <div className="bg-background/30 rounded-lg p-8">
             {/* Input and Button wrapper */}
             <div className="flex flex-col gap-4 sm:gap-0 sm:flex-row sm:items-center">

@@ -100,8 +100,8 @@ Ready for team training ▸`
               Designed for modern security teams
             </h2>
             <p className="mt-4 text-lg text-muted-foreground">
-              Devflow adapts to your workflow — not the other way around. Build once. Run anywhere. Collaborate
-              instantly.
+              Cyb3rChallenge adapts to your security training needs. Create challenges in seconds. Train your team effectively. 
+              Stay ahead of threats.
             </p>
             <ul className="mt-8 space-y-4">
               {features.map((feature, index) => (

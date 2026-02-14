@@ -33,18 +33,18 @@ export function Navbar() {
           </Link>
           <nav className="hidden items-center gap-6 md:flex">
             <a
-              href="#features"
-              onClick={(e) => handleSmoothScroll(e, "#features")}
+              href="#problems"
+              onClick={(e) => handleSmoothScroll(e, "#problems")}
               className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
             >
-              Features
+              Problems
             </a>
             <a
-              href="#training"
-              onClick={(e) => handleSmoothScroll(e, "#training")}
+              href="#solution"
+              onClick={(e) => handleSmoothScroll(e, "#solution")}
               className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
             >
-              Training
+              Solution
             </a>
             <a
               href="#how-it-works"
@@ -54,11 +54,11 @@ export function Navbar() {
               How It Works
             </a>
             <a
-              href="#docs"
-              onClick={(e) => handleSmoothScroll(e, "#docs")}
+              href="#features"
+              onClick={(e) => handleSmoothScroll(e, "#features")}
               className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
             >
-              Docs
+              Features
             </a>
             <a
               href="#pricing"
@@ -90,18 +90,18 @@ export function Navbar() {
         <div className="border-t border-border/40 bg-background md:hidden">
           <nav className="flex flex-col gap-4 px-4 py-6">
             <a
-              href="#features"
-              onClick={(e) => handleSmoothScroll(e, "#features")}
+              href="#problems"
+              onClick={(e) => handleSmoothScroll(e, "#problems")}
               className="text-sm text-muted-foreground cursor-pointer"
             >
-              Features
+              Problems
             </a>
             <a
-              href="#training"
-              onClick={(e) => handleSmoothScroll(e, "#training")}
+              href="#solution"
+              onClick={(e) => handleSmoothScroll(e, "#solution")}
               className="text-sm text-muted-foreground cursor-pointer"
             >
-              Training
+              Solution
             </a>
             <a
               href="#how-it-works"
@@ -111,11 +111,11 @@ export function Navbar() {
               How It Works
             </a>
             <a
-              href="#docs"
-              onClick={(e) => handleSmoothScroll(e, "#docs")}
+              href="#features"
+              onClick={(e) => handleSmoothScroll(e, "#features")}
               className="text-sm text-muted-foreground cursor-pointer"
             >
-              Docs
+              Features
             </a>
             <a
               href="#pricing"

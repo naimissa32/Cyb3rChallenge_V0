@@ -17,10 +17,10 @@ export function Footer() {
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-foreground">
                 <span className="text-sm font-bold text-background">D</span>
               </div>
-              <span className="text-lg font-semibold tracking-tight font-mono">Devflow</span>
+              <span className="text-lg font-semibold tracking-tight font-mono">Cyb3rChallenge</span>
             </Link>
             <p className="mt-4 max-w-xs text-sm text-muted-foreground">
-              A next-generation development platform designed for teams building with modern cloud technologies.
+              AI-powered personalized cybersecurity challenges. Train your team with real threats and realistic scenarios.
             </p>
           </div>
 
@@ -42,7 +42,7 @@ export function Footer() {
 
         <div className="mt-12 border-t border-border/40 pt-8">
           <p className="text-center text-sm text-muted-foreground">
-            © {new Date().getFullYear()} Devflow. All rights reserved.
+            © {new Date().getFullYear()} Cyb3rChallenge. All rights reserved.
           </p>
         </div>
       </div>

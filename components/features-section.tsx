@@ -115,13 +115,13 @@ export function FeaturesSection() {
         <div className="mx-auto max-w-2xl lg:text-center">
           <div className="flex items-center justify-center gap-2 text-sm text-accent">
             <Sparkles className="h-4 w-4" />
-            <span className="font-mono uppercase tracking-wider">Built for Modern Development</span>
+            <span className="font-mono uppercase tracking-wider">Powerful Features</span>
           </div>
           <h2 className="mt-4 font-mono text-3xl font-bold tracking-tight sm:text-4xl text-balance">
-            A platform designed for real-world workflows
+            Everything you need to train your security team
           </h2>
           <p className="mt-4 text-lg text-muted-foreground">
-            Devflow removes complexity from development environments so teams can focus on building great products.
+            Cyb3rChallenge provides all the tools and features to create engaging, effective cybersecurity training.
           </p>
         </div>
 
