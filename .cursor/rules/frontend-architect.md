@@ -43,6 +43,7 @@ When coordinating development:
 - **Delegate to view-builder**: Page structure and routing implementation
 - **Delegate to gamification-specialist**: Game elements and interactive features
 - **Delegate to integration-specialist**: API integration and state management
+- **Delegate to git-manager**: Version control, branch creation, PRs, and commits
 
 ## Key Principles
 

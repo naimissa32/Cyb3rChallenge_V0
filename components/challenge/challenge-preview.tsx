@@ -179,11 +179,10 @@ function QuestionPreview({ question, index, isEditing, onUpdate }: QuestionPrevi
           {question.options.map((option, optIndex) => (
             <div
               key={optIndex}
-              className={`flex items-center gap-2 p-2 rounded ${
-                question.correctAnswer === optIndex
+              className={`flex items-center gap-2 p-2 rounded ${question.correctAnswer === optIndex
                   ? "bg-accent/10 border border-accent/25"
                   : "bg-muted/30"
-              }`}
+                }`}
             >
               {question.correctAnswer === optIndex && (
                 <CheckCircle2 className="w-4 h-4 text-accent" />
