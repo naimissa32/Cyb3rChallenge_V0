@@ -16,15 +16,27 @@ Esta guía explica cómo obtener y configurar todas las variables de entorno nec
 3. En la sección `Connection string`, selecciona `URI`
 4. Copia la URI y reemplaza `[YOUR-PASSWORD]` con tu contraseña de base de datos
 
-**Formato**:
+**Formato (Direct Connection - puede fallar en IPv4)**:
 ```
 postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres
 ```
 
-**Ejemplo**:
+**Formato (Session Pooler - RECOMENDADO para IPv4)**:
+```
+postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:6543/postgres
+```
+
+**Ejemplo (Direct Connection)**:
 ```
 DATABASE_URL="postgresql://postgres:mySecurePassword123@db.abcdefghijklmnop.supabase.co:5432/postgres"
 ```
+
+**Ejemplo (Session Pooler - RECOMENDADO)**:
+```
+DATABASE_URL="postgresql://postgres.abcdefghijklmnop:mySecurePassword123@aws-0-us-east-1.pooler.supabase.com:6543/postgres"
+```
+
+**⚠️ IMPORTANTE:** Si tienes error de conexión, usa el **Session Pooler** (puerto 6543) en lugar de la conexión directa (puerto 5432).
 
 ---
 

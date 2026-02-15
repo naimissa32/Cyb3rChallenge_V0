@@ -150,6 +150,10 @@ research:{topic}:{keywords}:{timeRange}
 3. **Result Limiting**: Limit to top N most relevant results
 4. **Async Processing**: Process research in background when possible
 
+## Key Principles
+
+1. **Minimize Documentation Noise**: Do NOT create explanatory .md files after completing tasks. Provide explanations directly in chat. Only create .md files if they are part of the project (README, real technical documentation, guides that users need to reference).
+
 ## Reference Files
 
 - Backend plan: `.cursor/plans/backend-development-plan.md`

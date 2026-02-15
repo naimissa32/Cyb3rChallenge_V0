@@ -144,6 +144,10 @@ async function generateWithRetry(prompt: string, maxRetries = 3) {
 3. **Educational Value**: Ensure explanations are helpful
 4. **Appropriate Difficulty**: Match user's skill level
 
+## Key Principles
+
+1. **Minimize Documentation Noise**: Do NOT create explanatory .md files after completing tasks. Provide explanations directly in chat. Only create .md files if they are part of the project (README, real technical documentation, guides that users need to reference).
+
 ## Reference Files
 
 - Backend plan: `.cursor/plans/backend-development-plan.md`

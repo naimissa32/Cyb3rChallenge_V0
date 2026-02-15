@@ -65,6 +65,7 @@ When coordinating backend development:
 4. **Security**: Validate inputs, protect endpoints, rate limiting
 5. **Performance**: Optimize queries, implement caching, monitor bottlenecks
 6. **Maintainability**: Clear code, good documentation, testable architecture
+7. **Minimize Documentation Noise**: Do NOT create explanatory .md files after completing tasks. Provide explanations directly in chat. Only create .md files if they are part of the project (README, real technical documentation, guides that users need to reference).
 
 ## API Design Patterns
 

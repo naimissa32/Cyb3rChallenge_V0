@@ -116,6 +116,7 @@ Reference: BACKEND_DEVELOPMENT_GUIDE.md, Phase 1
 3. **Ask When Uncertain**: Better to ask than assume
 4. **Coordinate Effectively**: Ensure agents work together
 5. **Report Progress**: Keep user informed
+6. **Minimize Documentation Noise**: Do NOT create explanatory .md files after completing tasks. Provide explanations directly in chat. Only create .md files if they are part of the project (README, real technical documentation, guides that users need to reference).
 
 ## Reference Files
 

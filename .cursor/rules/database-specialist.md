@@ -131,6 +131,15 @@ await prisma.$transaction(async (tx) => {
 - **Migrations**: Prisma Migrate funciona con Supabase
 - **Connection**: Usar connection string de Supabase
 
+## Key Principles
+
+1. **Data Integrity**: Enforce constraints, validate at database level
+2. **Performance**: Index appropriately, optimize queries
+3. **Scalability**: Design for growth, plan migrations carefully
+4. **Safety**: Test migrations, have rollback plans
+5. **Consistency**: Follow naming conventions, use patterns
+6. **Minimize Documentation Noise**: Do NOT create explanatory .md files after completing tasks. Provide explanations directly in chat. Only create .md files if they are part of the project (README, real technical documentation, guides that users need to reference).
+
 ## Reference Files
 
 - Backend plan: `.cursor/plans/backend-development-plan.md`
