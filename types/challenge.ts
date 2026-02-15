@@ -7,6 +7,8 @@ export interface Challenge {
   title: string
   scenario: string
   creatorId?: string | null
+  researchSources?: string[] | null  // JSON array of source URLs used in research
+  metadata?: Record<string, unknown> | null  // JSON object for additional metadata
   createdAt: Date
   updatedAt: Date
   status: ChallengeStatus

@@ -12,15 +12,18 @@ datasource db {
 }
 
 model Challenge {
-  id        String   @id @default(cuid())
-  title     String
-  scenario  String
-  creatorId String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  status    String   @default("draft") // draft, published, archived
+  id            String   @id @default(cuid())
+  title         String
+  scenario      String
+  creatorId     String?
+  researchSources String? // JSON array of source URLs used in research
+  metadata      String?  // JSON object for additional metadata
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  status        String   @default("draft") // draft, published, archived
 
-  questions Question[]
+  questions     Question[]
+  gameSessions  GameSession[]
 
   @@index([creatorId])
   @@index([status])
@@ -67,6 +70,7 @@ model GameSession {
   startedAt       DateTime?
   finishedAt      DateTime?
   createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   challenge Challenge @relation(fields: [challengeId], onDelete: Cascade)
   players  Player[]
@@ -110,4 +114,16 @@ model Response {
   @@index([questionId])
   @@index([playerId])
   @@map("responses")
+}
+
+model ResearchCache {
+  id         String   @id @default(cuid())
+  cacheKey   String   @unique // Hash of research query parameters
+  data       String   // JSON string of research results
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime // TTL for cache invalidation
+
+  @@index([cacheKey])
+  @@index([expiresAt])
+  @@map("research_cache")
 }

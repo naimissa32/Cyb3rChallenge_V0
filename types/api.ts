@@ -1,5 +1,8 @@
-// Standard API Response Types
+// Import types
+import type { Challenge } from './challenge'
+import type { CompleteResearchResult } from './research'
 
+// Standard API Response Types
 export interface ApiSuccessResponse<T> {
   success: true
   data: T
@@ -25,6 +28,44 @@ export enum ApiErrorCode {
   FORBIDDEN = 'FORBIDDEN',
   RATE_LIMIT_EXCEEDED = 'RATE_LIMIT_EXCEEDED',
   INTERNAL_ERROR = 'INTERNAL_ERROR',
+}
+
+// Challenge Generation API Types
+export interface ChallengeGenerationRequest {
+  topic: string
+  focus?: string
+  audience?: string
+  questionCount?: number
+  includeCommands?: boolean
+  warRoomMode?: boolean
+}
+
+export interface ChallengeGenerationResponse {
+  success: boolean
+  sessionId: string
+  message: string
+}
+
+export interface GenerationSessionStatus {
+  status: 'pending' | 'researching' | 'generating' | 'completed' | 'error'
+  progress: number  // 0-100
+  challenge?: Challenge
+  error?: string
+}
+
+// Research API Types
+export interface ResearchRequest {
+  topic: string
+  keywords?: string[]
+  services?: string[]
+  timeRange?: string
+  maxResults?: number
+}
+
+export interface ResearchResponse {
+  success: boolean
+  data: CompleteResearchResult
+  cached: boolean
 }
 
 // Helper functions
