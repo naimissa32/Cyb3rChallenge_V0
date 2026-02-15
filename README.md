@@ -65,6 +65,13 @@ The project uses a structured agent system for coordinated development. Each age
 
 ### Agents
 
+#### 0. **Project Manager** (`project-manager`) ⭐ NEW - DIRECTOR
+- **Role**: Executes development plan, coordinates all agents, tracks progress
+- **Responsibilities**: Plan execution, agent coordination, quality control, progress reporting
+- **Rules**: `.cursor/rules/project-manager.md`
+- **Prompt**: `.cursor/agents/project-manager/prompt.md`
+- **Usage**: `@project-manager start development` or `@project-manager execute plan`
+
 #### 1. **Frontend Architect** (`frontend-architect`)
 - **Role**: Coordinates frontend development, maintains design consistency
 - **Responsibilities**: Architecture decisions, code quality, design system enforcement

@@ -1,0 +1,783 @@
+# Guía Completa de Desarrollo del Backend - Cyb3rChallenge
+
+## 🎯 Objetivo
+
+Esta guía te ayudará a **orquestar el desarrollo completo del backend** usando los agentes de Cursor, paso a paso, desde el inicio hasta tener un sistema funcional de generación de challenges.
+
+---
+
+## 📋 Tabla de Contenidos
+
+1. [Preparación Inicial](#preparación-inicial)
+2. [Fase 1: Arquitectura y Base de Datos](#fase-1-arquitectura-y-base-de-datos)
+3. [Fase 2: Research Agent](#fase-2-research-agent)
+4. [Fase 3: Agentes de Procesamiento](#fase-3-agentes-de-procesamiento)
+5. [Fase 4: AI/LLM Specialist](#fase-4-aillm-specialist)
+6. [Fase 5: Chat Orchestrator](#fase-5-chat-orchestrator)
+7. [Fase 6: API Routes](#fase-6-api-routes)
+8. [Fase 7: Testing y Validación](#fase-7-testing-y-validación)
+
+---
+
+## 🚀 Preparación Inicial
+
+### **Paso 0.1: Verificar Estado del Proyecto**
+
+**Comando para ti**:
+```bash
+# Verificar que estás en el branch correcto
+git branch --show-current
+# Debe mostrar: feature/backend/phase-1-architecture
+
+# Verificar estructura de carpetas
+ls -la lib/research/
+```
+
+**Si algo falta, pídele al agente**:
+```
+@backend-architect Verifica que tenemos la estructura base del proyecto lista para desarrollo del backend. 
+Revisa que existan las carpetas lib/research, lib/services, y que el schema de Prisma esté configurado.
+```
+
+---
+
+## 📦 Fase 1: Arquitectura y Base de Datos
+
+### **Paso 1.1: Revisar y Ajustar Schema de Prisma**
+
+**Pídele al agente**:
+```
+@database-specialist Revisa el schema de Prisma en prisma/schema.prisma. 
+Asegúrate de que incluya todos los modelos necesarios para:
+- Challenges (con campos para research sources, status, etc.)
+- Questions (con tipos multiple-choice y open-ended)
+- Options (para preguntas de opción múltiple)
+- GameSessions, Players, Responses
+- ResearchCache (para cachear resultados de investigación)
+
+Si falta algo, agrégalo. Luego genera el cliente de Prisma.
+```
+
+**Lo que el agente hará**:
+- ✅ Revisar schema actual
+- ✅ Agregar campos faltantes (researchSources, metadata, etc.)
+- ✅ Ejecutar `npx prisma generate`
+
+---
+
+### **Paso 1.2: Configurar Variables de Entorno**
+
+**Pídele al agente**:
+```
+@backend-architect Crea un archivo .env.example con todas las variables de entorno necesarias:
+- DATABASE_URL (Supabase PostgreSQL)
+- NEXT_PUBLIC_SUPABASE_URL
+- NEXT_PUBLIC_SUPABASE_ANON_KEY
+- OPENAI_API_KEY (opcional, para LLM)
+- ANTHROPIC_API_KEY (opcional, para LLM)
+- NVD_API_KEY (opcional, para aumentar rate limit)
+
+También crea documentación en BACKEND_ENV_SETUP.md explicando cómo obtener cada una.
+```
+
+---
+
+### **Paso 1.3: Crear Tipos TypeScript**
+
+**Pídele al agente**:
+```
+@backend-architect Crea los tipos TypeScript necesarios en types/:
+- types/research.ts (ResearchQuery, ResearchResult, CVE, etc.)
+- types/challenge.ts (Challenge, Question, Option, etc.)
+- types/game.ts (GameSession, Player, Response, etc.)
+- types/api.ts (API request/response types)
+
+Asegúrate de que sean consistentes con el schema de Prisma.
+```
+
+---
+
+### **Paso 1.4: Crear Schemas de Validación Zod**
+
+**Pídele al agente**:
+```
+@backend-architect Crea schemas de validación Zod en lib/validations/:
+- lib/validations/research.ts (validar ResearchQuery, ResearchResult)
+- lib/validations/challenge.ts (validar Challenge, Question)
+- lib/validations/game.ts (validar GameSession, Player, Response)
+
+Estos schemas deben validar todos los campos requeridos y tipos.
+```
+
+---
+
+## 🔍 Fase 2: Research Agent
+
+### **Paso 2.1: Implementar Clientes de APIs Oficiales**
+
+**Pídele al agente**:
+```
+@research-agent Implementa los clientes de APIs oficiales en lib/research/:
+1. lib/research/nvd-api.ts - Cliente para NVD API (CVE database)
+2. lib/research/cisa-kev.ts - Cliente para CISA KEV (vulnerabilidades explotadas)
+3. lib/research/github-advisories.ts - Cliente para GitHub Security Advisories
+4. lib/research/mitre-attack.ts - Cliente para MITRE ATT&CK API
+
+Cada cliente debe:
+- Tener función de query principal
+- Manejar errores y timeouts
+- Retornar datos estructurados según types/research.ts
+- Incluir soporte para API keys cuando aplique
+```
+
+**Lo que el agente hará**:
+- ✅ Crear funciones para cada API
+- ✅ Implementar manejo de errores
+- ✅ Agregar timeouts (5-10s)
+- ✅ Retornar tipos estructurados
+
+---
+
+### **Paso 2.2: Implementar Parser de RSS Feeds**
+
+**Pídele al agente**:
+```
+@research-agent Implementa el parser de RSS feeds en lib/research/rss-feeds.ts.
+
+Debe:
+- Parsear RSS/Atom feeds
+- Soportar las fuentes oficiales (CISA, Microsoft, Google)
+- Soportar fuentes verificadas (Krebs, Schneier, SANS)
+- Soportar fuentes reconocidas (The Hacker News, SecurityWeek, etc.)
+- Filtrar por keywords
+- Calcular relevancia
+- Manejar errores (si un feed falla, continuar con otros)
+
+Usa la clasificación de RESEARCH_SOURCES_CLASSIFICATION.md.
+```
+
+---
+
+### **Paso 2.3: Implementar Fuentes de Comunidad (Opcional)**
+
+**Pídele al agente**:
+```
+@research-agent Implementa clientes para fuentes de comunidad en lib/research/sources/:
+1. lib/research/sources/reddit.ts - Reddit API (r/cybersecurity, r/netsec)
+2. lib/research/sources/hacker-news.ts - Hacker News API (Algolia)
+
+Estas fuentes son opcionales y solo se usan si las fuentes principales no tienen suficientes resultados.
+Deben tener validación estricta (score de credibilidad > 80).
+```
+
+---
+
+### **Paso 2.4: Implementar Research Agent Principal**
+
+**Pídele al agente**:
+```
+@research-agent Implementa el Research Agent principal en lib/research/research-agent.ts.
+
+Debe:
+- Coordinar todas las fuentes (APIs + RSS)
+- Ejecutar todo en paralelo para máxima velocidad
+- Agregar resultados de todas las fuentes
+- Calcular relevancia y ordenar
+- Limitar resultados (top 10 CVEs, top 5 incidentes)
+- Generar summary de resultados
+
+Usa la estrategia de RESEARCH_SOURCES_CLASSIFICATION.md (Fase 1 y 2 siempre, Fase 3 opcional).
+```
+
+---
+
+### **Paso 2.5: Implementar Sistema de Cache**
+
+**Pídele al agente**:
+```
+@database-specialist Implementa sistema de cache para research results en lib/research/cache.ts.
+
+Debe:
+- Guardar resultados en Supabase (tabla research_cache)
+- TTL de 24 horas
+- Cache key basado en topic + keywords + timeRange
+- Verificar cache antes de hacer research
+- Invalidar cache si es necesario
+
+Si Supabase no está configurado, usa cache en memoria para MVP.
+```
+
+---
+
+## 🧠 Fase 3: Agentes de Procesamiento
+
+### **Paso 3.1: Implementar Vulnerability Extractor**
+
+**Pídele al agente**:
+```
+@research-agent Implementa el Vulnerability Extractor Agent en lib/research/agents/vulnerability-extractor.ts.
+
+Debe:
+- Extraer CVEs de texto (regex: CVE-\d{4}-\d{4,7})
+- Verificar CVEs en NVD API
+- Extraer sistemas afectados (keywords: AWS, Okta, etc.)
+- Extraer vectores de ataque
+- Extraer severidad y CVSS score
+- Verificar si está explotado (CISA KEV)
+
+Retorna VulnerabilityInfo estructurado según INFORMATION_PROCESSING_AGENTS.md.
+```
+
+---
+
+### **Paso 3.2: Implementar Attack Structure Analyzer**
+
+**Pídele al agente**:
+```
+@research-agent Implementa el Attack Structure Analyzer Agent en lib/research/agents/attack-structure-analyzer.ts.
+
+Debe:
+- Analizar texto para identificar técnicas de ataque
+- Mapear a MITRE ATT&CK (usar MITRE API)
+- Construir cadena de ataque (orden cronológico)
+- Extraer evidencia de cada paso
+- Identificar tácticas involucradas
+
+Retorna AttackStructure según INFORMATION_PROCESSING_AGENTS.md.
+```
+
+---
+
+### **Paso 3.3: Implementar Resolution Extractor**
+
+**Pídele al agente**:
+```
+@research-agent Implementa el Resolution Extractor Agent en lib/research/agents/resolution-extractor.ts.
+
+Debe:
+- Buscar keywords: "patch", "fix", "mitigation", "workaround"
+- Extraer información de parches (versiones, fechas, links)
+- Extraer mitigaciones (configuraciones, cambios de red)
+- Extraer workarounds temporales
+- Extraer mejores prácticas
+- Construir timeline de resolución
+
+Retorna ResolutionInfo según INFORMATION_PROCESSING_AGENTS.md.
+```
+
+---
+
+### **Paso 3.4: Implementar Context Enricher**
+
+**Pídele al agente**:
+```
+@research-agent Implementa el Context Enricher Agent en lib/research/agents/context-enricher.ts.
+
+Debe:
+- Extraer causa raíz técnica
+- Extraer mecanismo del ataque
+- Buscar incidentes similares en otras fuentes
+- Calcular impacto (negocio, técnico, usuarios)
+- Construir timeline de eventos (discovery, disclosure, patching)
+
+Retorna EnrichedContext según INFORMATION_PROCESSING_AGENTS.md.
+```
+
+---
+
+### **Paso 3.5: Implementar Information Validator**
+
+**Pídele al agente**:
+```
+@research-agent Implementa el Information Validator Agent en lib/research/agents/information-validator.ts.
+
+Debe:
+- Verificar CVEs en NVD API
+- Cross-referenciar con otras fuentes
+- Validar precisión técnica (comparar con fuentes oficiales)
+- Calcular score de credibilidad (0-100)
+- Verificar completitud (todos los campos necesarios)
+
+Retorna ValidatedInformation según INFORMATION_PROCESSING_AGENTS.md.
+```
+
+---
+
+### **Paso 3.6: Integrar Todos los Agentes de Procesamiento**
+
+**Pídele al agente**:
+```
+@research-agent Actualiza lib/research/research-agent.ts para integrar todos los agentes de procesamiento.
+
+El flujo debe ser:
+1. Recopilar información cruda (APIs + RSS)
+2. Vulnerability Extractor → Extrae CVEs, severidad, vectores
+3. Attack Structure Analyzer → Analiza cómo pasó el ataque
+4. Resolution Extractor → Extrae cómo se resolvió
+5. Context Enricher → Enriquece con contexto
+6. Information Validator → Valida y verifica
+
+Retorna ValidatedInformation completo y estructurado.
+```
+
+---
+
+## 🤖 Fase 4: AI/LLM Specialist
+
+### **Paso 4.1: Implementar Cliente OpenAI**
+
+**Pídele al agente**:
+```
+@ai-llm-specialist Implementa cliente OpenAI en lib/llm/openai-client.ts.
+
+Debe:
+- Configurar cliente OpenAI con API key
+- Implementar función generateChallenge(prompt, researchData)
+- Usar modelo gpt-4-turbo-preview o gpt-4o
+- Forzar JSON output (response_format: { type: "json_object" })
+- Manejar errores y retries (exponential backoff)
+- Implementar timeout (30s)
+```
+
+---
+
+### **Paso 4.2: Implementar Cliente Anthropic**
+
+**Pídele al agente**:
+```
+@ai-llm-specialist Implementa cliente Anthropic en lib/llm/anthropic-client.ts.
+
+Debe:
+- Configurar cliente Anthropic con API key
+- Implementar función generateChallenge(prompt, researchData)
+- Usar modelo claude-3-5-sonnet-20241022
+- Manejar errores y retries
+- Implementar timeout (30s)
+```
+
+---
+
+### **Paso 4.3: Implementar Prompt Builder**
+
+**Pídele al agente**:
+```
+@ai-llm-specialist Implementa el Prompt Builder en lib/llm/prompt-builder.ts.
+
+Debe construir prompts enriquecidos con:
+- System prompt (rol del AI como experto en ciberseguridad)
+- Research context (CVEs, incidentes, técnicas MITRE)
+- User requirements (tema, enfoque, audiencia, formato)
+- Instructions (estructura del challenge, formato JSON)
+- Examples (few-shot examples de challenges bien formados)
+
+Usa la estrategia de CHALLENGE_GENERATION_STRATEGY.md.
+```
+
+---
+
+### **Paso 4.4: Implementar Response Parser**
+
+**Pídele al agente**:
+```
+@ai-llm-specialist Implementa el Response Parser en lib/llm/response-parser.ts.
+
+Debe:
+- Parsear JSON del LLM
+- Validar con Zod schema (lib/validations/challenge.ts)
+- Manejar errores de parsing (retry con prompt ajustado)
+- Extraer challenge estructurado
+- Validar que tenga todos los campos requeridos
+
+Si el parsing falla, debe retry con prompt mejorado (máximo 3 intentos).
+```
+
+---
+
+### **Paso 4.5: Implementar AI/LLM Specialist Principal**
+
+**Pídele al agente**:
+```
+@ai-llm-specialist Implementa el AI/LLM Specialist principal en lib/services/ai-llm-specialist.ts.
+
+Debe:
+- Recibir userParams y researchData (ValidatedInformation)
+- Construir prompt enriquecido (usar prompt-builder)
+- Llamar a OpenAI o Anthropic (configurable)
+- Parsear respuesta (usar response-parser)
+- Validar challenge generado
+- Retornar challenge estructurado o error
+
+Implementa fallback: si OpenAI falla, intentar con Anthropic.
+```
+
+---
+
+## 💬 Fase 5: Chat Orchestrator
+
+### **Paso 5.1: Implementar State Management**
+
+**Pídele al agente**:
+```
+@chat-orchestrator Implementa el sistema de gestión de estado en lib/services/chat-orchestrator.ts.
+
+Debe:
+- Gestionar ConversationState (stage, collected params, history)
+- Guardar estado en Supabase (tabla conversation_sessions)
+- Recuperar estado si el usuario vuelve
+- Manejar timeouts (invalidar estado después de 1 hora)
+
+Define tipos en types/conversation.ts.
+```
+
+---
+
+### **Paso 5.2: Implementar Flujo Conversacional**
+
+**Pídele al agente**:
+```
+@chat-orchestrator Implementa el flujo conversacional en lib/services/chat-orchestrator.ts.
+
+Fases del flujo:
+1. Greeting → Preguntar tema
+2. Focus → Preguntar enfoque (técnico/vulnerabilidades/best-practices)
+3. Audience → Preguntar nivel (junior/mid/senior)
+4. Format → Preguntar cantidad de preguntas, CLI, War Room
+5. Confirm → Resumir y confirmar
+6. Generating → Mostrar progreso
+
+Cada fase debe:
+- Parsear respuesta del usuario (natural language)
+- Validar input
+- Avanzar a siguiente fase
+- Guardar en estado
+```
+
+---
+
+### **Paso 5.3: Implementar Coordinación con Otros Agentes**
+
+**Pídele al agente**:
+```
+@chat-orchestrator Implementa la coordinación con otros agentes en lib/services/chat-orchestrator.ts.
+
+Cuando el usuario confirma:
+1. Llamar a Research Agent (performResearch)
+2. Mostrar progreso: "Investigando vulnerabilidades..." (20%)
+3. Llamar a AI/LLM Specialist (generateChallenge)
+4. Mostrar progreso: "Generando challenge..." (60%)
+5. Parsear y validar challenge
+6. Mostrar progreso: "Finalizando..." (90%)
+7. Retornar challenge preview
+
+Implementa actualizaciones de progreso en tiempo real (usar callbacks).
+```
+
+---
+
+## 🌐 Fase 6: API Routes
+
+### **Paso 6.1: Crear API Route de Generación**
+
+**Pídele al agente**:
+```
+@backend-architect Crea la API route en app/api/challenges/generate/route.ts.
+
+Debe:
+- Recibir POST request con parámetros del chat
+- Crear GenerationSession en DB
+- Iniciar proceso asíncrono de generación
+- Retornar sessionId inmediatamente
+- Implementar manejo de errores
+
+Estructura de request:
+{
+  topic: string
+  focus: string
+  audience: string
+  questionCount: number
+  includeCommands: boolean
+  warRoomMode: boolean
+}
+
+Estructura de response:
+{
+  success: boolean
+  sessionId: string
+  message: string
+}
+```
+
+---
+
+### **Paso 6.2: Crear API Route de Estado**
+
+**Pídele al agente**:
+```
+@backend-architect Crea la API route en app/api/challenges/generate/[sessionId]/route.ts.
+
+Debe:
+- Recibir GET request con sessionId
+- Consultar estado de generación en DB
+- Retornar estado actual (pending, researching, generating, completed, error)
+- Si está completed, retornar challenge preview
+- Si hay error, retornar mensaje de error
+
+Estructura de response:
+{
+  status: "pending" | "researching" | "generating" | "completed" | "error"
+  progress: number (0-100)
+  challenge?: ChallengePreview
+  error?: string
+}
+```
+
+---
+
+### **Paso 6.3: Crear API Route de Regeneración**
+
+**Pídele al agente**:
+```
+@backend-architect Crea la API route en app/api/challenges/generate/[sessionId]/regenerate/route.ts.
+
+Debe:
+- Recibir POST request con sessionId y modificaciones opcionales
+- Regenerar challenge con nuevas especificaciones
+- Actualizar GenerationSession
+- Retornar nuevo challenge preview
+
+Estructura de request:
+{
+  modifications?: {
+    focus?: string
+    questionCount?: number
+    // etc.
+  }
+}
+```
+
+---
+
+### **Paso 6.4: Crear API Route de Guardado**
+
+**Pídele al agente**:
+```
+@backend-architect Crea la API route en app/api/challenges/route.ts.
+
+Debe:
+- POST /api/challenges → Guardar challenge aprobado
+- GET /api/challenges → Listar challenges del usuario
+- GET /api/challenges/[id] → Obtener challenge específico
+- PUT /api/challenges/[id] → Actualizar challenge
+- DELETE /api/challenges/[id] → Eliminar challenge
+
+Implementa autenticación básica (usar Supabase Auth si está disponible).
+```
+
+---
+
+## 🧪 Fase 7: Testing y Validación
+
+### **Paso 7.1: Crear Tests Unitarios**
+
+**Pídele al agente**:
+```
+@backend-architect Crea tests unitarios en __tests__/ o tests/:
+- tests/research/nvd-api.test.ts
+- tests/research/rss-feeds.test.ts
+- tests/llm/prompt-builder.test.ts
+- tests/services/chat-orchestrator.test.ts
+
+Usa Vitest o Jest. Cada test debe:
+- Probar función específica
+- Mockear APIs externas
+- Validar outputs esperados
+```
+
+---
+
+### **Paso 7.2: Crear Tests de Integración**
+
+**Pídele al agente**:
+```
+@backend-architect Crea tests de integración:
+- tests/integration/research-agent.test.ts (test completo de research)
+- tests/integration/challenge-generation.test.ts (test completo de generación)
+
+Estos tests deben:
+- Probar flujo completo end-to-end
+- Usar mocks para APIs externas (NVD, OpenAI, etc.)
+- Validar que el challenge generado sea válido
+```
+
+---
+
+### **Paso 7.3: Validar Flujo Completo**
+
+**Pídele al agente**:
+```
+@backend-architect Crea un script de validación en scripts/validate-backend.ts.
+
+Debe:
+- Verificar que todas las APIs estén configuradas
+- Probar conexión a Supabase
+- Probar Research Agent (con mocks)
+- Probar AI/LLM Specialist (con mocks)
+- Validar que el flujo completo funcione
+
+Ejecuta: pnpm run validate-backend
+```
+
+---
+
+## 📝 Ejemplos de Uso de Agentes
+
+### **Ejemplo 1: Pedir Implementación Específica**
+
+```
+@research-agent Implementa el cliente de NVD API en lib/research/nvd-api.ts.
+Debe tener función queryNVD(query: ResearchQuery) que retorne CVE[].
+Incluye manejo de errores, timeout de 10s, y soporte para NVD_API_KEY opcional.
+```
+
+### **Ejemplo 2: Pedir Revisión y Mejora**
+
+```
+@backend-architect Revisa lib/research/research-agent.ts y optimiza el código.
+Asegúrate de que:
+- Todas las fuentes se ejecuten en paralelo
+- Los errores se manejen correctamente
+- El código sea type-safe
+- Siga las mejores prácticas de TypeScript
+```
+
+### **Ejemplo 3: Pedir Coordinación de Múltiples Agentes**
+
+```
+@backend-architect Coordina la implementación del flujo completo de generación:
+1. @research-agent debe implementar performResearch
+2. @ai-llm-specialist debe implementar generateChallenge
+3. @chat-orchestrator debe coordinar ambos
+4. @database-specialist debe guardar el challenge
+
+Asegúrate de que todos los agentes trabajen juntos correctamente.
+```
+
+### **Ejemplo 4: Pedir Debugging**
+
+```
+@backend-architect Hay un error en lib/research/nvd-api.ts línea 45.
+El error es: "Cannot read property 'vulnerabilities' of undefined".
+Revisa el código, identifica el problema y corrígelo.
+```
+
+---
+
+## 🎯 Orden Recomendado de Desarrollo
+
+### **Sprint 1: Fundación (Semana 1)**
+1. ✅ Fase 1: Arquitectura y Base de Datos (Pasos 1.1 - 1.4)
+2. ✅ Fase 2: Research Agent - APIs Oficiales (Pasos 2.1 - 2.2)
+
+### **Sprint 2: Research Completo (Semana 1-2)**
+3. ✅ Fase 2: Research Agent - RSS y Comunidad (Pasos 2.3 - 2.5)
+4. ✅ Fase 3: Agentes de Procesamiento (Pasos 3.1 - 3.6)
+
+### **Sprint 3: Generación con IA (Semana 2-3)**
+5. ✅ Fase 4: AI/LLM Specialist (Pasos 4.1 - 4.5)
+6. ✅ Fase 5: Chat Orchestrator (Pasos 5.1 - 5.3)
+
+### **Sprint 4: APIs y Testing (Semana 3-4)**
+7. ✅ Fase 6: API Routes (Pasos 6.1 - 6.4)
+8. ✅ Fase 7: Testing y Validación (Pasos 7.1 - 7.3)
+
+---
+
+## 🚨 Troubleshooting
+
+### **Problema: Agente no entiende la petición**
+
+**Solución**: Sé más específico
+```
+❌ "Implementa el research agent"
+✅ "@research-agent Implementa el cliente de NVD API en lib/research/nvd-api.ts con función queryNVD(query: ResearchQuery) que retorne CVE[]"
+```
+
+### **Problema: Agente no usa el código existente**
+
+**Solución**: Referencia archivos específicos
+```
+@research-agent Revisa lib/research/types.ts y asegúrate de que tu implementación use esos tipos.
+También revisa RESEARCH_SOURCES_CLASSIFICATION.md para ver qué fuentes debemos usar.
+```
+
+### **Problema: Múltiples agentes trabajando en lo mismo**
+
+**Solución**: Coordina con backend-architect
+```
+@backend-architect Coordina la implementación:
+- @research-agent implementa los clientes de APIs
+- @database-specialist implementa el cache
+- Asegúrate de que trabajen juntos correctamente
+```
+
+---
+
+## ✅ Checklist de Completitud
+
+### **Fase 1: Arquitectura**
+- [ ] Schema de Prisma completo y actualizado
+- [ ] Variables de entorno configuradas
+- [ ] Tipos TypeScript creados
+- [ ] Schemas Zod de validación creados
+
+### **Fase 2: Research Agent**
+- [ ] Clientes de APIs oficiales implementados
+- [ ] Parser de RSS feeds implementado
+- [ ] Fuentes de comunidad implementadas (opcional)
+- [ ] Research Agent principal implementado
+- [ ] Sistema de cache implementado
+
+### **Fase 3: Agentes de Procesamiento**
+- [ ] Vulnerability Extractor implementado
+- [ ] Attack Structure Analyzer implementado
+- [ ] Resolution Extractor implementado
+- [ ] Context Enricher implementado
+- [ ] Information Validator implementado
+- [ ] Todos los agentes integrados
+
+### **Fase 4: AI/LLM Specialist**
+- [ ] Cliente OpenAI implementado
+- [ ] Cliente Anthropic implementado
+- [ ] Prompt Builder implementado
+- [ ] Response Parser implementado
+- [ ] AI/LLM Specialist principal implementado
+
+### **Fase 5: Chat Orchestrator**
+- [ ] State Management implementado
+- [ ] Flujo conversacional implementado
+- [ ] Coordinación con otros agentes implementada
+
+### **Fase 6: API Routes**
+- [ ] POST /api/challenges/generate implementado
+- [ ] GET /api/challenges/generate/[sessionId] implementado
+- [ ] POST /api/challenges/generate/[sessionId]/regenerate implementado
+- [ ] CRUD de challenges implementado
+
+### **Fase 7: Testing**
+- [ ] Tests unitarios creados
+- [ ] Tests de integración creados
+- [ ] Script de validación creado
+
+---
+
+## 🎓 Consejos Finales
+
+1. **Sé Específico**: Menciona archivos, funciones, y tipos específicos
+2. **Usa Referencias**: Menciona documentos de estrategia cuando sea relevante
+3. **Coordina Agentes**: Usa @backend-architect para coordinar múltiples agentes
+4. **Valida Paso a Paso**: Después de cada fase, valida que todo funcione
+5. **Revisa Código**: Pide al agente que revise y optimice el código periódicamente
+
+---
+
+**¡Con esta guía puedes desarrollar todo el backend paso a paso usando los agentes de Cursor!**

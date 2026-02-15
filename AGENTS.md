@@ -355,7 +355,13 @@ Además de la secuencia funcional, queremos remarcar algunos detalles de diseño
 ### Estructura de Agentes
 
 ```
-ORCHESTRATOR PRINCIPAL
+PROJECT MANAGER (Development Orchestrator) ⭐ NEW - DIRECTOR
+    │
+    ├── Reads BACKEND_DEVELOPMENT_GUIDE.md
+    ├── Executes plan step by step
+    ├── Coordinates all agents
+    ├── Validates progress
+    └── Reports to user
     │
     ├── FRONTEND TEAM
     │   ├── frontend-architect (Frontend Lead)
@@ -416,6 +422,16 @@ ORCHESTRATOR PRINCIPAL
 ```
 
 ### Agentes Disponibles
+
+#### Project Manager (Director)
+
+0. **Project Manager** (`project-manager`) ⭐ NEW - DIRECTOR
+   - **Role**: Executes development plan, coordinates all agents, tracks progress
+   - **Responsibilities**: Plan execution, agent coordination, quality control, progress reporting
+   - **Rules**: `.cursor/rules/project-manager.md`
+   - **Prompt**: `.cursor/agents/project-manager/prompt.md`
+   - **Usage**: `@project-manager start development` or `@project-manager execute plan`
+   - **Documentation**: `PROJECT_MANAGER_USAGE.md`
 
 #### Frontend Team
 
@@ -497,6 +513,12 @@ ORCHESTRATOR PRINCIPAL
 "@frontend-architect diseña el layout War Room"
 "@gamification-specialist implementa sistema de puntos"
 "@ui-designer revisa el diseño de la landing page"
+
+# Project Manager (Director)
+"@project-manager start development"
+"@project-manager execute plan from BACKEND_DEVELOPMENT_GUIDE.md"
+"@project-manager status"
+"@project-manager continue"
 
 # Backend
 "@chat-orchestrator diseña flujo conversacional de creación"
