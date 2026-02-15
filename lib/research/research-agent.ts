@@ -74,7 +74,7 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
 
         // Process CISA KEV (exploited vulnerabilities)
         const exploitedCVEs: string[] = []
-        if (exploited.status === 'fulfilled') {
+        if (exploited.status === 'fulfilled' && Array.isArray(exploited.value)) {
             exploited.value.forEach(v => exploitedCVEs.push(v.cve))
 
             // Enrich CVEs with exploitability status
@@ -103,7 +103,7 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
 
         // Process RSS results
         const allResults: ResearchResult[] = []
-        if (rssResults.status === 'fulfilled') {
+        if (rssResults.status === 'fulfilled' && Array.isArray(rssResults.value)) {
             allResults.push(...rssResults.value)
         } else {
             console.error('RSS Feeds error:', rssResults.reason)

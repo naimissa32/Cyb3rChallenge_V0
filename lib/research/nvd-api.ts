@@ -151,14 +151,14 @@ export async function queryNVD(query: ResearchQuery): Promise<CVE[]> {
             return cves
         } catch (error) {
             clearTimeout(timeoutId)
-            if (error instanceof Error && error.name === 'AbortError') {
-                throw new Error('NVD API request timeout')
-            }
-            throw error
+            // Return empty array for graceful degradation
+            console.warn('NVD API request error:', error)
+            return []
         }
     } catch (error) {
         console.error('Error querying NVD API:', error)
-        throw new Error(`Failed to query NVD API: ${error instanceof Error ? error.message : 'Unknown error'}`)
+        // Return empty array instead of throwing to allow graceful degradation
+        return []
     }
 }
 
