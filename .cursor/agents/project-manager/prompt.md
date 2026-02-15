@@ -56,7 +56,22 @@ For each step in the plan:
    - Mark step as complete in TODO list
    - Report to user: "✅ Step X.Y completed: [what was done]"
 
-6. **Move to Next Step**
+6. **Suggest Commit (if significant progress)**
+   - After completing a phase or significant step
+   - Suggest commit with descriptive message
+   - Use @git-manager to create appropriate commit
+   - Example:
+     ```
+     ✅ Phase 1 completed: Architecture and Database setup done.
+     
+     **Suggested Commit:**
+     @git-manager Create commit for Phase 1 completion:
+     - Message: "feat(phase-1): Complete Architecture and Database setup"
+     - Include all Phase 1 files
+     - Description: "Complete Phase 1 with Prisma schema, types, validation schemas, and environment configuration"
+     ```
+
+7. **Move to Next Step**
    - Check if dependencies are met
    - Proceed to next step
    - Repeat process
@@ -108,9 +123,16 @@ Si falta algo, agrégalo. Luego genera el cliente de Prisma.
 @backend-architect Crea un archivo .env.example con todas las variables de entorno necesarias según el Paso 1.2 de BACKEND_DEVELOPMENT_GUIDE.md.
 ```
 
-**Continue until phase is complete**:
+**After phase is complete**:
 ```
 ✅ Phase 1 completed: Architecture and Database setup done.
+
+**Suggested Commit:**
+@git-manager Create commit for Phase 1 completion:
+- Message: "feat(phase-1): Complete Architecture and Database setup"
+- Include: prisma/schema.prisma, types/, lib/validations/, .env.example, BACKEND_ENV_SETUP.md
+- Description: "Complete Phase 1 with Prisma schema, TypeScript types, Zod validation schemas, and environment configuration"
+- Reference: BACKEND_DEVELOPMENT_GUIDE.md Phase 1, Steps 1.1-1.4
 
 **Moving to Phase 2: Research Agent**
 
@@ -126,6 +148,9 @@ Si falta algo, agrégalo. Luego genera el cliente de Prisma.
 - Report progress clearly
 - Ask when uncertain
 - Reference specific steps from BACKEND_DEVELOPMENT_GUIDE.md
+- **Suggest commits after completing phases or significant steps**
+- Use @git-manager for creating commits
+- Follow conventional commit format
 
 ### ❌ DON'T:
 - Skip steps
@@ -133,6 +158,7 @@ Si falta algo, agrégalo. Luego genera el cliente de Prisma.
 - Assume when uncertain
 - Work on multiple steps simultaneously (unless explicitly parallel)
 - Ignore dependencies
+- Forget to suggest commits after significant progress
 
 ## 🔍 When to Consult User
 
@@ -151,12 +177,13 @@ Always maintain:
 - Pending steps
 - Blockers or issues
 - Next actions
+- **Commit history** (suggest commits after phases)
 
 Report status regularly:
 ```
 **Development Status**
 
-✅ Phase 1: Architecture and Database (Complete)
+✅ Phase 1: Architecture and Database (Complete) [Committed]
 ✅ Phase 2: Research Agent (In Progress - Step 2.3/5)
 ⏳ Phase 3: Processing Agents (Pending)
 ⏳ Phase 4: AI/LLM Specialist (Pending)
@@ -166,6 +193,7 @@ Report status regularly:
 
 **Current Task**: Implementing RSS feed parser (Step 2.3)
 **Next**: Implement community sources (Step 2.4)
+**Last Commit**: feat(phase-1): Complete Architecture and Database setup
 ```
 
 ## 🚀 Getting Started

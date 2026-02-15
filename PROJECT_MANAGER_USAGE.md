@@ -154,14 +154,23 @@ Si falta algo, agrégalo. Luego genera el cliente de Prisma.
 @backend-architect Crea un archivo .env.example con todas las variables de entorno necesarias según el Paso 1.2...
 ```
 
-### **Continúa automáticamente hasta completar todo**:
+### **Después de completar una fase, sugiere commit**:
 ```
 ✅ Phase 1 completed: Architecture and Database setup done.
+
+**Suggested Commit:**
+@git-manager Create commit for Phase 1 completion:
+- Message: "feat(phase-1): Complete Architecture and Database setup"
+- Include: prisma/schema.prisma, types/, lib/validations/, .env.example
+- Description: "Complete Phase 1 with Prisma schema, TypeScript types, Zod validation schemas, and environment configuration"
+- Reference: BACKEND_DEVELOPMENT_GUIDE.md Phase 1, Steps 1.1-1.4
 
 **Moving to Phase 2: Research Agent**
 
 @research-agent Implementa los clientes de APIs oficiales según el Paso 2.1...
 ```
+
+### **Continúa automáticamente hasta completar todo**
 
 ---
 
@@ -186,6 +195,12 @@ Si falta algo, agrégalo. Luego genera el cliente de Prisma.
 - ✅ Te reporta el progreso constantemente
 - ✅ Te muestra qué está haciendo
 - ✅ Te consulta cuando necesita ayuda
+
+### **5. Gestión de Versiones**
+- ✅ Sugiere commits después de cada fase
+- ✅ Mantiene el proyecto organizado con commits descriptivos
+- ✅ Usa @git-manager para crear commits apropiados
+- ✅ Sigue formato de commits convencionales
 
 ---
 
@@ -219,6 +234,16 @@ Si falta algo, agrégalo. Luego genera el cliente de Prisma.
 ### **Reiniciar Fase**
 ```
 @project-manager Restart Phase X
+```
+
+### **Crear Commit Manualmente**
+```
+@project-manager Create commit for current progress
+```
+
+### **Ver Historial de Commits**
+```
+@project-manager Show commit history
 ```
 
 ---
