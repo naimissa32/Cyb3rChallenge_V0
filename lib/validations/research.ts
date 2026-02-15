@@ -31,6 +31,19 @@ export const cveSchema = z.object({
   exploitability: z.enum(['exploited', 'poc', 'theoretical', 'unknown']),
 })
 
+// CISA KEV Schema
+export const cisaKevSchema = z.object({
+  cve: z.string().regex(/^CVE-\d{4}-\d{4,7}$/, 'Invalid CVE format'),
+  vendorProject: z.string().min(1),
+  product: z.string().min(1),
+  vulnerabilityName: z.string().min(1),
+  dateAdded: z.string(), // ISO date string
+  shortDescription: z.string().min(1),
+  requiredAction: z.string(),
+  dueDate: z.string(), // ISO date string
+  notes: z.string(),
+})
+
 // Security Incident Schema
 export const securityIncidentSchema = z.object({
   id: z.string(),

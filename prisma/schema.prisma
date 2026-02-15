@@ -7,7 +7,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // URL moved to prisma.config.ts (Prisma 7 requirement)
   // Para Supabase: postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres
 }
 
@@ -40,7 +40,7 @@ model Question {
   sources       String   // JSON array de URLs
   order         Int      @default(0)
 
-  challenge Challenge @relation(fields: [challengeId], onDelete: Cascade)
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   options   Option[]
   responses Response[]
 
@@ -55,7 +55,7 @@ model Option {
   text       String
   order      Int      @default(0)
 
-  question Question @relation(fields: [questionId], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@index([questionId])
   @@map("options")
@@ -72,7 +72,7 @@ model GameSession {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  challenge Challenge @relation(fields: [challengeId], onDelete: Cascade)
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   players  Player[]
   responses Response[]
 
@@ -88,7 +88,7 @@ model Player {
   score     Int      @default(0)
   joinedAt  DateTime @default(now())
 
-  session   GameSession @relation(fields: [sessionId], onDelete: Cascade)
+  session   GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   responses Response[]
 
   @@index([sessionId])
@@ -106,9 +106,9 @@ model Response {
   points     Int      @default(0)
   answeredAt DateTime @default(now())
 
-  session  GameSession @relation(fields: [sessionId], onDelete: Cascade)
-  question Question    @relation(fields: [questionId], onDelete: Cascade)
-  player   Player      @relation(fields: [playerId], onDelete: Cascade)
+  session  GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  player   Player      @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@index([sessionId])
   @@index([questionId])
