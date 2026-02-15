@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Challenge {
+  id        String   @id @default(cuid())
+  title     String
+  scenario  String
+  creatorId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  status    String   @default("draft") // draft, published, archived
+
+  questions Question[]
+
+  @@index([creatorId])
+  @@index([status])
+  @@map("challenges")
+}
+
+model Question {
+  id            String   @id @default(cuid())
+  challengeId   String
+  type          String   // "multiple-choice" | "open-ended"
+  text          String
+  correctAnswer String   // índice para MCQ, texto/pattern para open
+  explanation   String
+  sources       String   // JSON array de URLs
+  order         Int      @default(0)
+
+  challenge Challenge @relation(fields: [challengeId], onDelete: Cascade)
+  options   Option[]
+  responses Response[]
+
+  @@index([challengeId])
+  @@index([order])
+  @@map("questions")
+}
+
+model Option {
+  id         String   @id @default(cuid())
+  questionId String
+  text       String
+  order      Int      @default(0)
+
+  question Question @relation(fields: [questionId], onDelete: Cascade)
+
+  @@index([questionId])
+  @@map("options")
+}
+
+model GameSession {
+  id              String   @id @default(cuid())
+  challengeId     String
+  hostId          String?
+  status          String   @default("lobby") // lobby, playing, finished
+  currentQuestion Int      @default(0)
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  createdAt       DateTime @default(now())
+
+  challenge Challenge @relation(fields: [challengeId], onDelete: Cascade)
+  players  Player[]
+  responses Response[]
+
+  @@index([challengeId])
+  @@index([status])
+  @@map("game_sessions")
+}
+
+model Player {
+  id        String   @id @default(cuid())
+  sessionId String
+  name      String
+  score     Int      @default(0)
+  joinedAt  DateTime @default(now())
+
+  session   GameSession @relation(fields: [sessionId], onDelete: Cascade)
+  responses Response[]
+
+  @@index([sessionId])
+  @@index([score])
+  @@map("players")
+}
+
+model Response {
+  id         String   @id @default(cuid())
+  sessionId  String
+  questionId String
+  playerId   String
+  answer     String
+  isCorrect  Boolean  @default(false)
+  points     Int      @default(0)
+  answeredAt DateTime @default(now())
+
+  session  GameSession @relation(fields: [sessionId], onDelete: Cascade)
+  question Question    @relation(fields: [questionId], onDelete: Cascade)
+  player   Player      @relation(fields: [playerId], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([questionId])
+  @@index([playerId])
+  @@map("responses")
+}

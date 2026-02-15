@@ -50,7 +50,12 @@ The project uses a structured agent system for coordinated development. Each age
 │   ├── view-builder/
 │   ├── gamification-specialist/
 │   ├── integration-specialist/
-│   └── git-manager/
+│   ├── git-manager/
+│   ├── backend-architect/
+│   ├── database-specialist/
+│   ├── ai-llm-specialist/
+│   ├── research-agent/
+│   └── websocket-specialist/
 └── shared/             # Shared documentation
     ├── design-principles.md
     ├── code-standards.md
@@ -95,6 +100,36 @@ The project uses a structured agent system for coordinated development. Each age
 - **Rules**: `.cursor/rules/git-manager.md`
 - **Prompt**: `.cursor/agents/git-manager/prompt.md`
 
+#### 7. **Backend Architect** (`backend-architect`)
+- **Role**: Designs and coordinates backend development
+- **Responsibilities**: API architecture, database design, system integration, code quality
+- **Rules**: `.cursor/rules/backend-architect.md`
+- **Prompt**: `.cursor/agents/backend-architect/prompt.md`
+
+#### 8. **Database Specialist** (`database-specialist`)
+- **Role**: Handles all database-related work
+- **Responsibilities**: Schema design, migrations, query optimization, data integrity
+- **Rules**: `.cursor/rules/database-specialist.md`
+- **Prompt**: `.cursor/agents/database-specialist/prompt.md`
+
+#### 9. **AI/LLM Integration Specialist** (`ai-llm-specialist`)
+- **Role**: Integrates Large Language Models for challenge generation
+- **Responsibilities**: LLM integration, prompt engineering, RAG implementation, response parsing
+- **Rules**: `.cursor/rules/ai-llm-specialist.md`
+- **Prompt**: `.cursor/agents/ai-llm-specialist/prompt.md`
+
+#### 10. **Research Agent** (`research-agent`)
+- **Role**: Gathers current cybersecurity information and vulnerabilities
+- **Responsibilities**: CVE research, source integration, data processing, caching
+- **Rules**: `.cursor/rules/research-agent.md`
+- **Prompt**: `.cursor/agents/research-agent/prompt.md`
+
+#### 11. **WebSocket Specialist** (`websocket-specialist`)
+- **Role**: Implements real-time communication for multiplayer games
+- **Responsibilities**: WebSocket server, event management, game synchronization, error handling
+- **Rules**: `.cursor/rules/websocket-specialist.md`
+- **Prompt**: `.cursor/agents/websocket-specialist/prompt.md`
+
 ### Using Agents
 
 When working on the project, reference the appropriate agent's rules and prompts:
@@ -104,6 +139,10 @@ When working on the project, reference the appropriate agent's rules and prompts
 3. **For Game Elements**: Consult `gamification-specialist` rules and guidelines
 4. **For Integration**: Consult `integration-specialist` rules and patterns
 5. **For Git/PRs**: Consult `git-manager` rules and nomenclature guide
+6. **For Backend**: Consult `backend-architect` rules and backend plan
+7. **For Database**: Consult `database-specialist` rules
+8. **For AI/LLM**: Consult `ai-llm-specialist` and `research-agent` rules
+9. **For WebSocket**: Consult `websocket-specialist` rules
 
 ## 📁 Project Structure
 
@@ -123,6 +162,10 @@ When working on the project, reference the appropriate agent's rules and prompts
 │   ├── shared/               # Shared components
 │   └── ui/                   # shadcn/ui components
 ├── lib/                      # Utilities and helpers
+│   ├── db/                   # Database client
+│   └── validations/          # Zod validation schemas
+├── types/                    # TypeScript type definitions
+├── prisma/                   # Prisma schema and migrations
 └── public/                   # Static assets
 ```
 
