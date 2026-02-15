@@ -100,16 +100,15 @@ Ready for team training ▸`
               Designed for modern security teams
             </h2>
             <p className="mt-4 text-lg text-muted-foreground">
-              Cyb3rChallenge adapts to your security training needs. Create challenges in seconds. Train your team effectively. 
+              Cyb3rChallenge adapts to your security training needs. Create challenges in seconds. Train your team effectively.
               Stay ahead of threats.
             </p>
             <ul className="mt-8 space-y-4">
               {features.map((feature, index) => (
                 <li key={index} className="flex items-center gap-3">
                   <div
-                    className={`flex h-6 w-6 items-center justify-center rounded-full bg-accent/20 transition-all duration-300 ${
-                      visibleChecks.includes(index) ? "opacity-100 scale-100" : "opacity-0 scale-50"
-                    }`}
+                    className={`flex h-6 w-6 items-center justify-center rounded-full bg-accent/20 transition-all duration-300 ${visibleChecks.includes(index) ? "opacity-100 scale-100" : "opacity-0 scale-50"
+                      }`}
                   >
                     <Check className="h-4 w-4 text-accent" />
                   </div>

@@ -49,7 +49,8 @@ The project uses a structured agent system for coordinated development. Each age
 │   ├── ui-designer/
 │   ├── view-builder/
 │   ├── gamification-specialist/
-│   └── integration-specialist/
+│   ├── integration-specialist/
+│   └── git-manager/
 └── shared/             # Shared documentation
     ├── design-principles.md
     ├── code-standards.md
@@ -88,6 +89,12 @@ The project uses a structured agent system for coordinated development. Each age
 - **Rules**: `.cursor/rules/integration-specialist.md`
 - **Prompt**: `.cursor/agents/integration-specialist/prompt.md`
 
+#### 6. **Git Manager** (`git-manager`)
+- **Role**: Manages version control, branches, PRs, and commits
+- **Responsibilities**: Branch creation, PR management, commit conventions, code review coordination
+- **Rules**: `.cursor/rules/git-manager.md`
+- **Prompt**: `.cursor/agents/git-manager/prompt.md`
+
 ### Using Agents
 
 When working on the project, reference the appropriate agent's rules and prompts:
@@ -96,6 +103,7 @@ When working on the project, reference the appropriate agent's rules and prompts
 2. **For Pages**: Consult `view-builder` rules and views checklist
 3. **For Game Elements**: Consult `gamification-specialist` rules and guidelines
 4. **For Integration**: Consult `integration-specialist` rules and patterns
+5. **For Git/PRs**: Consult `git-manager` rules and nomenclature guide
 
 ## 📁 Project Structure
 
