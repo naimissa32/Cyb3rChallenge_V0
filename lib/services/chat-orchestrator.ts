@@ -52,6 +52,34 @@ export async function createConversationSession(
 }
 
 /**
+ * Create a conversation session with initial parameters (for direct API calls)
+ * This bypasses the conversational flow and sets all parameters at once
+ */
+export async function createConversationSessionWithParams(
+    params: CollectedParams,
+    userId?: string
+): Promise<ConversationState> {
+    const sessionId = `session_${Date.now()}_${Math.random().toString(36).substring(7)}`
+    const now = new Date()
+    const expiresAt = new Date(now.getTime() + SESSION_TIMEOUT_MS)
+
+    const state: ConversationState = {
+        sessionId,
+        userId,
+        stage: 'confirm', // Start at confirm stage since we have all params
+        collected: params,
+        history: [],
+        lastUpdate: now,
+        expiresAt,
+    }
+
+    // Save to database
+    await saveConversationState(state)
+
+    return state
+}
+
+/**
  * Get conversation state by session ID
  */
 export async function getConversationState(
@@ -512,17 +540,57 @@ export async function startChallengeGeneration(
 
         // Step 3: Save challenge to database (90%)
         onProgress?.(90, 'Guardando challenge...')
-        // TODO: Save challenge to database using Prisma
-        // const challenge = await prisma.challenge.create({ ... })
+
+        if (!generationResult.challenge) {
+            return { success: false, error: 'Challenge data is missing' }
+        }
+
+        // Save challenge to database
+        const savedChallenge = await prisma.challenge.create({
+            data: {
+                title: generationResult.challenge.title,
+                scenario: generationResult.challenge.scenario,
+                creatorId: state.userId || null,
+                status: 'draft',
+                researchSources: generationResult.researchSources
+                    ? JSON.stringify(generationResult.researchSources)
+                    : null,
+                questions: {
+                    create: generationResult.challenge.questions.map((q, index) => ({
+                        type: q.type,
+                        text: q.text,
+                        correctAnswer: typeof q.correctAnswer === 'number'
+                            ? q.correctAnswer.toString()
+                            : q.correctAnswer,
+                        explanation: q.explanation,
+                        sources: JSON.stringify(q.sources || []),
+                        order: q.order ?? index,
+                        options: q.type === 'multiple-choice' && q.options
+                            ? {
+                                create: q.options.map((opt, optIndex) => ({
+                                    text: opt.text,
+                                    order: opt.order ?? optIndex,
+                                })),
+                            }
+                            : undefined,
+                    })),
+                },
+            },
+        })
+
+        // Store challengeId in conversation state metadata
+        const updatedCollected = {
+            ...state.collected,
+            challengeId: savedChallenge.id,
+        }
+        await updateConversationStage(sessionId, 'completed', updatedCollected)
 
         // Step 4: Complete (100%)
         onProgress?.(100, 'Challenge generado exitosamente!')
 
-        await updateConversationStage(sessionId, 'completed')
-
         return {
             success: true,
-            // challengeId: challenge.id,
+            challengeId: savedChallenge.id,
         }
     } catch (error) {
         console.error('Error generating challenge:', error)
