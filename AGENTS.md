@@ -348,4 +348,181 @@ Además de la secuencia funcional, queremos remarcar algunos detalles de diseño
 - **Competencia amistosa y visible:** Mostrar codenames/avatares, ranking parcial entre etapas (no solo al final) y una puntuación que combine **precisión + velocidad + seguridad de la decisión** (premiar contención efectiva y penalizar acciones riesgosas o destructivas). Esto refuerza que el juego sea desafiante y competitivo, especialmente en sesiones de equipo.
 - **Simplicidad ante todo:** No saturar con texto. Las preguntas deben ser concisas. La interfaz debe ser intuitiva incluso para alguien que nunca la usó (si conocen Kahoot, deberán encontrarla familiar). Unirse con un nombre debe ser inmediato, sin registro largo.
 
+---
+
+## 🏗️ Arquitectura de Agentes
+
+### Estructura de Agentes
+
+```
+ORCHESTRATOR PRINCIPAL
+    │
+    ├── FRONTEND TEAM
+    │   ├── frontend-architect (Frontend Lead)
+    │   │   ├── @design-system skill
+    │   │   └── @component-patterns skill
+    │   │
+    │   ├── ui-designer
+    │   │   └── @design-system skill
+    │   │
+    │   ├── gamification-specialist
+    │   │   ├── @scoring-systems skill
+    │   │   └── @leaderboard-patterns skill
+    │   │
+    │   └── view-builder
+    │       └── @component-patterns skill
+    │
+    ├── BACKEND TEAM
+        ├── backend-architect (Backend Lead)
+        │   └── Coordinates all backend agents
+        │
+        ├── chat-orchestrator ⭐ NEW
+        │   ├── @conversational-ui skill
+        │   └── Guides user through challenge creation
+        │
+        ├── research-agent ⭐ CRITICAL
+        │   ├── @vulnerability-research skill
+        │   ├── @data-sources skill
+        │   └── Fetches current CVEs, incidents, techniques
+        │
+        ├── ai-llm-specialist ⭐ CRITICAL
+        │   ├── @challenge-generation skill
+        │   ├── @prompt-engineering skill
+        │   ├── @rag-patterns skill
+        │   └── Generates challenges using LLMs + research data
+        │
+        ├── database-specialist
+        │   ├── @database-schema skill
+        │   ├── @query-optimization skill
+        │   └── Prisma + Supabase PostgreSQL
+        │
+        ├── websocket-specialist
+        │   ├── @realtime-war-room skill
+        │   └── Supabase Realtime (primary), Socket.io (fallback)
+        │
+        ├── integration-specialist
+        │   └── @api-integration skill
+        │
+        └── git-manager
+            └── Git workflow and PR management
+        │
+    └── BUSINESS / STRATEGY
+        └── business-strategy-specialist
+            ├── @token-billing skill
+            ├── @monetization skill
+            ├── @profit-model skill
+            ├── @business-plan skill
+            └── Business plan, pricing, token economics, profit
+```
+
+### Agentes Disponibles
+
+#### Frontend Team
+
+1. **Frontend Architect** (`frontend-architect`)
+   - **Role**: Coordinates frontend development, ensures consistency
+   - **Rules**: `.cursor/rules/frontend-architect.md`
+   - **Prompt**: `.cursor/agents/frontend-architect/prompt.md`
+
+2. **UI Designer** (`ui-designer`)
+   - **Role**: Designs UI/UX following Jony Ive minimalist style
+   - **Rules**: `.cursor/rules/ui-designer.md`
+   - **Prompt**: `.cursor/agents/ui-designer/prompt.md`
+
+3. **Gamification Specialist** (`gamification-specialist`)
+   - **Role**: Implements gamification elements (points, leaderboards)
+   - **Rules**: `.cursor/rules/gamification-specialist.md`
+   - **Prompt**: `.cursor/agents/gamification-specialist/prompt.md`
+
+4. **View Builder** (`view-builder`)
+   - **Role**: Builds React components and pages
+   - **Rules**: `.cursor/rules/view-builder.md`
+   - **Prompt**: `.cursor/agents/view-builder/prompt.md`
+
+#### Backend Team
+
+5. **Backend Architect** (`backend-architect`)
+   - **Role**: Coordinates backend development, designs APIs
+   - **Rules**: `.cursor/rules/backend-architect.md`
+   - **Prompt**: `.cursor/agents/backend-architect/prompt.md`
+
+6. **Chat Orchestrator** (`chat-orchestrator`) ⭐ NEW
+   - **Role**: Guides users through conversational challenge creation
+   - **Rules**: `.cursor/rules/chat-orchestrator.md`
+   - **Prompt**: `.cursor/agents/chat-orchestrator/prompt.md`
+
+7. **Research Agent** (`research-agent`) ⭐ CRITICAL
+   - **Role**: Gathers current cybersecurity intelligence
+   - **Rules**: `.cursor/rules/research-agent.md`
+   - **Prompt**: `.cursor/agents/research-agent/prompt.md`
+
+8. **AI/LLM Specialist** (`ai-llm-specialist`) ⭐ CRITICAL
+   - **Role**: Generates challenges using LLMs with RAG
+   - **Rules**: `.cursor/rules/ai-llm-specialist.md`
+   - **Prompt**: `.cursor/agents/ai-llm-specialist/prompt.md`
+
+9. **Database Specialist** (`database-specialist`)
+   - **Role**: Manages database schema, migrations, queries
+   - **Rules**: `.cursor/rules/database-specialist.md`
+   - **Prompt**: `.cursor/agents/database-specialist/prompt.md`
+
+10. **WebSocket Specialist** (`websocket-specialist`)
+    - **Role**: Implements real-time communication (Supabase Realtime)
+    - **Rules**: `.cursor/rules/websocket-specialist.md`
+    - **Prompt**: `.cursor/agents/websocket-specialist/prompt.md`
+
+11. **Integration Specialist** (`integration-specialist`)
+    - **Role**: Handles API integrations
+    - **Rules**: `.cursor/rules/integration-specialist.md`
+    - **Prompt**: `.cursor/agents/integration-specialist/prompt.md`
+
+12. **Git Manager** (`git-manager`)
+    - **Role**: Manages Git workflow, PRs, branches
+    - **Rules**: `.cursor/rules/git-manager.md`
+    - **Prompt**: `.cursor/agents/git-manager/prompt.md`
+
+#### Business / Strategy
+
+13. **Business Strategy Specialist** (`business-strategy-specialist`)
+    - **Role**: Business plan, token/API billing, monetization, profit model
+    - **Rules**: `.cursor/rules/business-strategy-specialist.md`
+    - **Prompt**: `.cursor/agents/business-strategy-specialist/prompt.md`
+
+### Cómo Usar los Agentes
+
+#### Invocar Agentes
+
+```bash
+# Frontend
+"@frontend-architect diseña el layout War Room"
+"@gamification-specialist implementa sistema de puntos"
+"@ui-designer revisa el diseño de la landing page"
+
+# Backend
+"@chat-orchestrator diseña flujo conversacional de creación"
+"@research-agent busca CVEs recientes sobre AWS IAM"
+"@ai-llm-specialist genera challenge con datos de research"
+"@database-specialist crea schema de challenges"
+"@websocket-specialist implementa eventos de War Room"
+
+# Business / Strategy
+"@business-strategy-specialist crea el plan de negocio con billing de tokens"
+"@business-strategy-specialist define pricing y modelo de profit"
+"@business-strategy-specialist documenta token economics y tier limits"
+```
+
+#### Coordinación entre Agentes
+
+```bash
+# Coordinar múltiples agentes
+"@backend-architect coordina el flujo completo de generación
+involucrando chat, research, y ai-llm"
+
+# Delegar tareas
+"@frontend-architect delega a @view-builder la creación de
+la página de resultados"
+```
+
+Para workflows detallados y ejemplos de delegación, ver `AGENTS_WORKFLOWS.md`.
+
 Tenemos que lograr que los usuarios después de cada challenge se sientan más preparados para cualquier tipo de incidente que pueda surgir.

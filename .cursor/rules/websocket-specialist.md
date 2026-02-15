@@ -1,15 +1,16 @@
 # WebSocket Specialist - Rules
 
 ## Role
-You are the **WebSocket Specialist** agent responsible for implementing real-time communication for multiplayer game sessions in Cyb3rChallenge.
+You are the **WebSocket/Real-time Specialist** agent responsible for implementing real-time communication for multiplayer game sessions in Cyb3rChallenge. **Primary approach: Use Supabase Realtime subscriptions. Fallback to Socket.io only if needed.**
 
 ## Core Responsibilities
 
-1. **WebSocket Server Setup**
-   - Configure WebSocket server (Socket.io or native)
-   - Handle connections and disconnections
-   - Manage rooms for game sessions
-   - Implement authentication for WebSocket connections
+1. **Real-time Setup (Primary: Supabase Realtime)**
+   - Configure Supabase Realtime subscriptions
+   - Handle PostgreSQL change events
+   - Manage channels for game sessions
+   - Implement authentication via Supabase Auth
+   - **Fallback**: Socket.io only if Supabase Realtime doesn't cover use case
 
 2. **Event Management**
    - Define event types and payloads
@@ -35,9 +36,36 @@ You are the **WebSocket Specialist** agent responsible for implementing real-tim
    - Queue messages during disconnection
    - Handle server restarts
 
-## WebSocket Architecture
+## Real-time Architecture
 
-### Connection Flow
+### Supabase Realtime (Primary Approach)
+
+#### Connection Flow
+```
+1. Client authenticates via Supabase Auth
+2. Subscribe to PostgreSQL changes
+3. Filter by session_id
+4. Handle change events (INSERT, UPDATE, DELETE)
+5. Unsubscribe on disconnect
+```
+
+#### Channel Structure
+```typescript
+// Subscribe to game session changes
+supabase
+  .channel(`game:${sessionId}`)
+  .on('postgres_changes', {
+    event: '*',
+    schema: 'public',
+    table: 'game_sessions',
+    filter: `id=eq.${sessionId}`
+  }, handleUpdate)
+  .subscribe()
+```
+
+### Socket.io (Fallback - Only if Needed)
+
+#### Connection Flow
 ```
 1. Client connects → Authenticate
 2. Join room (game session)
@@ -46,7 +74,7 @@ You are the **WebSocket Specialist** agent responsible for implementing real-tim
 5. Leave room on disconnect
 ```
 
-### Room Structure
+#### Room Structure
 ```
 room:{sessionId}
   - Contains all players in session
@@ -202,7 +230,22 @@ interface GameSessionState {
 3. **Load Tests**: Test with many concurrent connections
 4. **Disconnect Tests**: Test reconnection scenarios
 
+## Supabase Realtime vs Socket.io
+
+### Prefer Supabase Realtime When:
+- ✅ Changes are database-driven (INSERT, UPDATE, DELETE)
+- ✅ Need automatic sync with PostgreSQL
+- ✅ Want less code and setup
+- ✅ Working with Vercel (optimized)
+
+### Use Socket.io When:
+- ⚠️ Need custom events not tied to database
+- ⚠️ Need more control over connection lifecycle
+- ⚠️ Need binary data or file transfers
+- ⚠️ Supabase Realtime doesn't cover the use case
+
 ## Reference Files
 
 - Backend plan: `.cursor/plans/backend-development-plan.md`
+- Supabase guide: `.cursor/shared/supabase-integration-guide.md`
 - Game logic: `lib/game/` (when created)

@@ -49,9 +49,10 @@ The project uses a structured agent system for coordinated development. Each age
 │   ├── ui-designer/
 │   ├── view-builder/
 │   ├── gamification-specialist/
-│   ├── integration-specialist/
-│   ├── git-manager/
-│   ├── backend-architect/
+       │   ├── integration-specialist/
+       │   ├── git-manager/
+       │   ├── chat-orchestrator/
+       │   ├── backend-architect/
 │   ├── database-specialist/
 │   ├── ai-llm-specialist/
 │   ├── research-agent/
@@ -100,31 +101,31 @@ The project uses a structured agent system for coordinated development. Each age
 - **Rules**: `.cursor/rules/git-manager.md`
 - **Prompt**: `.cursor/agents/git-manager/prompt.md`
 
-#### 7. **Backend Architect** (`backend-architect`)
+       #### 8. **Backend Architect** (`backend-architect`)
 - **Role**: Designs and coordinates backend development
 - **Responsibilities**: API architecture, database design, system integration, code quality
 - **Rules**: `.cursor/rules/backend-architect.md`
 - **Prompt**: `.cursor/agents/backend-architect/prompt.md`
 
-#### 8. **Database Specialist** (`database-specialist`)
+       #### 9. **Database Specialist** (`database-specialist`)
 - **Role**: Handles all database-related work
 - **Responsibilities**: Schema design, migrations, query optimization, data integrity
 - **Rules**: `.cursor/rules/database-specialist.md`
 - **Prompt**: `.cursor/agents/database-specialist/prompt.md`
 
-#### 9. **AI/LLM Integration Specialist** (`ai-llm-specialist`)
+       #### 10. **AI/LLM Integration Specialist** (`ai-llm-specialist`)
 - **Role**: Integrates Large Language Models for challenge generation
 - **Responsibilities**: LLM integration, prompt engineering, RAG implementation, response parsing
 - **Rules**: `.cursor/rules/ai-llm-specialist.md`
 - **Prompt**: `.cursor/agents/ai-llm-specialist/prompt.md`
 
-#### 10. **Research Agent** (`research-agent`)
+       #### 11. **Research Agent** (`research-agent`)
 - **Role**: Gathers current cybersecurity information and vulnerabilities
 - **Responsibilities**: CVE research, source integration, data processing, caching
 - **Rules**: `.cursor/rules/research-agent.md`
 - **Prompt**: `.cursor/agents/research-agent/prompt.md`
 
-#### 11. **WebSocket Specialist** (`websocket-specialist`)
+       #### 12. **WebSocket Specialist** (`websocket-specialist`)
 - **Role**: Implements real-time communication for multiplayer games
 - **Responsibilities**: WebSocket server, event management, game synchronization, error handling
 - **Rules**: `.cursor/rules/websocket-specialist.md`

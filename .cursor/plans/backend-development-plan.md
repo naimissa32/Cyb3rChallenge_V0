@@ -91,11 +91,12 @@ Implementar el backend completo de Cyb3rChallenge para dar funcionalidad a todas
 **Objetivo**: Implementar gameplay multijugador en tiempo real
 
 #### Tareas:
-1. **WebSocket Server**
-   - Configuración de WebSocket con Socket.io
-   - Manejo de conexiones y desconexiones
-   - Rooms para sesiones de juego
-   - Eventos de sincronización
+1. **Real-time Setup (Supabase Realtime)**
+   - Configuración de Supabase Realtime subscriptions
+   - Manejo de cambios en PostgreSQL (INSERT, UPDATE, DELETE)
+   - Channels para sesiones de juego
+   - Sincronización automática con base de datos
+   - **Fallback**: Socket.io solo si necesitamos eventos custom no relacionados con DB
 
 2. **Game Session Management**
    - Crear sesión de juego
@@ -114,17 +115,17 @@ Implementar el backend completo de Cyb3rChallenge para dar funcionalidad a todas
    - `POST /api/game/sessions/[id]/answer` - Enviar respuesta
    - `GET /api/game/sessions/[id]/results` - Resultados
 
-4. **WebSocket Events**
-   - `player:joined` - Jugador se unió
-   - `player:left` - Jugador salió
-   - `game:started` - Juego iniciado
-   - `question:current` - Pregunta actual
-   - `answer:submitted` - Respuesta enviada
-   - `question:results` - Resultados de pregunta
-   - `game:finished` - Juego terminado
-   - `leaderboard:update` - Actualización de ranking
+4. **Supabase Realtime Events (PostgreSQL Changes)**
+   - `INSERT` en `players` → Jugador se unió
+   - `DELETE` en `players` → Jugador salió
+   - `UPDATE` en `game_sessions` (status='playing') → Juego iniciado
+   - `UPDATE` en `game_sessions` (current_question) → Nueva pregunta
+   - `INSERT` en `responses` → Respuesta enviada
+   - `UPDATE` en `players` (score) → Actualización de ranking
+   - `UPDATE` en `game_sessions` (status='finished') → Juego terminado
+   - **Custom Events**: Socket.io solo si necesitamos eventos no relacionados con DB
 
-**Agentes Involucrados**: `websocket-specialist`, `backend-architect`, `gamification-specialist`
+**Agentes Involucrados**: `websocket-specialist` (Supabase Realtime), `backend-architect`, `gamification-specialist`
 
 ---
 
@@ -160,7 +161,7 @@ Implementar el backend completo de Cyb3rChallenge para dar funcionalidad a todas
    - Unit tests para lógica de negocio
    - Integration tests para APIs
    - E2E tests para flujos críticos
-   - Load testing para WebSocket
+   - Load testing para Supabase Realtime subscriptions
 
 2. **Optimización**
    - Caching de resultados de investigación
@@ -170,7 +171,7 @@ Implementar el backend completo de Cyb3rChallenge para dar funcionalidad a todas
 
 3. **Documentación**
    - API documentation (OpenAPI/Swagger)
-   - Documentación de WebSocket events
+   - Documentación de Supabase Realtime events y PostgreSQL changes
    - Guías de desarrollo
 
 **Agentes Involucrados**: `backend-architect`, todos los especialistas
@@ -187,14 +188,17 @@ Implementar el backend completo de Cyb3rChallenge para dar funcionalidad a todas
 - **Language**: TypeScript (strict mode)
 
 #### Base de Datos
-- **ORM**: Prisma o Drizzle ORM
-- **Database**: PostgreSQL (recomendado) o SQLite para desarrollo
-- **Migrations**: Prisma Migrate o Drizzle Kit
+- **Servicio**: Supabase (PostgreSQL managed + Auth + Real-time)
+- **ORM**: Prisma (sobre Supabase PostgreSQL)
+- **Database**: Supabase PostgreSQL (desarrollo y producción)
+- **Migrations**: Prisma Migrate (compatible con Supabase)
+- **Auth**: Supabase Auth (incluido, no requiere NextAuth.js)
+- **Real-time**: Supabase Realtime (incluido, reemplaza Socket.io en muchos casos)
 
 #### APIs Externas
 - **LLM**: OpenAI GPT-4 / Anthropic Claude
 - **Research**: Web scraping, CVE databases, security feeds
-- **Real-time**: Socket.io o native WebSocket
+- **Real-time**: Supabase Realtime (principal) o Socket.io (si se necesita más control)
 
 #### Validación y Schemas
 - **Validation**: Zod
@@ -240,9 +244,10 @@ Implementar el backend completo de Cyb3rChallenge para dar funcionalidad a todas
 │   │   ├── validation.ts
 │   │   ├── scoring.ts
 │   │   └── session.ts
-│   └── websocket/              # WebSocket handlers
-│       ├── server.ts
-│       └── events.ts
+│   └── supabase/               # Supabase client y realtime
+│       ├── client.ts           # Browser client
+│       ├── server.ts           # Server client
+│       └── realtime.ts         # Realtime subscriptions
 ├── types/                      # TypeScript types
 │   ├── challenge.ts
 │   ├── game.ts

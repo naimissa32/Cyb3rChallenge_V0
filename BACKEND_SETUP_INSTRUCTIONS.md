@@ -58,34 +58,43 @@ Cliente Prisma configurado en `lib/db/client.ts`
 
 ## 🚀 Próximos Pasos (Ejecutar Manualmente)
 
-### Paso 1: Instalar Dependencias
+### Paso 1: Crear Proyecto en Supabase
+
+1. Ir a [supabase.com](https://supabase.com) y crear cuenta
+2. Crear nuevo proyecto
+3. Anotar:
+   - Project URL
+   - Anon/Public Key
+   - Service Role Key
+   - Database password
+
+### Paso 2: Instalar Dependencias
 
 ```bash
-# Instalar Prisma y cliente
-npm install prisma @prisma/client --save
-
-# O si usas pnpm
+# Instalar Supabase y Prisma
+pnpm add @supabase/supabase-js @supabase/ssr
 pnpm add prisma @prisma/client
+
+# O si usas npm
+npm install @supabase/supabase-js @supabase/ssr prisma @prisma/client
 ```
-
-### Paso 2: Inicializar Prisma (si no se hizo automáticamente)
-
-```bash
-npx prisma init --datasource-provider sqlite
-```
-
-**Nota**: El schema ya está creado en `prisma/schema.prisma`. Si Prisma crea un schema nuevo, reemplázalo con el existente.
 
 ### Paso 3: Configurar Variables de Entorno
 
-Crear o actualizar `.env`:
+Crear o actualizar `.env.local`:
 
 ```env
-# Database
-DATABASE_URL="file:./dev.db"
+# Supabase
+NEXT_PUBLIC_SUPABASE_URL=https://[PROJECT-REF].supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
-# Para producción, usar PostgreSQL:
-# DATABASE_URL="postgresql://user:password@localhost:5432/cyb3rchallenge?schema=public"
+# Database (Connection string de Supabase)
+# Obtener de: Supabase Dashboard → Settings → Database → Connection string
+DATABASE_URL="postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres"
+
+# OpenAI (para generación de challenges)
+OPENAI_API_KEY=your-openai-key
 ```
 
 ### Paso 4: Generar Cliente Prisma y Crear Migración
@@ -103,6 +112,9 @@ npx prisma migrate dev --name init
 ```bash
 # Abrir Prisma Studio (opcional, para ver la DB)
 npx prisma studio
+
+# O usar Supabase Dashboard
+# Ir a: https://supabase.com/dashboard/project/[PROJECT-REF]/editor
 ```
 
 ---
@@ -155,9 +167,12 @@ Una vez completados los pasos anteriores, podemos proceder a:
 
 ## 📝 Notas
 
-- **SQLite para desarrollo**: Se usa SQLite por simplicidad. Para producción, cambiar a PostgreSQL.
+- **Supabase**: Servicio principal que incluye PostgreSQL + Auth + Real-time
+- **Prisma**: ORM sobre Supabase PostgreSQL (type safety + migrations)
 - **Prisma Client**: Se genera automáticamente después de `prisma generate`
 - **Migraciones**: Usar `prisma migrate dev` para desarrollo, `prisma migrate deploy` para producción
+- **Connection String**: Obtener de Supabase Dashboard → Settings → Database
+- **Free Tier**: Supabase ofrece 500MB DB, 1GB storage - perfecto para MVP
 
 ---
 

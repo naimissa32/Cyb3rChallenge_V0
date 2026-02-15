@@ -124,7 +124,15 @@ await prisma.$transaction(async (tx) => {
 4. **Connection pooling**: Configure appropriately
 5. **Query analysis**: Use EXPLAIN to analyze slow queries
 
+## Supabase Integration
+
+- **Service**: Supabase (PostgreSQL managed)
+- **ORM**: Prisma sobre Supabase PostgreSQL
+- **Migrations**: Prisma Migrate funciona con Supabase
+- **Connection**: Usar connection string de Supabase
+
 ## Reference Files
 
 - Backend plan: `.cursor/plans/backend-development-plan.md`
-- Database schema: `prisma/schema.prisma` (when created)
+- Database schema: `prisma/schema.prisma`
+- Supabase guide: `.cursor/shared/supabase-integration-guide.md`
