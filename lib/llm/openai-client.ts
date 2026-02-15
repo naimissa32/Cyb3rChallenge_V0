@@ -1,0 +1,100 @@
+/**
+ * OpenAI Client
+ * 
+ * Client for OpenAI API to generate cybersecurity challenges using GPT-4.
+ */
+
+import OpenAI from 'openai'
+
+const DEFAULT_MODEL = 'gpt-4o' // or 'gpt-4-turbo-preview'
+const DEFAULT_TIMEOUT = 30000 // 30 seconds
+const MAX_RETRIES = 3
+
+// Initialize OpenAI client
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+  timeout: DEFAULT_TIMEOUT,
+})
+
+/**
+ * Generate challenge using OpenAI
+ * 
+ * @param prompt - Full prompt with system message, context, and instructions
+ * @param researchData - Optional research data for RAG
+ * @returns Generated challenge as JSON string
+ */
+export async function generateChallengeWithOpenAI(
+  prompt: string,
+  researchData?: string
+): Promise<string> {
+  const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
+    {
+      role: 'system',
+      content: prompt,
+    },
+  ]
+
+  // Add research context if available
+  if (researchData) {
+    messages.push({
+      role: 'user',
+      content: `Research Context:\n${researchData}\n\nGenerate the challenge based on this information.`,
+    })
+  }
+
+  let lastError: Error | null = null
+
+  // Retry with exponential backoff
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    try {
+      const response = await openai.chat.completions.create({
+        model: DEFAULT_MODEL,
+        messages,
+        response_format: { type: 'json_object' }, // Force JSON output
+        temperature: 0.7, // Balance creativity and accuracy
+        max_tokens: 4000, // Enough for full challenge
+      })
+
+      const content = response.choices[0]?.message?.content
+      if (!content) {
+        throw new Error('Empty response from OpenAI')
+      }
+
+      return content
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error))
+      
+      // Don't retry on certain errors
+      if (error instanceof OpenAI.APIError) {
+        if (error.status === 401 || error.status === 403) {
+          throw new Error('OpenAI API authentication failed. Check your API key.')
+        }
+        if (error.status === 429) {
+          // Rate limit - wait longer
+          const waitTime = Math.pow(2, attempt) * 1000
+          await new Promise(resolve => setTimeout(resolve, waitTime))
+          continue
+        }
+        if (error.status === 400) {
+          // Bad request - don't retry
+          throw new Error(`OpenAI API error: ${error.message}`)
+        }
+      }
+
+      // Exponential backoff for other errors
+      if (attempt < MAX_RETRIES - 1) {
+        const waitTime = Math.pow(2, attempt) * 1000
+        await new Promise(resolve => setTimeout(resolve, waitTime))
+      }
+    }
+  }
+
+  throw new Error(`OpenAI API failed after ${MAX_RETRIES} attempts: ${lastError?.message || 'Unknown error'}`)
+}
+
+/**
+ * Check if OpenAI is configured
+ */
+export function isOpenAIConfigured(): boolean {
+  return !!process.env.OPENAI_API_KEY
+}
