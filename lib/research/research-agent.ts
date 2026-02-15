@@ -12,6 +12,13 @@ import { queryMITREAttack } from './mitre-attack'
 import { queryRSSFeeds } from './rss-feeds'
 import { getCachedResearch, cacheResearch } from './cache'
 
+// Processing agents
+import { extractVulnerabilities } from './agents/vulnerability-extractor'
+import { analyzeAttackStructure } from './agents/attack-structure-analyzer'
+import { extractResolution } from './agents/resolution-extractor'
+import { enrichContext } from './agents/context-enricher'
+import { validateInformation } from './agents/information-validator'
+
 import type {
     ResearchQuery,
     CompleteResearchResult,
@@ -20,6 +27,9 @@ import type {
     VulnerabilityInfo,
     SecurityIncident,
     ValidatedInformation,
+    AttackStructure,
+    ResolutionInfo,
+    EnrichedContext,
 } from '@/types/research'
 
 /**
@@ -138,7 +148,7 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
         const processingTime = Date.now() - startTime
 
         // Convert CVEs to VulnerabilityInfo format (they're compatible)
-        const vulnerabilities: VulnerabilityInfo[] = sortedCVEs.map(cve => ({
+        const rawVulnerabilities: VulnerabilityInfo[] = sortedCVEs.map(cve => ({
             cve: cve.cve,
             title: cve.title,
             severity: cve.severity,
@@ -151,12 +161,59 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
             exploitability: cve.exploitability,
         }))
 
+        // Combine all text for processing agents
+        const combinedText = [
+            ...sortedCVEs.map(c => `${c.title}. ${c.description}`),
+            ...allResults.map(r => `${r.title}. ${r.summary}`),
+            ...incidents.map(i => `${i.title}. ${i.summary}`),
+        ].join(' ')
+
+        // Process with agents
+        let validated: ValidatedInformation | null = null
+        
+        try {
+            // Step 1: Vulnerability Extractor
+            const extractedVulnerabilities = await extractVulnerabilities(combinedText)
+            const vulnerabilities = extractedVulnerabilities.length > 0 
+                ? extractedVulnerabilities 
+                : rawVulnerabilities
+
+            // Step 2: Attack Structure Analyzer
+            const primaryVuln = vulnerabilities[0]
+            const attackStructure = await analyzeAttackStructure(
+                combinedText,
+                primaryVuln ? { attackVectors: primaryVuln.attackVectors } : undefined
+            )
+
+            // Step 3: Resolution Extractor
+            const resolution = await extractResolution(combinedText)
+
+            // Step 4: Context Enricher
+            const context = await enrichContext(
+                combinedText,
+                primaryVuln,
+                attackStructure
+            )
+
+            // Step 5: Information Validator
+            validated = await validateInformation(
+                vulnerabilities,
+                attackStructure,
+                resolution,
+                context,
+                allSources
+            )
+        } catch (error) {
+            console.error('Error in processing agents:', error)
+            // Continue with raw data if processing fails
+        }
+
         const result: CompleteResearchResult = {
             query,
             results: allResults,
-            vulnerabilities,
+            vulnerabilities: validated?.vulnerabilities || rawVulnerabilities,
             incidents,
-            validated: null, // Will be enriched by processing agents in Phase 3
+            validated,
             metadata: {
                 queriedAt: new Date().toISOString(),
                 sourcesCount: allSources.length,
