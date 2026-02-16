@@ -9,6 +9,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createConversationSession, processUserMessage, getConversationState } from '@/lib/services/chat-orchestrator'
 import type { ChatResponse } from '@/types/conversation'
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/types/api'
+import { rateLimit, DEFAULT_RATE_LIMIT } from '@/lib/middleware/rate-limit'
+import { validateMessage, sanitizeForLLM } from '@/lib/utils/input-sanitizer'
 
 /**
  * POST /api/conversation
@@ -23,15 +25,43 @@ import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/type
  */
 export async function POST(request: NextRequest) {
     try {
+        // Rate limiting: Only apply to messages that start generation
+        // We'll check rate limit when user confirms generation (stage === 'confirm')
+        // For now, apply a more lenient limit for conversation messages
+        const rateLimitResult = rateLimit(request, {
+            max: 20, // 20 messages per hour for conversation
+            window: 60 * 60 * 1000, // 1 hour
+        })
+
+        if (rateLimitResult?.rateLimited) {
+            return NextResponse.json(
+                createErrorResponse(
+                    ApiErrorCode.RATE_LIMIT_EXCEEDED,
+                    `Rate limit exceeded. Maximum 20 messages per hour. Try again after ${new Date(rateLimitResult.resetAt).toLocaleTimeString()}.`
+                ),
+                {
+                    status: 429,
+                    headers: {
+                        'X-RateLimit-Limit': '20',
+                        'X-RateLimit-Remaining': rateLimitResult.remaining.toString(),
+                        'X-RateLimit-Reset': rateLimitResult.resetAt.toString(),
+                    },
+                }
+            )
+        }
+
         const body = await request.json()
         const { message, sessionId } = body
 
-        // Validate message
-        if (!message || typeof message !== 'string' || message.trim().length === 0) {
+        // Validate and sanitize message
+        let sanitizedMessage: string
+        try {
+            sanitizedMessage = validateMessage(message)
+        } catch (error) {
             return NextResponse.json(
                 createErrorResponse(
                     ApiErrorCode.VALIDATION_ERROR,
-                    'Message is required and must be a non-empty string'
+                    error instanceof Error ? error.message : 'Invalid message format'
                 ),
                 { status: 400 }
             )
@@ -48,8 +78,40 @@ export async function POST(request: NextRequest) {
             currentSessionId = newSession.sessionId
         }
 
+        // Get current state to check if we're about to start generation
+        const currentState = await getConversationState(currentSessionId)
+        const isAboutToGenerate = currentState?.stage === 'confirm' && 
+            (sanitizedMessage.toLowerCase().includes('sí') || 
+             sanitizedMessage.toLowerCase().includes('yes') ||
+             sanitizedMessage.toLowerCase().includes('confirmar') ||
+             sanitizedMessage.toLowerCase().includes('confirm'))
+
+        // Apply stricter rate limiting when starting generation
+        if (isAboutToGenerate) {
+            const generationRateLimit = rateLimit(request, DEFAULT_RATE_LIMIT)
+            if (generationRateLimit?.rateLimited) {
+                return NextResponse.json(
+                    createErrorResponse(
+                        ApiErrorCode.RATE_LIMIT_EXCEEDED,
+                        `Rate limit exceeded. Maximum ${DEFAULT_RATE_LIMIT.max} challenges per hour. Try again after ${new Date(generationRateLimit.resetAt).toLocaleTimeString()}.`
+                    ),
+                    {
+                        status: 429,
+                        headers: {
+                            'X-RateLimit-Limit': DEFAULT_RATE_LIMIT.max.toString(),
+                            'X-RateLimit-Remaining': generationRateLimit.remaining.toString(),
+                            'X-RateLimit-Reset': generationRateLimit.resetAt.toString(),
+                        },
+                    }
+                )
+            }
+        }
+
+        // Sanitize for LLM (prevent prompt injection)
+        const llmSafeMessage = sanitizeForLLM(sanitizedMessage)
+
         // Process user message
-        const response: ChatResponse = await processUserMessage(currentSessionId, message.trim())
+        const response: ChatResponse = await processUserMessage(currentSessionId, llmSafeMessage)
 
         return NextResponse.json(
             createSuccessResponse({

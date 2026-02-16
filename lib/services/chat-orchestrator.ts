@@ -22,6 +22,7 @@ import { generateChallenge } from './ai-llm-specialist'
 import type { ResearchQuery } from '@/types/research'
 import type { UserParams } from '@/lib/llm/prompt-builder'
 import { logger, LogCategory, measureTime } from '@/lib/utils/logger'
+import { withTimeout, TIMEOUTS } from '@/lib/utils/timeout'
 
 // Session timeout: 1 hour
 const SESSION_TIMEOUT_MS = 60 * 60 * 1000
@@ -709,7 +710,11 @@ export async function startChallengeGeneration(
         const researchResult = await measureTime(
             LogCategory.RESEARCH,
             'perform_research',
-            () => performResearch(researchQuery),
+            () => withTimeout(
+                performResearch(researchQuery),
+                TIMEOUTS.RESEARCH,
+                'Research operation timed out'
+            ),
             { sessionId, data: { query: researchQuery } }
         )
         const researchDuration = Date.now() - researchStartTime
@@ -766,7 +771,11 @@ export async function startChallengeGeneration(
         const generationResult = await measureTime(
             LogCategory.LLM,
             'generate_challenge',
-            () => generateChallenge(userParams, researchResult.validated!, 'auto'),
+            () => withTimeout(
+                generateChallenge(userParams, researchResult.validated!, 'auto'),
+                TIMEOUTS.LLM_GENERATION,
+                'LLM generation timed out'
+            ),
             { sessionId, data: { userParams } }
         )
         const llmDuration = Date.now() - llmStartTime
