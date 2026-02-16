@@ -31,6 +31,7 @@ import type {
     ResolutionInfo,
     EnrichedContext,
 } from '@/types/research'
+import { logger, LogCategory, measureTime } from '@/lib/utils/logger'
 
 /**
  * Perform comprehensive research on a cybersecurity topic
@@ -40,36 +41,78 @@ import type {
  */
 export async function performResearch(query: ResearchQuery): Promise<CompleteResearchResult> {
     const startTime = Date.now()
+    
+    logger.info(LogCategory.RESEARCH, 'perform_research', 'Starting research', {
+        data: {
+            topic: query.topic,
+            keywords: query.keywords,
+            services: query.services,
+            timeRange: query.timeRange,
+        },
+    })
 
     // Check cache first
     const cached = await getCachedResearch(query)
     if (cached) {
+        const cacheDuration = Date.now() - startTime
+        logger.info(LogCategory.RESEARCH, 'perform_research', 'Cache hit - returning cached results', {
+            duration: cacheDuration,
+            vulnerabilitiesCount: cached.vulnerabilities?.length || 0,
+        })
         return {
             ...cached,
             metadata: {
                 ...cached.metadata,
                 cacheHit: true,
-                processingTimeMs: Date.now() - startTime,
+                processingTimeMs: cacheDuration,
             },
         }
     }
 
+    logger.debug(LogCategory.RESEARCH, 'perform_research', 'Cache miss - querying APIs', {
+        data: { query },
+    })
+
     try {
         // Execute all research sources in parallel for maximum speed
+        logger.info(LogCategory.RESEARCH, 'query_apis', 'Querying all research sources in parallel', {
+            data: {
+                sources: ['NVD', 'CISA KEV', 'GitHub Advisories', 'MITRE ATT&CK', 'RSS Feeds'],
+            },
+        })
+        
+        const apiStartTime = Date.now()
         const [cves, exploited, githubCves, mitreTechniques, rssResults] = await Promise.allSettled([
-            queryNVD(query),
-            queryCISAKEV(query),
-            queryGitHubAdvisories(query),
-            queryMITREAttack(query),
-            queryRSSFeeds(query),
+            measureTime(LogCategory.API, 'query_nvd', () => queryNVD(query)),
+            measureTime(LogCategory.API, 'query_cisa_kev', () => queryCISAKEV(query)),
+            measureTime(LogCategory.API, 'query_github', () => queryGitHubAdvisories(query)),
+            measureTime(LogCategory.API, 'query_mitre', () => queryMITREAttack(query)),
+            measureTime(LogCategory.API, 'query_rss', () => queryRSSFeeds(query)),
         ])
+        const apiDuration = Date.now() - apiStartTime
+
+        logger.info(LogCategory.RESEARCH, 'query_apis', 'All API queries completed', {
+            duration: apiDuration,
+            results: {
+                nvd: cves.status === 'fulfilled' ? 'success' : 'failed',
+                cisa: exploited.status === 'fulfilled' ? 'success' : 'failed',
+                github: githubCves.status === 'fulfilled' ? 'success' : 'failed',
+                mitre: mitreTechniques.status === 'fulfilled' ? 'success' : 'failed',
+                rss: rssResults.status === 'fulfilled' ? 'success' : 'failed',
+            },
+        })
 
         // Process NVD CVEs
         let allCVEs: CVE[] = []
         if (cves.status === 'fulfilled') {
             allCVEs = cves.value
+            logger.debug(LogCategory.RESEARCH, 'process_results', 'NVD CVEs processed', {
+                data: { count: allCVEs.length },
+            })
         } else {
-            console.error('NVD API error:', cves.reason)
+            logger.warn(LogCategory.RESEARCH, 'process_results', 'NVD API failed', {
+                error: cves.reason instanceof Error ? cves.reason : new Error(String(cves.reason)),
+            })
         }
 
         // Process CISA KEV (exploited vulnerabilities)
@@ -83,30 +126,46 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
                     cve.exploitability = 'exploited'
                 }
             }
+            logger.debug(LogCategory.RESEARCH, 'process_results', 'CISA KEV processed', {
+                data: { exploitedCount: exploitedCVEs.length },
+            })
         } else {
-            console.error('CISA KEV API error:', exploited.reason)
+            logger.warn(LogCategory.RESEARCH, 'process_results', 'CISA KEV API failed', {
+                error: exploited.reason instanceof Error ? exploited.reason : new Error(String(exploited.reason)),
+            })
         }
 
         // Process GitHub Advisories
         if (githubCves.status === 'fulfilled') {
             // Merge GitHub CVEs with NVD CVEs (deduplicate by CVE ID)
             const existingCveIds = new Set(allCVEs.map(c => c.cve))
+            const beforeCount = allCVEs.length
             for (const githubCve of githubCves.value) {
                 if (!existingCveIds.has(githubCve.cve)) {
                     allCVEs.push(githubCve)
                     existingCveIds.add(githubCve.cve)
                 }
             }
+            logger.debug(LogCategory.RESEARCH, 'process_results', 'GitHub Advisories processed', {
+                data: { added: allCVEs.length - beforeCount },
+            })
         } else {
-            console.error('GitHub Advisories API error:', githubCves.reason)
+            logger.warn(LogCategory.RESEARCH, 'process_results', 'GitHub Advisories API failed', {
+                error: githubCves.reason instanceof Error ? githubCves.reason : new Error(String(githubCves.reason)),
+            })
         }
 
         // Process RSS results
         const allResults: ResearchResult[] = []
         if (rssResults.status === 'fulfilled' && Array.isArray(rssResults.value)) {
             allResults.push(...rssResults.value)
+            logger.debug(LogCategory.RESEARCH, 'process_results', 'RSS Feeds processed', {
+                data: { count: allResults.length },
+            })
         } else {
-            console.error('RSS Feeds error:', rssResults.reason)
+            logger.warn(LogCategory.RESEARCH, 'process_results', 'RSS Feeds failed', {
+                error: rssResults.reason instanceof Error ? rssResults.reason : new Error(String(rssResults.reason)),
+            })
         }
 
         // Extract incidents from RSS results
@@ -145,8 +204,6 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
         // Build summary
         const summary = buildSummary(sortedCVEs, incidents, allResults, mitreTechniques)
 
-        const processingTime = Date.now() - startTime
-
         // Convert CVEs to VulnerabilityInfo format (they're compatible)
         const rawVulnerabilities: VulnerabilityInfo[] = sortedCVEs.map(cve => ({
             cve: cve.cve,
@@ -169,33 +226,54 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
         ].join(' ')
 
         // Process with agents
+        // Declare validated early so it can be used in logging
         let validated: ValidatedInformation | null = null
         
+        logger.info(LogCategory.RESEARCH, 'process_agents', 'Starting processing agents', {
+            data: {
+                rawVulnerabilitiesCount: rawVulnerabilities.length,
+                incidentsCount: incidents.length,
+                resultsCount: allResults.length,
+            },
+        })
+        
+        const agentsStartTime = Date.now()
         try {
             // Step 1: Vulnerability Extractor
+            logger.debug(LogCategory.RESEARCH, 'process_agents', 'Running vulnerability extractor')
             const extractedVulnerabilities = await extractVulnerabilities(combinedText)
             const vulnerabilities = extractedVulnerabilities.length > 0 
                 ? extractedVulnerabilities 
                 : rawVulnerabilities
+            logger.debug(LogCategory.RESEARCH, 'process_agents', 'Vulnerability extraction completed', {
+                data: { count: vulnerabilities.length },
+            })
 
             // Step 2: Attack Structure Analyzer
+            logger.debug(LogCategory.RESEARCH, 'process_agents', 'Running attack structure analyzer')
             const primaryVuln = vulnerabilities[0]
             const attackStructure = await analyzeAttackStructure(
                 combinedText,
                 primaryVuln ? { attackVectors: primaryVuln.attackVectors } : undefined
             )
+            logger.debug(LogCategory.RESEARCH, 'process_agents', 'Attack structure analysis completed')
 
             // Step 3: Resolution Extractor
+            logger.debug(LogCategory.RESEARCH, 'process_agents', 'Running resolution extractor')
             const resolution = await extractResolution(combinedText)
+            logger.debug(LogCategory.RESEARCH, 'process_agents', 'Resolution extraction completed')
 
             // Step 4: Context Enricher
+            logger.debug(LogCategory.RESEARCH, 'process_agents', 'Running context enricher')
             const context = await enrichContext(
                 combinedText,
                 primaryVuln,
                 attackStructure
             )
+            logger.debug(LogCategory.RESEARCH, 'process_agents', 'Context enrichment completed')
 
             // Step 5: Information Validator
+            logger.debug(LogCategory.RESEARCH, 'process_agents', 'Running information validator')
             validated = await validateInformation(
                 vulnerabilities,
                 attackStructure,
@@ -203,10 +281,22 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
                 context,
                 allSources
             )
+            const agentsDuration = Date.now() - agentsStartTime
+            logger.info(LogCategory.RESEARCH, 'process_agents', 'All processing agents completed', {
+                duration: agentsDuration,
+                data: { hasValidated: !!validated },
+            })
         } catch (error) {
-            console.error('Error in processing agents:', error)
+            const agentsDuration = Date.now() - agentsStartTime
+            logger.error(LogCategory.RESEARCH, 'process_agents', 'Error in processing agents', {
+                duration: agentsDuration,
+                error: error instanceof Error ? error : new Error(String(error)),
+            })
             // Continue with raw data if processing fails
         }
+
+        // Calculate processing time after all operations
+        const processingTime = Date.now() - startTime
 
         const result: CompleteResearchResult = {
             query,
@@ -224,12 +314,27 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
 
         // Cache the result (async, don't wait)
         cacheResearch(query, result).catch(error => {
-            console.error('Error caching research result:', error)
+            logger.warn(LogCategory.RESEARCH, 'cache_research', 'Failed to cache research result', {
+                error: error instanceof Error ? error : new Error(String(error)),
+            })
+        })
+
+        logger.info(LogCategory.RESEARCH, 'perform_research', 'Research completed successfully', {
+            duration: processingTime,
+            data: {
+                vulnerabilitiesCount: result.vulnerabilities.length,
+                incidentsCount: result.incidents.length,
+                validated: !!result.validated,
+            },
         })
 
         return result
     } catch (error) {
-        console.error('Error in performResearch:', error)
+        const processingTime = Date.now() - startTime
+        logger.error(LogCategory.RESEARCH, 'perform_research', 'Research failed', {
+            duration: processingTime,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
         throw new Error(`Research failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
     }
 }

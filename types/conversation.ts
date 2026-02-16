@@ -43,6 +43,8 @@ export interface ConversationState {
   stage: ConversationStage
   collected: CollectedParams
   history: Message[]
+  progress?: number  // 0-100, current generation progress
+  progressMessage?: string  // Current progress message
   lastUpdate: Date
   expiresAt: Date
 }

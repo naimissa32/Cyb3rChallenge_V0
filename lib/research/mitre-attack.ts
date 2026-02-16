@@ -62,10 +62,18 @@ export async function queryMITREAttack(query: ResearchQuery): Promise<MITRETechn
       clearTimeout(timeoutId)
 
       if (!response.ok) {
-        throw new Error(`MITRE ATT&CK API error: ${response.status} ${response.statusText}`)
+        // Return empty array instead of throwing to allow graceful degradation
+        console.warn(`MITRE ATT&CK API error: ${response.status} ${response.statusText}`)
+        return []
       }
 
       const data: MITRETechnique[] = await response.json()
+      
+      // Validate data is an array
+      if (!Array.isArray(data)) {
+        console.warn('MITRE ATT&CK API returned invalid data structure')
+        return []
+      }
 
       // Filter by keywords
       const filtered = data.filter((technique) => {

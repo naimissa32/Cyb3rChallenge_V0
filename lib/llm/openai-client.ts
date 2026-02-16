@@ -70,10 +70,33 @@ export async function generateChallengeWithOpenAI(
           throw new Error('OpenAI API authentication failed. Check your API key.')
         }
         if (error.status === 429) {
-          // Rate limit - wait longer
-          const waitTime = Math.pow(2, attempt) * 1000
-          await new Promise(resolve => setTimeout(resolve, waitTime))
-          continue
+          // Check if it's quota exceeded vs rate limit
+          const errorMessage = error.message?.toLowerCase() || ''
+          const isQuotaExceeded = errorMessage.includes('quota') || 
+                                 errorMessage.includes('billing') ||
+                                 errorMessage.includes('exceeded your current quota')
+          
+          if (isQuotaExceeded) {
+            // Quota exceeded - don't retry, throw immediately
+            throw new Error(
+              `OpenAI API quota exceeded: ${error.message}\n\n` +
+              'To resolve:\n' +
+              '1. Check your billing: https://platform.openai.com/account/billing\n' +
+              '2. Add credits or upgrade your plan\n' +
+              '3. Try again after updating your billing'
+            )
+          }
+          
+          // Rate limit (temporal) - retry with exponential backoff
+          const retryAfter = error.response?.headers?.['retry-after']
+          const waitTime = retryAfter 
+            ? parseInt(retryAfter) * 1000 
+            : Math.pow(2, attempt) * 1000
+          
+          if (attempt < MAX_RETRIES - 1) {
+            await new Promise(resolve => setTimeout(resolve, waitTime))
+            continue
+          }
         }
         if (error.status === 400) {
           // Bad request - don't retry

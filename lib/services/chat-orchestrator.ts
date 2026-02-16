@@ -21,6 +21,7 @@ import { performResearch } from '@/lib/research/research-agent'
 import { generateChallenge } from './ai-llm-specialist'
 import type { ResearchQuery } from '@/types/research'
 import type { UserParams } from '@/lib/llm/prompt-builder'
+import { logger, LogCategory, measureTime } from '@/lib/utils/logger'
 
 // Session timeout: 1 hour
 const SESSION_TIMEOUT_MS = 60 * 60 * 1000
@@ -118,6 +119,8 @@ export async function getConversationState(
             stage: session.stage as ConversationStage,
             collected,
             history,
+            progress: (session as any).progress ?? undefined,
+            progressMessage: (session as any).progressMessage ?? undefined,
             lastUpdate: session.updatedAt,
             expiresAt: session.expiresAt,
         }
@@ -138,6 +141,8 @@ async function saveConversationState(state: ConversationState): Promise<void> {
                 stage: state.stage,
                 collectedParams: stringifyJsonField(state.collected),
                 history: stringifyJsonField(state.history),
+                progress: state.progress ?? null,
+                progressMessage: state.progressMessage ?? null,
                 updatedAt: new Date(),
                 expiresAt: state.expiresAt,
             },
@@ -147,6 +152,8 @@ async function saveConversationState(state: ConversationState): Promise<void> {
                 stage: state.stage,
                 collectedParams: stringifyJsonField(state.collected),
                 history: stringifyJsonField(state.history),
+                progress: state.progress ?? null,
+                progressMessage: state.progressMessage ?? null,
                 expiresAt: state.expiresAt,
             },
         })
@@ -154,6 +161,26 @@ async function saveConversationState(state: ConversationState): Promise<void> {
         console.error('Error saving conversation state:', error)
         throw error
     }
+}
+
+/**
+ * Update conversation progress
+ */
+export async function updateConversationProgress(
+    sessionId: string,
+    progress: number,
+    message: string
+): Promise<void> {
+    const state = await getConversationState(sessionId)
+    if (!state) {
+        throw new Error(`Session ${sessionId} not found`)
+    }
+
+    state.progress = progress
+    state.progressMessage = message
+    state.lastUpdate = new Date()
+
+    await saveConversationState(state)
 }
 
 /**
@@ -213,12 +240,25 @@ export async function processUserMessage(
     sessionId: string,
     userMessage: string
 ): Promise<ChatResponse> {
+    logger.info(LogCategory.CONVERSATION, 'process_message', 'Processing user message', {
+        sessionId,
+        data: { messageLength: userMessage.length },
+    })
+
     const state = await getConversationState(sessionId)
     if (!state) {
+        logger.warn(LogCategory.CONVERSATION, 'process_message', 'Session not found, creating new', {
+            sessionId,
+        })
         // Create new session if not found
         const newState = await createConversationSession()
         return await processUserMessage(newState.sessionId, userMessage)
     }
+
+    logger.debug(LogCategory.CONVERSATION, 'process_message', 'Current conversation state', {
+        sessionId,
+        data: { stage: state.stage, collected: state.collected },
+    })
 
     // Add user message to history
     await addMessageToHistory(sessionId, {
@@ -229,55 +269,105 @@ export async function processUserMessage(
     })
 
     // Process based on current stage
-    let response: ChatResponse
 
-    switch (state.stage) {
-        case 'greeting':
-            response = await handleGreetingStage(state, userMessage)
-            break
-        case 'topic':
-            response = await handleTopicStage(state, userMessage)
-            break
-        case 'focus':
-            response = await handleFocusStage(state, userMessage)
-            break
-        case 'audience':
-            response = await handleAudienceStage(state, userMessage)
-            break
-        case 'format':
-            response = await handleFormatStage(state, userMessage)
-            break
-        case 'warroom':
-            response = await handleWarRoomStage(state, userMessage)
-            break
-        case 'confirm':
-            response = await handleConfirmStage(state, userMessage)
-            break
-        case 'generating':
-            response = {
-                message: 'Challenge generation in progress. Please wait...',
-                stage: 'generating',
-                progress: 50,
-            }
-            break
-        default:
-            response = {
-                message: 'I encountered an error. Let me start over.',
-                stage: 'greeting',
-            }
+    let chatResponse: ChatResponse
+    const startTime = Date.now()
+
+    try {
+        switch (state.stage) {
+            case 'greeting':
+                logger.debug(LogCategory.CONVERSATION, 'handle_stage', 'Handling greeting stage', {
+                    sessionId,
+                })
+                chatResponse = await handleGreetingStage(state, userMessage)
+                break
+            case 'topic':
+                logger.debug(LogCategory.CONVERSATION, 'handle_stage', 'Handling topic stage', {
+                    sessionId,
+                })
+                chatResponse = await handleTopicStage(state, userMessage)
+                break
+            case 'focus':
+                logger.debug(LogCategory.CONVERSATION, 'handle_stage', 'Handling focus stage', {
+                    sessionId,
+                })
+                chatResponse = await handleFocusStage(state, userMessage)
+                break
+            case 'audience':
+                logger.debug(LogCategory.CONVERSATION, 'handle_stage', 'Handling audience stage', {
+                    sessionId,
+                })
+                chatResponse = await handleAudienceStage(state, userMessage)
+                break
+            case 'format':
+                logger.debug(LogCategory.CONVERSATION, 'handle_stage', 'Handling format stage', {
+                    sessionId,
+                })
+                chatResponse = await handleFormatStage(state, userMessage)
+                break
+            case 'warroom':
+                logger.debug(LogCategory.CONVERSATION, 'handle_stage', 'Handling warroom stage', {
+                    sessionId,
+                })
+                chatResponse = await handleWarRoomStage(state, userMessage)
+                break
+            case 'confirm':
+                logger.info(LogCategory.CONVERSATION, 'handle_stage', 'Handling confirm stage', {
+                    sessionId,
+                })
+                chatResponse = await handleConfirmStage(state, userMessage)
+                break
+            case 'generating':
+                chatResponse = {
+                    message: 'Challenge generation in progress. Please wait...',
+                    stage: 'generating',
+                    progress: 50,
+                }
+                break
+            case 'completed':
+                logger.debug(LogCategory.CONVERSATION, 'handle_stage', 'Handling completed stage', {
+                    sessionId,
+                })
+                chatResponse = await handleCompletedStage(state, userMessage)
+                break
+            default:
+                logger.warn(LogCategory.CONVERSATION, 'handle_stage', 'Unknown stage, resetting', {
+                    sessionId,
+                    data: { stage: state.stage },
+                })
+                chatResponse = {
+                    message: 'I encountered an error. Let me start over.',
+                    stage: 'greeting',
+                }
+        }
+
+        const duration = Date.now() - startTime
+        logger.info(LogCategory.CONVERSATION, 'process_message', 'Message processed successfully', {
+            sessionId,
+            duration,
+            data: { newStage: chatResponse.stage },
+        })
+    } catch (error) {
+        const duration = Date.now() - startTime
+        logger.error(LogCategory.CONVERSATION, 'process_message', 'Error processing message', {
+            sessionId,
+            duration,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
+        throw error
     }
 
     // Add assistant response to history
-    if (response.message) {
+    if (chatResponse.message) {
         await addMessageToHistory(sessionId, {
             id: `msg_${Date.now()}_assistant`,
             role: 'assistant',
-            content: response.message,
+            content: chatResponse.message,
             timestamp: new Date(),
         })
     }
 
-    return response
+    return chatResponse
 }
 
 /**
@@ -463,6 +553,73 @@ ${summary}
 }
 
 /**
+ * Handle completed stage - user can create another challenge or view the generated one
+ */
+async function handleCompletedStage(
+    state: ConversationState,
+    userMessage: string
+): Promise<ChatResponse> {
+    const lower = userMessage.toLowerCase().trim()
+    const challengeId = state.collected.challengeId
+
+    // Check if user wants to create another challenge
+    if (
+        lower.includes('otro') ||
+        lower.includes('nuevo') ||
+        lower.includes('otra vez') ||
+        lower.includes('another') ||
+        lower.includes('new') ||
+        lower.includes('again')
+    ) {
+        // Reset conversation for new challenge
+        logger.info(LogCategory.CONVERSATION, 'handle_completed', 'User wants to create another challenge', {
+            sessionId: state.sessionId,
+        })
+        
+        await updateConversationStage(state.sessionId, 'greeting', {
+            topic: undefined,
+            services: [],
+            focus: undefined,
+            audience: undefined,
+            questionCount: undefined,
+            includeCommands: undefined,
+            warRoomMode: undefined,
+            challengeId: undefined,
+        })
+
+        return {
+            message: '¡Perfecto! Vamos a crear otro challenge. ¿Sobre qué tema te gustaría crear el challenge?',
+            stage: 'greeting',
+            collected: {},
+        }
+    }
+
+    // Check if user wants to view the challenge
+    if (
+        lower.includes('ver') ||
+        lower.includes('mostrar') ||
+        lower.includes('challenge') ||
+        lower.includes('view') ||
+        lower.includes('show')
+    ) {
+        return {
+            message: challengeId
+                ? `Tu challenge ha sido generado exitosamente! 🎉\n\nChallenge ID: ${challengeId}\n\n¿Quieres crear otro challenge o necesitas algo más?`
+                : 'Challenge generado exitosamente! ¿Quieres crear otro challenge?',
+            stage: 'completed',
+            collected: state.collected,
+        }
+    }
+
+    // Default: offer options
+    return {
+        message: `¡Challenge generado exitosamente! 🎉\n\n¿Qué te gustaría hacer ahora?\n\n• Crear otro challenge\n• Ver el challenge generado\n• Editar el challenge\n\nSolo dime qué prefieres.`,
+        stage: 'completed',
+        collected: state.collected,
+    }
+}
+
+/**
  * Handle confirm stage
  */
 async function handleConfirmStage(
@@ -481,8 +638,15 @@ async function handleConfirmStage(
     // Start generation process
     await updateConversationStage(state.sessionId, 'generating')
 
+    // Start generation asynchronously (don't wait)
+    startChallengeGeneration(state.sessionId, (progress, message) => {
+        console.log(`[Generation ${state.sessionId}] ${progress}%: ${message}`)
+    }).catch((error) => {
+        console.error(`[Generation ${state.sessionId}] Error:`, error)
+    })
+
     return {
-        message: '¡Perfecto! Comenzando la generación de tu challenge...',
+        message: '¡Perfecto! Comenzando la generación de tu challenge... Esto puede tomar unos momentos.',
         stage: 'generating',
         progress: 0,
     }
@@ -495,14 +659,39 @@ export async function startChallengeGeneration(
     sessionId: string,
     onProgress?: (progress: number, message: string) => void
 ): Promise<{ success: boolean; challengeId?: string; error?: string }> {
+    const generationStartTime = Date.now()
+
+    const currentState = await getConversationState(sessionId)
+    logger.info(LogCategory.GENERATION, 'start_generation', 'Starting challenge generation', {
+        sessionId,
+        data: {
+            collected: {
+                topic: currentState?.collected.topic,
+                questionCount: currentState?.collected.questionCount,
+            },
+        },
+    })
+
     const state = await getConversationState(sessionId)
     if (!state || state.stage !== 'generating') {
+        logger.error(LogCategory.GENERATION, 'start_generation', 'Invalid session state', {
+            sessionId,
+            data: { stage: state?.stage },
+        })
         return { success: false, error: 'Invalid session state' }
     }
 
     try {
         // Step 1: Research (20%)
-        onProgress?.(20, 'Investigando vulnerabilidades recientes...')
+        const researchMessage = 'Investigando vulnerabilidades recientes...'
+        logger.info(LogCategory.GENERATION, 'research_step', 'Starting research phase', {
+            sessionId,
+            data: { progress: 20 },
+        })
+
+        onProgress?.(20, researchMessage)
+        await updateConversationProgress(sessionId, 20, researchMessage)
+
         const researchQuery: ResearchQuery = {
             topic: state.collected.topic || '',
             keywords: extractKeywords(state.collected),
@@ -511,14 +700,54 @@ export async function startChallengeGeneration(
             maxResults: 20,
         }
 
-        const researchResult = await performResearch(researchQuery)
+        logger.debug(LogCategory.GENERATION, 'research_step', 'Research query prepared', {
+            sessionId,
+            data: { query: researchQuery },
+        })
+
+        const researchStartTime = Date.now()
+        const researchResult = await measureTime(
+            LogCategory.RESEARCH,
+            'perform_research',
+            () => performResearch(researchQuery),
+            { sessionId, data: { query: researchQuery } }
+        )
+        const researchDuration = Date.now() - researchStartTime
+
+        logger.info(LogCategory.GENERATION, 'research_step', 'Research completed', {
+            sessionId,
+            duration: researchDuration,
+            data: {
+                hasValidated: !!researchResult.validated,
+                vulnerabilitiesCount: researchResult.validated?.vulnerabilities?.length || 0,
+            },
+        })
 
         if (!researchResult.validated) {
+            logger.error(LogCategory.GENERATION, 'research_step', 'Research validation failed', {
+                sessionId,
+                data: {
+                    researchResult: {
+                        hasResults: !!researchResult.results,
+                        resultsCount: researchResult.results?.length || 0,
+                    },
+                },
+            })
+            // Update state to error
+            await updateConversationStage(sessionId, 'error')
             return { success: false, error: 'Research failed' }
         }
 
         // Step 2: Generate challenge (60%)
-        onProgress?.(60, 'Generando challenge con IA...')
+        const generationMessage = 'Generando challenge con IA...'
+        logger.info(LogCategory.GENERATION, 'llm_generation_step', 'Starting LLM generation phase', {
+            sessionId,
+            data: { progress: 60 },
+        })
+
+        onProgress?.(60, generationMessage)
+        await updateConversationProgress(sessionId, 60, generationMessage)
+
         const userParams: UserParams = {
             topic: state.collected.topic || '',
             focus: state.collected.focus,
@@ -528,18 +757,56 @@ export async function startChallengeGeneration(
             warRoomMode: state.collected.warRoomMode,
         }
 
-        const generationResult = await generateChallenge(
-            userParams,
-            researchResult.validated,
-            'auto'
+        logger.debug(LogCategory.GENERATION, 'llm_generation_step', 'User params prepared', {
+            sessionId,
+            data: { params: userParams },
+        })
+
+        const llmStartTime = Date.now()
+        const generationResult = await measureTime(
+            LogCategory.LLM,
+            'generate_challenge',
+            () => generateChallenge(userParams, researchResult.validated!, 'auto'),
+            { sessionId, data: { userParams } }
         )
+        const llmDuration = Date.now() - llmStartTime
+
+        logger.info(LogCategory.GENERATION, 'llm_generation_step', 'LLM generation completed', {
+            sessionId,
+            duration: llmDuration,
+            data: {
+                success: generationResult.success,
+                provider: generationResult.provider,
+                hasChallenge: !!generationResult.challenge,
+            },
+        })
 
         if (!generationResult.success || !generationResult.challenge) {
-            return { success: false, error: generationResult.error || 'Generation failed' }
+            // Update state to error with descriptive message
+            const errorMessage = generationResult.error || 'Generation failed'
+            logger.error(LogCategory.GENERATION, 'llm_generation_step', 'LLM generation failed', {
+                sessionId,
+                error: new Error(errorMessage),
+                data: { provider: generationResult.provider },
+            })
+            await updateConversationProgress(sessionId, 60, `Error: ${errorMessage}`)
+            await updateConversationStage(sessionId, 'error')
+            return { success: false, error: errorMessage }
         }
 
         // Step 3: Save challenge to database (90%)
-        onProgress?.(90, 'Guardando challenge...')
+        const saveMessage = 'Guardando challenge...'
+        logger.info(LogCategory.GENERATION, 'save_step', 'Starting database save phase', {
+            sessionId,
+            data: {
+                progress: 90,
+                challengeTitle: generationResult.challenge.title,
+                questionsCount: generationResult.challenge.questions.length,
+            },
+        })
+
+        onProgress?.(90, saveMessage)
+        await updateConversationProgress(sessionId, 90, saveMessage)
 
         if (!generationResult.challenge) {
             return { success: false, error: 'Challenge data is missing' }
@@ -586,14 +853,36 @@ export async function startChallengeGeneration(
         await updateConversationStage(sessionId, 'completed', updatedCollected)
 
         // Step 4: Complete (100%)
-        onProgress?.(100, 'Challenge generado exitosamente!')
+        const completeMessage = 'Challenge generado exitosamente!'
+        const totalDuration = Date.now() - generationStartTime
+
+        logger.info(LogCategory.GENERATION, 'save_step', 'Challenge saved successfully', {
+            sessionId,
+            duration: Date.now() - generationStartTime,
+            data: { challengeId: savedChallenge.id },
+        })
+
+        onProgress?.(100, completeMessage)
+        await updateConversationProgress(sessionId, 100, completeMessage)
+
+        logger.info(LogCategory.GENERATION, 'start_generation', 'Challenge generation completed successfully', {
+            sessionId,
+            duration: totalDuration,
+            data: { challengeId: savedChallenge.id },
+        })
 
         return {
             success: true,
             challengeId: savedChallenge.id,
         }
     } catch (error) {
-        console.error('Error generating challenge:', error)
+        const totalDuration = Date.now() - generationStartTime
+        logger.error(LogCategory.GENERATION, 'start_generation', 'Challenge generation failed', {
+            sessionId,
+            duration: totalDuration,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
+
         await updateConversationStage(sessionId, 'error')
         return {
             success: false,

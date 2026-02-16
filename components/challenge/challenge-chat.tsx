@@ -3,9 +3,9 @@
 import { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Send, Loader2, AlertCircle } from "lucide-react"
+import { Send, Loader2 } from "lucide-react"
 import type { ChallengeData } from "./challenge-creator"
-import type { ChallengeGenerationRequest, GenerationSessionStatus, ApiResponse } from "@/types/api"
+import type { GenerationSessionStatus, ApiResponse } from "@/types/api"
 import type { Challenge } from "@/types/challenge"
 import { toast } from "sonner"
 
@@ -37,7 +37,7 @@ export function ChallengeChat({
     {
       id: "1",
       role: "assistant",
-      content: "Hi! I'm here to help you create a cybersecurity challenge. What topic or scenario would you like to focus on?",
+      content: "¡Hola! 👋 Voy a ayudarte a crear un challenge personalizado de ciberseguridad. ¿Sobre qué tema te gustaría enfocarte?",
       timestamp: new Date(),
     },
   ])
@@ -45,6 +45,7 @@ export function ChallengeChat({
   const [isLoading, setIsLoading] = useState(false)
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const [pollingAttempts, setPollingAttempts] = useState(0)
+  const [isInGeneration, setIsInGeneration] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null)
@@ -88,29 +89,22 @@ export function ChallengeChat({
   }
 
   /**
-   * Start challenge generation
+   * Send message to conversation API
    */
-  const startGeneration = async (topic: string) => {
+  const sendMessage = async (userMessage: string) => {
     try {
       setIsLoading(true)
-      setPollingAttempts(0)
 
-      // Prepare request body
-      const requestBody: ChallengeGenerationRequest = {
-        topic: topic.trim(),
-        questionCount: 5, // Default
-        includeCommands: true,
-        warRoomMode: true,
-      }
-
-      // Call API to start generation
-      const response = await fetch("/api/challenges/generate", {
+      const response = await fetch("/api/conversation", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "x-user-id": "anonymous", // TODO: Get from auth context
         },
-        body: JSON.stringify(requestBody),
+        body: JSON.stringify({
+          message: userMessage,
+          sessionId: currentSessionId,
+        }),
       })
 
       if (!response.ok) {
@@ -118,64 +112,79 @@ export function ChallengeChat({
         throw new Error(
           errorData.success === false
             ? errorData.error.message
-            : "Failed to start challenge generation"
+            : "Failed to send message"
         )
       }
 
-      const data: ApiResponse<{ sessionId: string; message: string }> = await response.json()
+      const data: ApiResponse<{
+        sessionId: string
+        response: string
+        stage: string
+        progress?: number
+        shouldStartGeneration?: boolean
+      }> = await response.json()
 
-      if (!data.success || !data.data.sessionId) {
+      if (!data.success || !data.data) {
         throw new Error("Invalid response from server")
       }
 
-      const sessionId = data.data.sessionId
-      setCurrentSessionId(sessionId)
+      const { sessionId, response: assistantResponse, stage, shouldStartGeneration } = data.data
 
-      // Add confirmation message
-      const confirmationMessage: Message = {
+      // Store session ID
+      if (sessionId && !currentSessionId) {
+        setCurrentSessionId(sessionId)
+      }
+
+      // Add assistant response
+      const assistantMessage: Message = {
         id: Date.now().toString(),
         role: "assistant",
-        content: "Great! I'm gathering information and creating your challenge. This will take a moment...",
+        content: assistantResponse,
         timestamp: new Date(),
       }
-      setMessages((prev) => [...prev, confirmationMessage])
+      setMessages((prev) => [...prev, assistantMessage])
 
-      // Start polling for status
-      startPolling(sessionId)
-    } catch (error) {
-      console.error("Error starting generation:", error)
+      // If we should start generation, trigger it
+      if (shouldStartGeneration && sessionId) {
+        setIsInGeneration(true)
+        startGenerationProcess(sessionId)
+      }
+
       setIsLoading(false)
-      stopPolling()
-      
+    } catch (error) {
+      console.error("Error sending message:", error)
+      setIsLoading(false)
+
       const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred"
       
       // Provide user-friendly error messages
       let userFriendlyMessage = errorMessage
       if (errorMessage.includes("Failed to fetch") || errorMessage.includes("NetworkError")) {
-        userFriendlyMessage = "Network error. Please check your connection and try again."
-      } else if (errorMessage.includes("VALIDATION_ERROR")) {
-        userFriendlyMessage = "Invalid input. Please provide a valid topic for your challenge."
+        userFriendlyMessage = "Error de conexión. Por favor verifica tu conexión e intenta de nuevo."
       }
       
-      toast.error("Failed to start generation", {
+      toast.error("Error al enviar mensaje", {
         description: userFriendlyMessage,
-        action: {
-          label: "Retry",
-          onClick: () => {
-            setInput("")
-            inputRef.current?.focus()
-          },
-        },
       })
 
       const errorMsg: Message = {
         id: Date.now().toString(),
         role: "assistant",
-        content: `I'm sorry, I encountered an error: ${userFriendlyMessage}. Please try again with a different topic.`,
+        content: `Lo siento, encontré un error: ${userFriendlyMessage}. Por favor intenta de nuevo.`,
         timestamp: new Date(),
       }
       setMessages((prev) => [...prev, errorMsg])
     }
+  }
+
+  /**
+   * Start challenge generation process
+   * Generation is automatically started by handleConfirmStage in chat-orchestrator
+   * We just need to start polling for status
+   */
+  const startGenerationProcess = async (sessionId: string) => {
+    // Start polling for status
+    startPolling(sessionId)
   }
 
   /**
@@ -197,7 +206,7 @@ export function ChallengeChat({
         // Check for timeout
         if (attempts >= MAX_POLLING_ATTEMPTS) {
           stopPolling()
-          throw new Error("Generation timeout. The process is taking longer than expected. Please try again.")
+          throw new Error("El proceso está tomando más tiempo del esperado. Por favor intenta de nuevo.")
         }
 
         const response = await fetch(`/api/challenges/generate/${sessionId}`, {
@@ -226,11 +235,14 @@ export function ChallengeChat({
 
         // Update progress message
         if (status.progress > 0) {
-          const progressMessage = status.status === 'researching' 
-            ? `Researching vulnerabilities... (${status.progress}%)`
+          // Use message from backend if available, otherwise generate one
+          const progressMessage = status.message 
+            ? `${status.message} (${status.progress}%)`
+            : status.status === 'researching' 
+            ? `Investigando vulnerabilidades... (${status.progress}%)`
             : status.status === 'generating'
-            ? `Generating challenge... (${status.progress}%)`
-            : `Processing... (${status.progress}%)`
+            ? `Generando challenge... (${status.progress}%)`
+            : `Procesando... (${status.progress}%)`
           
           onGenerationStart(progressMessage)
         }
@@ -241,6 +253,7 @@ export function ChallengeChat({
             if (status.challenge) {
               stopPolling()
               setIsLoading(false)
+              setIsInGeneration(false)
               
               // Transform and show challenge
               const challengeData = transformChallengeToChallengeData(status.challenge)
@@ -250,7 +263,7 @@ export function ChallengeChat({
               const completionMessage: Message = {
                 id: Date.now().toString(),
                 role: "assistant",
-                content: "Perfect! I've created your challenge. Review the preview on the right and make any adjustments you need.",
+                content: "¡Perfecto! He creado tu challenge. Revisa el preview a la derecha y haz los ajustes que necesites.",
                 timestamp: new Date(),
               }
               setMessages((prev) => [...prev, completionMessage])
@@ -260,20 +273,27 @@ export function ChallengeChat({
           case "error":
             stopPolling()
             setIsLoading(false)
-            const errorMsg = status.error || "An error occurred during generation"
+            setIsInGeneration(false)
+            const errorMsg = status.error || "Ocurrió un error durante la generación"
             
-            toast.error("Generation failed", {
+            toast.error("Error en la generación", {
               description: errorMsg,
               action: {
-                label: "Retry",
+                label: "Reintentar",
                 onClick: () => {
-                  // Allow user to retry by sending a new message
                   setInput("")
                 },
               },
             })
             
-            throw new Error(errorMsg)
+            const errorMessage: Message = {
+              id: Date.now().toString(),
+              role: "assistant",
+              content: `Lo siento, hubo un error: ${errorMsg}. Por favor intenta crear otro challenge.`,
+              timestamp: new Date(),
+            }
+            setMessages((prev) => [...prev, errorMessage])
+            break
 
           case "pending":
           case "researching":
@@ -289,15 +309,16 @@ export function ChallengeChat({
         console.error("Error polling status:", error)
         stopPolling()
         setIsLoading(false)
+        setIsInGeneration(false)
 
         const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred"
         
         // Only show toast if it's not already shown (avoid duplicates)
         if (!errorMessage.includes("timeout")) {
-          toast.error("Generation failed", {
+          toast.error("Error al verificar estado", {
             description: errorMessage,
             action: {
-              label: "Retry",
+              label: "Reintentar",
               onClick: () => {
                 setInput("")
                 inputRef.current?.focus()
@@ -309,7 +330,7 @@ export function ChallengeChat({
         const errorMsg: Message = {
           id: Date.now().toString(),
           role: "assistant",
-          content: `I'm sorry, there was an error: ${errorMessage}. Please try again with a different topic or check your connection.`,
+          content: `Lo siento, hubo un error: ${errorMessage}. Por favor intenta de nuevo.`,
           timestamp: new Date(),
         }
         setMessages((prev) => [...prev, errorMsg])
@@ -329,7 +350,6 @@ export function ChallengeChat({
       clearInterval(pollingIntervalRef.current)
       pollingIntervalRef.current = null
     }
-    setCurrentSessionId(null)
     setPollingAttempts(0)
   }
 
@@ -337,7 +357,7 @@ export function ChallengeChat({
    * Handle send message
    */
   const handleSend = async () => {
-    if (!input.trim() || isLoading || isGenerating) return
+    if (!input.trim() || isLoading || isGenerating || isInGeneration) return
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -347,11 +367,11 @@ export function ChallengeChat({
     }
 
     setMessages((prev) => [...prev, userMessage])
-    const topic = input.trim()
+    const messageText = input.trim()
     setInput("")
 
-    // Start generation
-    await startGeneration(topic)
+    // Send message to conversation API
+    await sendMessage(messageText)
   }
 
   const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -387,7 +407,7 @@ export function ChallengeChat({
           <div className="flex justify-start">
             <div className="bg-muted rounded-lg px-4 py-2 flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">Generating challenge...</span>
+              <span className="text-sm text-muted-foreground">Pensando...</span>
             </div>
           </div>
         )}
@@ -402,13 +422,13 @@ export function ChallengeChat({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder="Describe your challenge..."
-            disabled={isLoading || isGenerating}
+            placeholder="Escribe tu respuesta..."
+            disabled={isLoading || isGenerating || isInGeneration}
             className="flex-1"
           />
           <Button
             onClick={handleSend}
-            disabled={!input.trim() || isLoading || isGenerating}
+            disabled={!input.trim() || isLoading || isGenerating || isInGeneration}
             size="icon"
           >
             {isLoading ? (

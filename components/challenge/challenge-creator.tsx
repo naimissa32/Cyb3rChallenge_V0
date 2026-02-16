@@ -26,17 +26,25 @@ export type Question = {
 export function ChallengeCreator() {
   const [challenge, setChallenge] = useState<ChallengeData | null>(null)
   const [generationStep, setGenerationStep] = useState<string | null>(null)
+  const [generationProgress, setGenerationProgress] = useState<number | undefined>(undefined)
   const [isGenerating, setIsGenerating] = useState(false)
 
   const handleChallengeGenerated = (newChallenge: ChallengeData) => {
     setChallenge(newChallenge)
     setIsGenerating(false)
     setGenerationStep(null)
+    setGenerationProgress(undefined)
   }
 
   const handleGenerationStart = (step: string) => {
     setIsGenerating(true)
     setGenerationStep(step)
+
+    // Extract progress from step message (format: "Message (XX%)")
+    const progressMatch = step.match(/\((\d+)%\)/)
+    if (progressMatch) {
+      setGenerationProgress(parseInt(progressMatch[1], 10))
+    }
   }
 
   const handleChallengeUpdate = (updatedChallenge: ChallengeData) => {
@@ -63,7 +71,7 @@ export function ChallengeCreator() {
       {/* Right Panel - Preview/Editor */}
       <div className="hidden lg:flex lg:w-1/2 flex-col">
         {isGenerating && generationStep ? (
-          <GenerationSteps currentStep={generationStep} />
+          <GenerationSteps currentStep={generationStep} progress={generationProgress} />
         ) : challenge ? (
           <ChallengePreview
             challenge={challenge}

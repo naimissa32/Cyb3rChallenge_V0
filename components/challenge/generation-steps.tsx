@@ -5,20 +5,57 @@ import { cn } from "@/lib/utils"
 
 interface GenerationStepsProps {
   currentStep: string
+  progress?: number  // Optional progress percentage (0-100)
+}
+
+// Map progress percentage to step index
+const getStepIndexFromProgress = (progress: number, message?: string): number => {
+  // Use message to determine step if available
+  if (message) {
+    const lowerMessage = message.toLowerCase()
+    if (lowerMessage.includes('investigando') || lowerMessage.includes('researching')) {
+      return 0 // Research step
+    }
+    if (lowerMessage.includes('generando') || lowerMessage.includes('generating')) {
+      return 3 // Generation step
+    }
+    if (lowerMessage.includes('guardando') || lowerMessage.includes('saving')) {
+      return 5 // Saving step
+    }
+    if (lowerMessage.includes('exitosamente') || lowerMessage.includes('complete')) {
+      return 6 // Complete step
+    }
+  }
+  
+  // Fallback to progress percentage
+  if (progress < 20) return 0
+  if (progress < 40) return 1
+  if (progress < 60) return 2
+  if (progress < 80) return 3
+  if (progress < 90) return 4
+  if (progress < 100) return 5
+  return 6
 }
 
 const ALL_STEPS = [
   "Recopilando información en OWASP Top Ten",
   "Revisando fuentes de CVE recientes",
   "Consultando bases de datos de vulnerabilidades",
-  "Diseñando el escenario",
-  "Generando preguntas",
+  "Diseñando el escenario y generando preguntas",
   "Revisando contenido",
-  "Finalizando challenge",
+  "Guardando challenge",
+  "Challenge generado exitosamente",
 ]
 
-export function GenerationSteps({ currentStep }: GenerationStepsProps) {
-  const currentStepIndex = ALL_STEPS.findIndex((step) => step === currentStep)
+export function GenerationSteps({ currentStep, progress }: GenerationStepsProps) {
+  // Try to get step index from progress if available, otherwise use currentStep string
+  let currentStepIndex: number
+  if (progress !== undefined) {
+    currentStepIndex = getStepIndexFromProgress(progress, currentStep)
+  } else {
+    currentStepIndex = ALL_STEPS.findIndex((step) => step === currentStep)
+  }
+  
   const completedSteps = currentStepIndex >= 0 ? currentStepIndex : 0
 
   return (

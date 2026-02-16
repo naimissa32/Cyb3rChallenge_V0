@@ -65,10 +65,9 @@ export async function GET(
                 break
 
             case 'generating':
-                // Check if there's a challenge ID stored in metadata
-                // For now, we'll check the stage and estimate progress
+                // Use actual progress from state
                 status = 'generating'
-                progress = 50 // Estimated during generation
+                progress = state.progress ?? 50 // Use saved progress, default to 50 if not set
                 break
 
             case 'completed':
@@ -141,6 +140,7 @@ export async function GET(
         const response: GenerationSessionStatus = {
             status,
             progress,
+            message: state.progressMessage || undefined, // Include progress message
             ...(challenge && { challenge }),
             ...(error && { error }),
         }

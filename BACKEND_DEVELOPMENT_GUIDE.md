@@ -19,6 +19,12 @@ Esta guía te ayudará a **orquestar el desarrollo completo del backend** usando
 9. [Fase 8: Integración Frontend-Backend](#fase-8-integración-frontend-backend)
 10. [Fase 9: Validación Manual y Testing End-to-End](#fase-9-validación-manual-y-testing-end-to-end)
 11. [Fase 10: Mejoras de UX y Optimización](#fase-10-mejoras-de-ux-y-optimización)
+12. [Fase 11: Seguridad Crítica](#fase-11-seguridad-crítica-mvp---prioridad-1)
+13. [Fase 12: Optimizaciones Esenciales](#fase-12-optimizaciones-esenciales-mvp---prioridad-2)
+14. [Fase 13: Autenticación de Usuarios](#fase-13-autenticación-de-usuarios-⭐-nuevo---crítico-para-mvp)
+15. [Fase 14: Gestión de Challenges](#fase-14-gestión-de-challenges-⭐-nuevo---alta-prioridad)
+16. [Fase 15: Legal, SEO y Polish](#fase-15-legal-seo-y-polish-⭐-nuevo)
+17. [Análisis Completo: Vistas y Integración Frontend-Backend](#-análisis-completo-vistas-y-integración-frontend-backend)
 
 ---
 
@@ -418,7 +424,6 @@ Implementa fallback: si OpenAI falla, intentar con Anthropic.
 ## 💬 Fase 5: Chat Orchestrator
 
 ### **Paso 5.1: Implementar State Management**
-
 **Pídele al agente**:
 ```
 @chat-orchestrator Implementa el sistema de gestión de estado en lib/services/chat-orchestrator.ts.
@@ -1071,6 +1076,388 @@ También revisa RESEARCH_SOURCES_CLASSIFICATION.md para ver qué fuentes debemos
 
 ---
 
+## 🚀 Fases de Optimización y Lanzamiento (11-15)
+
+### **Fase 11: Seguridad Crítica (MVP - Prioridad 1)**
+
+**Objetivo**: Proteger la aplicación contra abuso y vulnerabilidades
+
+#### Paso 11.1: Implementar Rate Limiting
+
+**Pídele al agente**:
+```
+@backend-architect Implementa rate limiting para proteger la aplicación.
+
+1. Crea lib/middleware/rate-limit.ts con lógica de rate limiting simple (in-memory Map)
+2. Configura límites: 5 challenges/hora por IP
+3. Agrega rate limiting a /api/conversation y /api/challenges/generate
+4. Implementa mensajes de error claros cuando se excede el límite
+
+Usa solución simple para MVP (in-memory, no Redis necesario).
+```
+
+**Archivos a crear/modificar**:
+- `lib/middleware/rate-limit.ts` (nuevo)
+- `app/api/conversation/route.ts`
+- `app/api/challenges/generate/[sessionId]/route.ts`
+
+#### Paso 11.2: Validación y Sanitización de Input
+
+**Pídele al agente**:
+```
+@cybersecurity-engineer Implementa validación y sanitización de input de usuario.
+
+1. Crea lib/utils/input-sanitizer.ts
+2. Valida longitud máxima de mensajes (1000 caracteres)
+3. Sanitiza input para prevenir XSS e inyección en prompts LLM
+4. Valida caracteres permitidos
+5. Aplica sanitización antes de enviar a LLM
+```
+
+**Archivos a crear/modificar**:
+- `lib/utils/input-sanitizer.ts` (nuevo)
+- `lib/services/chat-orchestrator.ts`
+- `app/api/conversation/route.ts`
+
+#### Paso 11.3: Agregar Timeouts
+
+**Pídele al agente**:
+```
+@backend-architect Agrega timeouts a todas las operaciones largas.
+
+1. Timeout en performResearch() → 30 segundos
+2. Timeout en generateChallenge() → 60 segundos
+3. Timeout en API calls externas → 10 segundos
+4. Usa Promise.race para implementar timeouts
+```
+
+**Archivos a modificar**:
+- `lib/research/research-agent.ts`
+- `lib/services/ai-llm-specialist.ts`
+- `lib/research/nvd-api.ts`
+- `lib/research/cisa-kev.ts`
+- `lib/research/github-advisories.ts`
+
+---
+
+### **Fase 12: Optimizaciones Esenciales (MVP - Prioridad 2)**
+
+**Objetivo**: Reducir tiempo de generación de 43.4s a ~30s
+
+#### Paso 12.1: Eliminar Llamadas Duplicadas a APIs
+
+**Pídele al agente**:
+```
+@backend-architect Optimiza los processing agents para eliminar llamadas duplicadas a APIs.
+
+1. Modifica extractVulnerabilities para recibir datos ya obtenidos de NVD
+2. Modifica analyzeAttackStructure para recibir datos ya obtenidos de MITRE
+3. Modifica validateInformation para usar datos ya obtenidos
+4. Actualiza research-agent.ts para pasar datos a processing agents en lugar de hacer nuevas llamadas
+
+Impacto esperado: -5-15s por challenge
+```
+
+**Archivos a modificar**:
+- `lib/research/agents/vulnerability-extractor.ts`
+- `lib/research/agents/attack-structure-analyzer.ts`
+- `lib/research/agents/information-validator.ts`
+- `lib/research/research-agent.ts`
+
+#### Paso 12.2: Optimizar Database Save
+
+**Pídele al agente**:
+```
+@database-specialist Optimiza el guardado de challenges en la base de datos.
+
+1. Implementa batch inserts para questions usando createManyAndReturn
+2. Implementa batch inserts para options usando createMany
+3. Usa transacciones explícitas con prisma.$transaction
+4. Verifica que el tiempo de guardado sea < 2s
+
+Impacto esperado: -6-7s por challenge
+```
+
+**Archivo a modificar**:
+- `lib/services/chat-orchestrator.ts` (función `startChallengeGeneration`)
+
+---
+
+### **Fase 13: Autenticación de Usuarios** ⭐ NUEVO - CRÍTICO PARA MVP
+
+**Objetivo**: Identificar usuarios y asociar challenges a usuarios
+
+#### Paso 13.1: Configurar Supabase Auth
+
+**Pídele al agente**:
+```
+@backend-architect Integra Supabase Auth para autenticación de usuarios.
+
+1. Instala @supabase/supabase-js y @supabase/auth-helpers-nextjs
+2. Configura Supabase client en lib/supabase/client.ts
+3. Configura variables de entorno (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY)
+4. Crea middleware para proteger rutas
+```
+
+**Archivos a crear/modificar**:
+- `lib/supabase/client.ts` (nuevo)
+- `lib/supabase/middleware.ts` (nuevo)
+- `.env.example` (actualizar)
+
+#### Paso 13.2: Páginas de Autenticación
+
+**Pídele al agente**:
+```
+@view-builder Crea páginas de autenticación.
+
+1. Crea app/login/page.tsx - Página de login
+2. Crea app/signup/page.tsx - Página de registro
+3. Implementa formularios con react-hook-form y validación Zod
+4. Integra con Supabase Auth
+```
+
+**Archivos a crear**:
+- `app/login/page.tsx` (nuevo)
+- `app/signup/page.tsx` (nuevo)
+- `components/auth/login-form.tsx` (nuevo)
+- `components/auth/signup-form.tsx` (nuevo)
+
+#### Paso 13.3: Proteger Endpoints
+
+**Pídele al agente**:
+```
+@backend-architect Protege endpoints con autenticación.
+
+1. Crea lib/middleware/auth.ts para verificar sesión
+2. Protege /api/conversation y /api/challenges con autenticación
+3. Obtén userId de sesión de Supabase (no de headers)
+4. Asocia challenges a userId al crear
+```
+
+**Archivos a crear/modificar**:
+- `lib/middleware/auth.ts` (nuevo)
+- `app/api/conversation/route.ts`
+- `app/api/challenges/route.ts`
+- `lib/services/chat-orchestrator.ts`
+
+---
+
+### **Fase 14: Gestión de Challenges** ⭐ NUEVO - ALTA PRIORIDAD
+
+**Objetivo**: Permitir a usuarios ver, editar, eliminar y compartir sus challenges
+
+#### Paso 14.1: Página "Mis Challenges"
+
+**Pídele al agente**:
+```
+@view-builder Crea página para gestionar challenges del usuario.
+
+1. Crea app/my-challenges/page.tsx
+2. Lista challenges del usuario actual (filtrados por creatorId)
+3. Muestra título, fecha de creación, estado
+4. Agrega acciones: editar, eliminar, compartir, duplicar
+```
+
+**Archivos a crear**:
+- `app/my-challenges/page.tsx` (nuevo)
+- `components/challenge/challenge-list.tsx` (nuevo)
+- `components/challenge/challenge-card.tsx` (nuevo)
+
+#### Paso 14.2: Editar y Eliminar Challenges
+
+**Pídele al agente**:
+```
+@view-builder Implementa edición y eliminación de challenges.
+
+1. Modifica app/challenges/[id]/page.tsx para permitir edición
+2. Agrega botón "Eliminar" con confirmación
+3. Implementa API para actualizar challenge
+4. Verifica que solo el creador puede editar/eliminar
+```
+
+**Archivos a modificar**:
+- `app/challenges/[id]/page.tsx`
+- `app/api/challenges/[id]/route.ts` (ya existe, verificar)
+
+#### Paso 14.3: Compartir Challenges
+
+**Pídele al agente**:
+```
+@gamification-specialist Implementa funcionalidad de compartir challenges.
+
+1. Genera link único para cada challenge: /challenges/[id]/play
+2. O genera PIN estilo Kahoot (opcional)
+3. Agrega botón "Compartir" con copy to clipboard
+4. Crea página de juego público (sin auth requerida)
+```
+
+**Archivos a crear/modificar**:
+- `app/challenges/[id]/share/page.tsx` (nuevo)
+- `components/challenge/share-button.tsx` (nuevo)
+- `app/challenges/[id]/play/page.tsx` (verificar si existe)
+
+---
+
+### **Fase 15: Legal, SEO y Polish** ⭐ NUEVO
+
+**Objetivo**: Preparar para lanzamiento público
+
+#### Paso 15.1: Páginas Legales
+
+**Pídele al agente**:
+```
+@view-builder Crea páginas legales requeridas.
+
+1. Crea app/legal/terms/page.tsx - Términos y Condiciones
+2. Crea app/legal/privacy/page.tsx - Política de Privacidad
+3. Agrega links en footer
+4. Incluye información básica sobre uso del servicio
+```
+
+**Archivos a crear**:
+- `app/legal/terms/page.tsx` (nuevo)
+- `app/legal/privacy/page.tsx` (nuevo)
+
+#### Paso 15.2: SEO Básico
+
+**Pídele al agente**:
+```
+@frontend-architect Implementa SEO básico.
+
+1. Agrega metadata a todas las páginas (title, description)
+2. Crea app/sitemap.ts para sitemap.xml
+3. Crea app/robots.ts para robots.txt
+4. Agrega Open Graph tags
+```
+
+**Archivos a crear/modificar**:
+- `app/sitemap.ts` (nuevo)
+- `app/robots.ts` (nuevo)
+- `app/layout.tsx` (actualizar metadata)
+- Todas las páginas (agregar metadata)
+
+---
+- `lib/research/research-agent.ts`
+- `lib/services/ai-llm-specialist.ts`
+
+---
+
+### **Fase 13: Caching Agresivo**
+
+**Objetivo**: Reducir latencia para challenges similares
+
+#### Paso 13.1: Mejorar Cache de Research
+
+**Pídele al agente**:
+```
+@backend-architect Mejora el sistema de cache para research results.
+
+1. Extiende tiempo de cache a 24 horas (vulnerabilidades cambian lentamente)
+2. Mejora la función de cache key para incluir todos los parámetros relevantes
+3. Agrega métricas de cache hit rate
+4. Implementa invalidación de cache cuando sea necesario
+```
+
+**Archivos a modificar**:
+- `lib/research/cache.ts`
+
+#### Paso 13.2: Implementar Cache de Challenges
+
+**Pídele al agente**:
+```
+@backend-architect Implementa cache para challenges similares.
+
+1. Crea lib/cache/challenge-cache.ts
+2. Cache challenges con mismo tema + audiencia + enfoque
+3. Tiempo de cache: 7 días
+4. Verifica cache antes de generar nuevo challenge
+5. Retorna challenge cacheado si existe
+
+Impacto esperado: -5-15s para challenges similares
+```
+
+**Archivos a crear**:
+- `lib/cache/challenge-cache.ts` (nuevo)
+
+---
+
+### **Fase 14: Optimización de LLM Prompt**
+
+**Objetivo**: Reducir tiempo de generación LLM
+
+#### Paso 14.1: Reducir Tamaño del Prompt
+
+**Pídele al agente**:
+```
+@ai-llm-specialist Optimiza el prompt del LLM para reducir latencia.
+
+1. Limita research data a top 10-15 resultados más relevantes
+2. Resume información antes de enviar al LLM
+3. Optimiza estructura del prompt para ser más conciso
+4. Verifica que calidad no se vea afectada
+
+Impacto esperado: -5-10s por challenge
+```
+
+**Archivos a modificar**:
+- `lib/llm/prompt-builder.ts`
+- `lib/services/chat-orchestrator.ts`
+
+---
+
+### **Fase 15: Monitoreo y Preparación para Producción**
+
+**Objetivo**: Visibilidad y preparación para lanzamiento
+
+#### Paso 15.1: Implementar Métricas y Monitoreo
+
+**Pídele al agente**:
+```
+@backend-architect Implementa sistema de métricas y monitoreo.
+
+1. Crea lib/metrics/performance-tracker.ts para trackear tiempos
+2. Agrega métricas: tiempo total, tiempo por fase, tasa de éxito
+3. Crea endpoint /api/health para health checks
+4. Agrega logging estructurado mejorado (ya existe, verificar)
+```
+
+**Archivos a crear**:
+- `lib/metrics/performance-tracker.ts` (nuevo)
+- `app/api/health/route.ts` (nuevo)
+
+#### Paso 15.2: Testing de Carga
+
+**Pídele al agente**:
+```
+@backend-architect Crea scripts de testing de carga.
+
+1. Crea scripts/load-test.ts para simular 50-100 usuarios simultáneos
+2. Verifica que tiempos están dentro de objetivos (<25s)
+3. Verifica que rate limiting funciona correctamente
+4. Verifica que caching funciona correctamente
+```
+
+**Archivos a crear**:
+- `scripts/load-test.ts` (nuevo)
+
+#### Paso 15.3: Documentación de Deployment
+
+**Pídele al agente**:
+```
+@backend-architect Crea documentación completa para deployment.
+
+1. Crea DEPLOYMENT_GUIDE.md con instrucciones paso a paso
+2. Crea PRODUCTION_CHECKLIST.md con checklist de pre-lanzamiento
+3. Actualiza .env.example con todas las variables necesarias
+4. Documenta límites y restricciones
+```
+
+**Archivos a crear**:
+- `DEPLOYMENT_GUIDE.md` (nuevo)
+- `PRODUCTION_CHECKLIST.md` (nuevo)
+
+---
+
 ## 🎓 Consejos Finales
 
 1. **Sé Específico**: Menciona archivos, funciones, y tipos específicos
@@ -1094,13 +1481,180 @@ También revisa RESEARCH_SOURCES_CLASSIFICATION.md para ver qué fuentes debemos
 - **Fase 6**: API Routes ✅
 - **Fase 7**: Testing y Validación ✅
 
-### ⏳ Fases Pendientes (8-10)
-- **Fase 8**: Integración Frontend-Backend ⏳
+### ✅ Fases Completadas (8)
+- **Fase 8**: Integración Frontend-Backend ✅
+
+### ⏳ Fases Pendientes para MVP (9-15)
+
+**🎯 ENFOQUE MVP**: Mínimo viable, esencial, seguro. No necesitamos database centralizada ni optimizaciones avanzadas para MVP.
+
 - **Fase 9**: Validación Manual y Testing End-to-End ⏳
 - **Fase 10**: Mejoras de UX y Optimización ⏳
+- **Fase 11**: Seguridad Crítica (Rate Limiting + Validación) 🔴 **CRÍTICO PARA MVP**
+- **Fase 12**: Optimizaciones Esenciales (Eliminar duplicados + DB Save) 🟡 **ALTA PRIORIDAD**
+- **Fase 13**: Autenticación de Usuarios ⭐ **NUEVO - CRÍTICO PARA MVP**
+- **Fase 14**: Gestión de Challenges ⭐ **NUEVO - ALTA PRIORIDAD**
+- **Fase 15**: Legal, SEO y Polish ⭐ **NUEVO - ALTA PRIORIDAD**
 
-**Nota**: Las fases 8-10 son necesarias para tener una aplicación completamente funcional y lista para producción. Ver `CURRENT_STATUS_AND_TESTING.md` para más detalles sobre el estado actual.
+**Nota**: Para MVP, enfocarse en Fases 11-15. Ver `MVP_LAUNCH_CHECKLIST.md` y `MVP_VIEWS_AND_INTEGRATION_ANALYSIS.md` para checklist completo y análisis de vistas.
 
 ---
+
+## 🚀 Resumen: Próximos Pasos para MVP
+
+### **Prioridad 1: Seguridad (Día 1) - CRÍTICO**
+
+1. **Rate Limiting** (`@backend-architect`)
+   - Crear `lib/middleware/rate-limit.ts`
+   - Aplicar a endpoints de generación
+   - Límite: 5 challenges/hora
+
+2. **Validación y Sanitización** (`@cybersecurity-engineer`)
+   - Crear `lib/utils/input-sanitizer.ts`
+   - Validar longitud (max 1000 chars)
+   - Sanitizar para XSS y prompt injection
+
+3. **Timeouts** (`@backend-architect`)
+   - Research: 30s
+   - LLM: 60s
+   - APIs externas: 10s
+
+### **Prioridad 2: Autenticación (Día 2 - Mañana) - CRÍTICO** ⭐ NUEVO
+
+4. **Integrar Supabase Auth** (`@backend-architect`)
+   - Configurar Supabase Auth
+   - Página de login/signup
+   - Proteger endpoints
+   - Asociar challenges a usuarios
+
+### **Prioridad 3: Gestión de Challenges (Día 2 - Tarde) - ALTA** ⭐ NUEVO
+
+5. **Página "Mis Challenges"** (`@view-builder`)
+   - Lista de challenges del usuario
+   - Editar/Eliminar challenges
+   - Compartir challenges (link o PIN)
+
+### **Prioridad 4: Optimizaciones (Día 3 - Mañana) - ALTA**
+
+6. **Eliminar Llamadas Duplicadas** (`@backend-architect`)
+   - Modificar processing agents
+   - Impacto: -5-15s
+
+7. **Optimizar Database Save** (`@database-specialist`)
+   - Batch inserts
+   - Impacto: -6-7s
+
+### **Prioridad 5: Testing y Polish (Día 3 - Tarde)**
+
+8. **Testing de Seguridad** (`@cybersecurity-engineer`)
+9. **Testing Funcional** (`@backend-architect`)
+10. **Legal y SEO** (`@view-builder`)
+    - Páginas legales
+    - Meta tags
+
+---
+
+## 📊 Análisis Completo: Vistas y Integración Frontend-Backend
+
+**Última actualización**: Análisis completo de estado de vistas y funcionalidades para MVP
+
+### ✅ Vistas Existentes (7)
+
+| Vista | Ruta | Componente | Frontend | Backend | Estado |
+|-------|------|------------|----------|---------|--------|
+| **Landing** | `/` | Home | ✅ | ❌ No requiere | ✅ Completa |
+| **Crear Challenge** | `/create-challenge` | ChallengeCreator | ✅ | ✅ | ✅ **Completa** |
+| **Lista Challenges** | `/challenges` | ChallengesLibrary | ✅ | ✅ API existe | ⚠️ **FALTA CONECTAR** |
+| **Detalle Challenge** | `/challenges/[id]` | ChallengeDetail | ✅ | ✅ API existe | ⚠️ **FALTA CONECTAR** |
+| **Lobby** | `/game/lobby/[sessionId]` | GameLobby | ✅ | ⚠️ Verificar | ⚠️ **MOCK DATA** |
+| **Gameplay** | `/game/play/[sessionId]` | GameplayView | ✅ | ⚠️ Verificar | ⚠️ **MOCK DATA** |
+| **Resultados** | `/results/[sessionId]` | ResultsView | ✅ | ⚠️ Verificar | ⚠️ **MOCK DATA** |
+
+### ❌ Vistas Faltantes (4) - CRÍTICAS
+
+1. 🔴 **Login** (`/login`) - **NO EXISTE** - CRÍTICO
+2. 🔴 **Signup** (`/signup`) - **NO EXISTE** - CRÍTICO
+3. 🔴 **Términos** (`/legal/terms`) - **NO EXISTE** - CRÍTICO (Legal)
+4. 🔴 **Privacidad** (`/legal/privacy`) - **NO EXISTE** - CRÍTICO (Legal)
+
+### 🔌 Integraciones Pendientes
+
+#### **Prioridad 1: Conectar Vistas Existentes** (2-3 horas)
+
+1. **ChallengesLibrary** → `/api/challenges`
+   - **Archivo**: `components/challenge/challenges-library.tsx`
+   - **Problema**: Usa `MOCK_CHALLENGES`
+   - **Solución**: Reemplazar con `fetch('/api/challenges')`
+   - **Tiempo**: 30 minutos
+
+2. **ChallengeDetail** → `/api/challenges/[id]`
+   - **Archivo**: `components/challenge/challenge-detail.tsx`
+   - **Problema**: Usa `MOCK_CHALLENGE`
+   - **Solución**: Reemplazar con `fetch(`/api/challenges/${challengeId}`)`
+   - **Tiempo**: 1 hora (incluye editar/guardar)
+
+#### **Prioridad 2: Verificar Game Components** (1-2 horas)
+
+3. **GameLobby** - Verificar si necesita backend
+   - **Archivo**: `components/game/game-lobby.tsx`
+   - **Estado**: Usa `MOCK_PLAYERS`, tiene TODOs para WebSocket
+   - **Acción**: Verificar si necesita Supabase Realtime o API
+
+4. **GameplayView** - Verificar si necesita backend
+   - **Archivo**: `components/game/gameplay-view.tsx`
+   - **Estado**: Usa `MOCK_QUESTIONS`, `MOCK_CHAT_MESSAGES`
+   - **Acción**: Verificar si necesita backend para gameplay
+
+5. **ResultsView** - Verificar si necesita backend
+   - **Archivo**: `components/game/results-view.tsx`
+   - **Estado**: Usa `MOCK_RESULTS`
+   - **Acción**: Verificar si necesita API para resultados
+
+**Nota**: Para MVP, si el juego no es crítico, puede esperar. Pero si es core del producto, necesita implementación.
+
+### 📋 Resumen Ejecutivo
+
+**Vistas Existentes**: 7
+- ✅ 1 completamente funcional (Crear Challenge)
+- ⚠️ 2 necesitan integración (Lista, Detalle)
+- ⚠️ 3 necesitan verificación (Lobby, Gameplay, Results)
+- ✅ 1 solo marketing (Landing)
+
+**Vistas Faltantes**: 4
+- 🔴 2 críticas (Login, Signup)
+- 🔴 2 críticas (Términos, Privacidad)
+
+**Integraciones Pendientes**: 2-5
+- 🔴 2 confirmadas (Lista, Detalle)
+- ⚠️ 3 a verificar (Lobby, Gameplay, Results)
+
+**Tiempo Estimado Total**: 8-12 horas
+- Conectar vistas existentes: 2-3 horas
+- Crear vistas faltantes: 4-6 horas
+- Verificar game components: 1-2 horas
+- Testing: 1-2 horas
+
+### 🎯 Plan de Acción Actualizado
+
+#### **Día 1: Integración Frontend-Backend** (2-3 horas)
+1. Conectar `ChallengesLibrary` con `/api/challenges`
+2. Conectar `ChallengeDetail` con `/api/challenges/[id]`
+3. Verificar `GameLobby`, `GameplayView`, `ResultsView`
+
+#### **Día 2: Vistas Faltantes** (4-6 horas)
+4. Crear `/login` y `/signup` (Supabase Auth)
+5. Crear `/legal/terms` y `/legal/privacy`
+6. Agregar links en navbar y footer
+
+#### **Día 3: Testing y Polish** (1-2 horas)
+7. Testing de integraciones
+8. Verificar flujo completo
+9. Ajustes finales
+
+**Ver `MVP_VIEWS_AND_INTEGRATION_ANALYSIS.md` para análisis detallado**
+
+---
+
+**📋 Ver `MVP_LAUNCH_CHECKLIST.md` para checklist completo pre-lanzamiento**
 
 **¡Con esta guía puedes desarrollar todo el backend paso a paso usando los agentes de Cursor!**

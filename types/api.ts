@@ -49,6 +49,7 @@ export interface ChallengeGenerationResponse {
 export interface GenerationSessionStatus {
   status: 'pending' | 'researching' | 'generating' | 'completed' | 'error'
   progress: number  // 0-100
+  message?: string  // Current progress message
   challenge?: Challenge
   error?: string
 }

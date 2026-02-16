@@ -51,9 +51,11 @@
 │  │ Service           │              │ Service           │    │
 │  │                   │              │                   │    │
 │  │ - CVE APIs        │              │ - OpenAI API      │    │
-│  │ - Web Scraping    │──────────────▶│ - Anthropic API   │    │
-│  │ - Security Feeds  │  Research     │ - Prompt Eng.     │    │
-│  │ - Caching         │  Data         │ - RAG             │    │
+│  │ - RSS Feeds       │──────────────▶│ - Anthropic API   │    │
+│  │ - Security APIs   │  Research     │ - Prompt Eng.     │    │
+│  │ - Processing      │  Data         │ - RAG             │    │
+│  │   Agents          │               │ - Response Parse  │    │
+│  │ - Caching         │               │                   │    │
 │  └──────────────────┘              └──────────────────┘    │
 │         │                                      │              │
 │         └──────────────────┬──────────────────┘              │
@@ -292,249 +294,445 @@ async function queryCISAKEV() {
 }
 ```
 
-#### Paso 2.4: Web Scraping de Security Blogs
+#### Paso 2.4: Consulta a RSS Feeds de Security Blogs
+
+**Estrategia Optimizada**: En lugar de web scraping (lento y frágil), utilizamos RSS feeds que son:
+- ✅ **Rápidos**: RSS es ligero, parseo simple (~1-2s por feed)
+- ✅ **Eficientes**: Solo metadata, no HTML completo
+- ✅ **Estándar**: Todos los blogs tienen RSS
+- ✅ **Mantenible**: Estructura estable
+- ✅ **Legal**: RSS está diseñado para ser consumido
 
 **Fuentes Prioritarias**:
-1. **The Hacker News**: `https://thehackernews.com/search/label/`
-2. **Krebs on Security**: `https://krebsonsecurity.com/`
-3. **Bleeping Computer**: `https://www.bleepingcomputer.com/tag/security/`
-4. **Dark Reading**: `https://www.darkreading.com/`
+1. **CISA Alerts RSS**: `https://www.cisa.gov/news-events/cybersecurity-advisories/feed`
+2. **SecurityWeek RSS**: `https://www.securityweek.com/rss.xml`
+3. **ThreatPost RSS**: `https://threatpost.com/feed/`
+4. **Krebs on Security RSS**: `https://krebsonsecurity.com/feed/`
+5. **Bleeping Computer RSS**: `https://www.bleepingcomputer.com/feed/`
 
-**Implementación con Cheerio**:
+**Implementación con RSS Parser**:
 ```typescript
-import * as cheerio from 'cheerio';
+import { parseString } from 'xml2js';
 
-async function scrapeSecurityBlog(url: string, keywords: string[]) {
-  const response = await fetch(url, {
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (compatible; Cyb3rChallenge/1.0)'
+interface RSSFeedSource {
+  name: string
+  url: string
+  enabled: boolean
+}
+
+const RSS_FEEDS: RSSFeedSource[] = [
+  { name: 'CISA Alerts', url: 'https://www.cisa.gov/news-events/cybersecurity-advisories/feed', enabled: true },
+  { name: 'SecurityWeek', url: 'https://www.securityweek.com/rss.xml', enabled: true },
+  { name: 'ThreatPost', url: 'https://threatpost.com/feed/', enabled: true },
+  { name: 'Krebs on Security', url: 'https://krebsonsecurity.com/feed/', enabled: true },
+  { name: 'Bleeping Computer', url: 'https://www.bleepingcomputer.com/feed/', enabled: true },
+]
+
+async function queryRSSFeeds(query: ResearchQuery): Promise<ResearchResult[]> {
+  const results: ResearchResult[] = []
+  
+  // Ejecutar todas las consultas RSS en paralelo
+  const feedPromises = RSS_FEEDS
+    .filter(feed => feed.enabled)
+    .map(feed => fetchFeed(feed, query))
+  
+  const feedResults = await Promise.allSettled(feedPromises)
+  
+  // Procesar resultados exitosos
+  for (const result of feedResults) {
+    if (result.status === 'fulfilled' && result.value) {
+      const feed = result.value
+      
+      // Filtrar por keywords y relevancia
+      for (const item of feed.items) {
+        const relevance = calculateRelevance(item, query)
+        if (relevance > 0.3) { // Threshold mínimo
+          results.push({
+            source: feed.title,
+            title: item.title,
+            summary: item.description || item.content || '',
+            date: item.pubDate || new Date().toISOString(),
+            type: 'incident',
+            relevance,
+            keyFacts: extractKeyFacts(item.description || ''),
+            cves: extractCVEs(item.description || ''),
+          })
+        }
+      }
     }
-  });
+  }
   
-  const html = await response.text();
-  const $ = cheerio.load(html);
-  
-  const articles = [];
-  
-  // Buscar artículos relevantes
-  $('article, .post, .news-item').each((i, elem) => {
-    const title = $(elem).find('h2, h3, .title').text();
-    const link = $(elem).find('a').attr('href');
-    const date = $(elem).find('.date, time').attr('datetime');
-    const summary = $(elem).find('.excerpt, .summary').text();
-    
-    // Filtrar por keywords
-    const titleLower = title.toLowerCase();
-    if (keywords.some(kw => titleLower.includes(kw.toLowerCase()))) {
-      articles.push({
-        source: url,
-        title,
-        link: new URL(link, url).href,
-        date,
-        summary
-      });
-    }
-  });
-  
-  return articles;
-}
-```
-
-**Respetando robots.txt**:
-```typescript
-async function checkRobotsTxt(baseUrl: string, path: string) {
-  const robotsUrl = new URL('/robots.txt', baseUrl).href;
-  const response = await fetch(robotsUrl);
-  const robotsTxt = await response.text();
-  
-  // Parsear robots.txt (usar librería como 'robots-parser')
-  const parser = new RobotsParser(robotsTxt);
-  return parser.isAllowed('Cyb3rChallenge/1.0', path);
-}
-```
-
-#### Paso 2.5: Consulta a OWASP Top 10
-
-**Fuente**: `https://owasp.org/www-project-top-ten/`
-
-**Extracción**:
-```typescript
-async function getOWASPTop10() {
-  // OWASP Top 10 2021/2023 es estático, pero podemos scrapear
-  const response = await fetch('https://owasp.org/www-project-top-ten/');
-  const html = await response.text();
-  const $ = cheerio.load(html);
-  
-  const top10 = [];
-  
-  $('.top10-item').each((i, elem) => {
-    top10.push({
-      rank: i + 1,
-      title: $(elem).find('h3').text(),
-      description: $(elem).find('p').text(),
-      link: $(elem).find('a').attr('href')
-    });
-  });
-  
-  return top10;
-}
-```
-
-#### Paso 2.6: Agregación y Procesamiento de Resultados
-
-**Research Agent agrega todos los resultados**:
-```typescript
-async function aggregateResearch(query: ResearchQuery) {
-  // Ejecutar todas las consultas en paralelo
-  const [cves, cisaVulns, blogArticles, owasp] = await Promise.all([
-    queryNVD(query.keywords, query.timeRange),
-    queryCISAKEV(),
-    Promise.all([
-      scrapeSecurityBlog('https://thehackernews.com/search/label/Okta', query.keywords),
-      scrapeSecurityBlog('https://krebsonsecurity.com/', query.keywords)
-    ]).then(results => results.flat()),
-    getOWASPTop10()
-  ]);
-  
-  // Procesar y estructurar
-  const researchData = {
-    cves: cves.map(cve => ({
-      id: cve.cve,
-      title: cve.title,
-      severity: cve.severity,
-      score: cve.cvssScore,
-      published: cve.published,
-      references: cve.references,
-      description: cve.description,
-      relevance: calculateRelevance(cve, query)  // 0-1 score
-    })),
-    
-    exploited: cisaVulns.map(v => ({
-      cve: v.cve,
-      title: v.title,
-      dateAdded: v.dateAdded,
-      requiredAction: v.requiredAction,
-      vendor: v.vendor,
-      product: v.product
-    })),
-    
-    incidents: blogArticles.map(article => ({
-      source: article.source,
-      title: article.title,
-      url: article.link,
-      date: article.date,
-      summary: article.summary,
-      relevance: calculateRelevance(article, query)
-    })),
-    
-    owasp: owasp.filter(item => 
-      query.keywords.some(kw => 
-        item.title.toLowerCase().includes(kw.toLowerCase())
-      )
-    )
-  };
-  
-  // Ordenar por relevancia
-  researchData.cves.sort((a, b) => b.relevance - a.relevance);
-  researchData.incidents.sort((a, b) => b.relevance - a.relevance);
+  // Ordenar por relevancia y fecha
+  results.sort((a, b) => {
+    if (b.relevance !== a.relevance) return b.relevance - a.relevance
+    return new Date(b.date).getTime() - new Date(a.date).getTime()
+  })
   
   // Limitar resultados
-  researchData.cves = researchData.cves.slice(0, 10);
-  researchData.incidents = researchData.incidents.slice(0, 5);
+  return results.slice(0, query.maxResults || 20)
+}
+
+async function fetchFeed(source: RSSFeedSource, query: ResearchQuery): Promise<RSSFeed | null> {
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 10000) // 10s timeout
   
-  return researchData;
+  try {
+    const response = await fetch(source.url, {
+      headers: {
+        'Accept': 'application/rss+xml, application/xml, text/xml',
+        'User-Agent': 'Cyb3rChallenge/1.0',
+      },
+      signal: controller.signal,
+    })
+    
+    clearTimeout(timeoutId)
+    
+    if (!response.ok) {
+      console.warn(`Feed fetch error for ${source.name}: ${response.status} ${response.statusText}`)
+      return null
+    }
+    
+    const xml = await response.text()
+    return parseFeedXML(xml)
+  } catch (error) {
+    clearTimeout(timeoutId)
+    if (error instanceof Error && error.name === 'AbortError') {
+      console.warn(`Feed timeout: ${source.name}`)
+    } else {
+      console.error(`Error fetching feed ${source.name}:`, error)
+    }
+    return null // Degradación graceful: si un feed falla, continuar con los demás
+  }
 }
 ```
 
-**Cálculo de Relevancia**:
+**Ventajas sobre Web Scraping**:
+- ⚡ **3x más rápido**: ~4-6s total vs ~15-30s de scraping
+- 💾 **Menor consumo**: Solo metadata, no HTML completo
+- 🔒 **Más confiable**: RSS es estándar, estructura estable
+- ⚖️ **Legal y ético**: RSS está diseñado para consumo automático
+
+#### Paso 2.5: Agregación y Procesamiento con Processing Agents
+
+**Research Agent agrega todos los resultados y los procesa con agents especializados**:
+
+**Estructura Real Implementada** (`ValidatedInformation`):
 ```typescript
-function calculateRelevance(item: any, query: ResearchQuery): number {
-  let score = 0;
-  const text = `${item.title} ${item.description || ''}`.toLowerCase();
+interface ValidatedInformation {
+  vulnerabilities: VulnerabilityInfo[]      // CVEs procesados y enriquecidos
+  incidents: SecurityIncident[]              // Incidentes de seguridad
+  attackStructure: AttackStructure          // Análisis de estructura de ataque (MITRE ATT&CK)
+  resolution: ResolutionInfo                // Parches, mitigaciones, workarounds
+  context: EnrichedContext                  // Contexto enriquecido (root cause, impact)
+  sources: string[]                         // URLs de todas las fuentes
+}
+```
+
+**Flujo de Procesamiento**:
+```typescript
+async function performResearch(query: ResearchQuery): Promise<CompleteResearchResult> {
+  // 1. Ejecutar todas las consultas en paralelo (con Promise.allSettled para resiliencia)
+  const [cves, exploited, githubCves, mitreTechniques, rssResults] = await Promise.allSettled([
+    queryNVD(query),
+    queryCISAKEV(query),
+    queryGitHubAdvisories(query),
+    queryMITREAttack(query),
+    queryRSSFeeds(query),
+  ])
   
-  // Keywords matching
-  query.keywords.forEach(keyword => {
-    if (text.includes(keyword.toLowerCase())) {
-      score += 0.3;
-    }
-  });
-  
-  // Services matching
-  query.services.forEach(service => {
-    if (text.includes(service.toLowerCase())) {
-      score += 0.2;
-    }
-  });
-  
-  // Recency (más reciente = más relevante)
-  if (item.published || item.date) {
-    const daysAgo = getDaysAgo(item.published || item.date);
-    score += Math.max(0, 0.3 * (1 - daysAgo / 365));  // Decay over 1 year
+  // 2. Procesar resultados (manejar fallos gracefulmente)
+  const allCVEs: CVE[] = []
+  if (cves.status === 'fulfilled') {
+    allCVEs.push(...cves.value)
   }
   
-  // Severity (más severo = más relevante)
-  if (item.severity === 'CRITICAL') score += 0.2;
-  else if (item.severity === 'HIGH') score += 0.15;
-  else if (item.severity === 'MEDIUM') score += 0.1;
-  
-  return Math.min(1, score);
-}
-```
-
-#### Paso 2.7: Caching de Resultados
-
-**Estrategia de Cache (Supabase/Redis)**:
-```typescript
-async function getCachedResearch(query: ResearchQuery) {
-  const cacheKey = `research:${query.topic}:${query.keywords.join(',')}:${query.timeRange}`;
-  
-  // Intentar obtener de cache
-  const cached = await supabase
-    .from('research_cache')
-    .select('*')
-    .eq('cache_key', cacheKey)
-    .single();
-  
-  if (cached.data && !isExpired(cached.data.created_at, 24)) {  // 24h TTL
-    return cached.data.research_data;
+  // Enriquecer CVEs con información de explotación
+  if (exploited.status === 'fulfilled') {
+    const exploitedCVEs = exploited.value.map(v => v.cve)
+    for (const cve of allCVEs) {
+      if (exploitedCVEs.includes(cve.cve)) {
+        cve.exploitability = 'exploited'
+      }
+    }
   }
   
-  // Si no hay cache o expiró, hacer investigación
-  const researchData = await aggregateResearch(query);
+  // 3. Extraer incidentes de RSS results
+  const incidents: SecurityIncident[] = rssResults.status === 'fulfilled'
+    ? rssResults.value
+        .filter(r => r.type === 'incident')
+        .map((r, index) => ({
+          id: `incident-${index}-${Date.now()}`,
+          title: r.title,
+          summary: r.summary,
+          date: r.date,
+          affectedOrganizations: extractOrganizations(r.summary),
+          attackType: extractAttackTypes(r.summary),
+          impact: r.summary.substring(0, 200),
+          source: r.source,
+          references: r.cves ? r.cves.map(cve => `https://nvd.nist.gov/vuln/detail/${cve}`) : [],
+        }))
+    : []
   
-  // Guardar en cache
-  await supabase
-    .from('research_cache')
-    .upsert({
-      cache_key: cacheKey,
-      research_data: researchData,
-      created_at: new Date().toISOString()
-    });
+  // 4. Limitar CVEs por relevancia (CVSS score + recency)
+  const sortedCVEs = allCVEs
+    .sort((a, b) => {
+      if (b.cvssScore !== a.cvssScore) return b.cvssScore - a.cvssScore
+      return new Date(b.published).getTime() - new Date(a.published).getTime()
+    })
+    .slice(0, query.maxResults || 20)
   
-  return researchData;
+  // 5. Convertir a VulnerabilityInfo
+  const rawVulnerabilities: VulnerabilityInfo[] = sortedCVEs.map(cve => ({
+    cve: cve.cve,
+    title: cve.title,
+    severity: cve.severity,
+    cvssScore: cve.cvssScore,
+    affectedSystems: cve.affectedSystems,
+    attackVectors: cve.attackVectors,
+    description: cve.description,
+    published: cve.published,
+    references: cve.references,
+    exploitability: cve.exploitability,
+  }))
+  
+  // 6. Procesar con Processing Agents (enriquecimiento inteligente)
+  const combinedText = [
+    ...sortedCVEs.map(c => `${c.title}. ${c.description}`),
+    ...incidents.map(i => `${i.title}. ${i.summary}`),
+  ].join(' ')
+  
+  let validated: ValidatedInformation | null = null
+  
+  try {
+    // Agent 1: Vulnerability Extractor (extrae vulnerabilidades adicionales del texto)
+    const extractedVulnerabilities = await extractVulnerabilities(combinedText)
+    const vulnerabilities = extractedVulnerabilities.length > 0
+      ? extractedVulnerabilities
+      : rawVulnerabilities
+    
+    // Agent 2: Attack Structure Analyzer (analiza estructura de ataque MITRE ATT&CK)
+    const primaryVuln = vulnerabilities[0]
+    const attackStructure = await analyzeAttackStructure(
+      combinedText,
+      primaryVuln ? { attackVectors: primaryVuln.attackVectors } : undefined
+    )
+    
+    // Agent 3: Resolution Extractor (extrae parches, mitigaciones, workarounds)
+    const resolution = await extractResolution(combinedText)
+    
+    // Agent 4: Context Enricher (enriquece contexto: root cause, impact, etc.)
+    const context = await enrichContext(
+      combinedText,
+      primaryVuln,
+      attackStructure
+    )
+    
+    // Agent 5: Information Validator (valida y estructura toda la información)
+    validated = await validateInformation(
+      vulnerabilities,
+      attackStructure,
+      resolution,
+      context,
+      allSources
+    )
+  } catch (error) {
+    // Si processing agents fallan, usar datos raw (degradación graceful)
+    console.warn('Processing agents failed, using raw data:', error)
+    validated = {
+      vulnerabilities: rawVulnerabilities,
+      incidents,
+      attackStructure: null,
+      resolution: null,
+      context: null,
+      sources: allSources,
+    }
+  }
+  
+  return {
+    query,
+    results: rssResults.status === 'fulfilled' ? rssResults.value : [],
+    vulnerabilities: validated.vulnerabilities,
+    incidents,
+    validated,
+    metadata: {
+      queriedAt: new Date().toISOString(),
+      sourcesCount: allSources.length,
+      cacheHit: false,
+      processingTimeMs: Date.now() - startTime,
+    },
+  }
 }
 ```
 
-#### Paso 2.8: Retorno al Chat Orchestrator
+**Processing Agents (Enriquecimiento Inteligente)**:
 
-**Research Agent retorna**:
+1. **Vulnerability Extractor**: Extrae vulnerabilidades adicionales del texto combinado
+2. **Attack Structure Analyzer**: Analiza estructura de ataque usando MITRE ATT&CK
+3. **Resolution Extractor**: Extrae parches, mitigaciones y workarounds
+4. **Context Enricher**: Enriquece contexto con root cause, impact, etc.
+5. **Information Validator**: Valida y estructura toda la información final
+
+**Ventajas del Enfoque con Processing Agents**:
+- ✅ **Información más rica**: No solo CVEs, sino estructura de ataque completa
+- ✅ **Contexto enriquecido**: Root cause, impact, mitigaciones
+- ✅ **Resiliente**: Si agents fallan, usa datos raw
+- ✅ **Escalable**: Fácil agregar nuevos agents
+
+#### Paso 2.6: Caching de Resultados (Con Fallback a Memoria)
+
+**Estrategia de Cache Robusta**: Sistema de cache de dos niveles (Supabase + Memoria)
+
+**Implementación**:
+```typescript
+async function getCachedResearch(query: ResearchQuery): Promise<CompleteResearchResult | null> {
+  const cacheKey = generateCacheKey(query) // Hash SHA256 del query
+  
+  // Nivel 1: Intentar Supabase (persistente)
+  if (process.env.DATABASE_URL) {
+    try {
+      const cached = await prisma.researchCache.findUnique({
+        where: { cacheKey },
+      })
+      
+      if (cached && !isExpired(cached.expiresAt)) {
+        const data = JSON.parse(cached.data) as CompleteResearchResult
+        return data
+      }
+      
+      // Si expiró, eliminar
+      if (cached && isExpired(cached.expiresAt)) {
+        await prisma.researchCache.delete({ where: { cacheKey } })
+      }
+    } catch (error) {
+      // Si Supabase falla, continuar con memoria (degradación graceful)
+      console.warn('Supabase cache unavailable, using memory cache:', error)
+    }
+  }
+  
+  // Nivel 2: Fallback a memoria (para MVP o cuando Supabase no está disponible)
+  const cached = memoryCache.get(cacheKey)
+  if (cached && !isExpired(new Date(cached.expiresAt))) {
+    return cached.data
+  }
+  
+  // Si expiró, eliminar
+  if (cached && isExpired(new Date(cached.expiresAt))) {
+    memoryCache.delete(cacheKey)
+  }
+  
+  return null
+}
+
+async function cacheResearch(query: ResearchQuery, result: CompleteResearchResult): Promise<void> {
+  const cacheKey = generateCacheKey(query)
+  const expiresAt = new Date(Date.now() + CACHE_TTL_MS) // 24 horas
+  
+  // Nivel 1: Intentar Supabase
+  if (process.env.DATABASE_URL) {
+    try {
+      await prisma.researchCache.upsert({
+        where: { cacheKey },
+        create: {
+          cacheKey,
+          data: JSON.stringify(result),
+          expiresAt,
+        },
+        update: {
+          data: JSON.stringify(result),
+          expiresAt,
+        },
+      })
+      return // Éxito, no necesitamos memoria
+    } catch (error) {
+      console.warn('Supabase cache unavailable, using memory cache:', error)
+    }
+  }
+  
+  // Nivel 2: Fallback a memoria
+  memoryCache.set(cacheKey, {
+    data: result,
+    expiresAt: expiresAt.getTime(),
+  })
+  
+  // Limpiar cache viejo (mantener solo últimos 100 entries)
+  if (memoryCache.size > 100) {
+    const entries = Array.from(memoryCache.entries())
+    entries.sort((a, b) => b[1].expiresAt - a[1].expiresAt)
+    const toKeep = entries.slice(0, 100)
+    memoryCache.clear()
+    toKeep.forEach(([key, value]) => memoryCache.set(key, value))
+  }
+}
+```
+
+**Características**:
+- ✅ **Dos niveles**: Supabase (persistente) + Memoria (temporal)
+- ✅ **Resiliente**: Si Supabase falla, usa memoria
+- ✅ **TTL configurable**: 24 horas por defecto
+- ✅ **Auto-limpieza**: Elimina entradas expiradas
+- ✅ **Límite de memoria**: Mantiene solo últimos 100 entries en memoria
+
+#### Paso 2.7: Retorno al Chat Orchestrator
+
+**Research Agent retorna** (`CompleteResearchResult`):
 ```typescript
 {
-  success: true,
-  researchData: {
-    cves: [...],        // Top 10 CVEs más relevantes
-    exploited: [...],   // Vulnerabilidades explotadas activamente
-    incidents: [...],    // Top 5 incidentes recientes
-    owasp: [...],       // OWASP Top 10 relevantes
-    summary: "Found 10 CVEs, 2 actively exploited vulnerabilities, and 5 recent incidents related to AWS IAM and Okta..."
-  },
-  sources: [
-    "NVD API",
-    "CISA KEV",
-    "The Hacker News",
-    "OWASP"
+  query: ResearchQuery,                    // Query original
+  results: ResearchResult[],               // Resultados raw de RSS feeds
+  vulnerabilities: VulnerabilityInfo[],    // CVEs procesados y enriquecidos
+  incidents: SecurityIncident[],           // Incidentes de seguridad
+  validated: ValidatedInformation,        // Información validada y enriquecida
+  metadata: {
+    queriedAt: "2025-02-15T10:30:00Z",
+    sourcesCount: 15,
+    cacheHit: false,
+    processingTimeMs: 8500
+  }
+}
+```
+
+**Estructura de `ValidatedInformation`**:
+```typescript
+{
+  vulnerabilities: [
+    {
+      cve: "CVE-2024-21887",
+      title: "Okta session token reuse vulnerability",
+      severity: "HIGH",
+      cvssScore: 8.5,
+      affectedSystems: ["Okta SSO", "AWS IAM"],
+      attackVectors: ["Session replay", "Token reuse"],
+      exploitability: "exploited",
+      // ...
+    }
   ],
-  timestamp: "2025-02-15T10:30:00Z"
+  incidents: [
+    {
+      id: "incident-1-...",
+      title: "Okta Session Replay Attack",
+      summary: "...",
+      date: "2024-06-15",
+      // ...
+    }
+  ],
+  attackStructure: {
+    initialAccess: "Session token replay",
+    mitreTechniques: ["T1078", "T1550"],
+    attackChain: [...],
+    impact: ["Unauthorized access", "Data exfiltration"]
+  },
+  resolution: {
+    patches: [...],
+    mitigations: [...],
+    workarounds: [...]
+  },
+  context: {
+    rootCause: "...",
+    attackMechanism: "...",
+    businessImpact: "...",
+    technicalImpact: "..."
+  },
+  sources: ["https://nvd.nist.gov/...", "https://cisa.gov/..."]
 }
 ```
 
@@ -559,116 +757,92 @@ async function getCachedResearch(query: ResearchQuery) {
 }
 ```
 
-**Construcción del Prompt**:
+**Construcción del Prompt** (retorna string completo, no objeto):
 ```typescript
-function buildChallengePrompt(userParams: UserParams, researchData: ResearchData) {
-  const systemPrompt = `You are an expert cybersecurity trainer creating realistic, educational security challenges based on current threats and vulnerabilities.
+function buildChallengePrompt(
+  userParams: UserParams,
+  researchData: ValidatedInformation
+): string {
+  // Construir secciones del prompt
+  const systemPrompt = buildSystemPrompt()
+  const contextSection = buildContextSection(researchData)
+  const userRequestSection = buildUserRequestSection(userParams)
+  const instructionsSection = buildInstructionsSection(userParams)
+  const examplesSection = buildExamplesSection()
+  
+  // Retornar prompt completo como string
+  return `${systemPrompt}
 
-Your challenges must be:
-- Technically accurate and based on real-world scenarios
-- Educational with detailed explanations
-- Appropriate for the target audience level
-- Engaging and realistic (War Room style)
-- Based on recent vulnerabilities and incidents`;
+${contextSection}
 
-  const contextSection = `
-## Research Context (Recent Vulnerabilities & Incidents)
+${userRequestSection}
 
-### Critical CVEs Found:
-${researchData.cves.slice(0, 5).map(cve => `
-- **${cve.id}** (${cve.severity}, CVSS ${cve.score}): ${cve.title}
-  Published: ${cve.published}
-  Description: ${cve.description}
-  References: ${cve.references.join(', ')}
-`).join('\n')}
+${instructionsSection}
 
-### Actively Exploited Vulnerabilities:
-${researchData.exploited.map(v => `
-- **${v.cve}**: ${v.title}
-  Added to KEV: ${v.dateAdded}
-  Required Action: ${v.requiredAction}
-`).join('\n')}
-
-### Recent Security Incidents:
-${researchData.incidents.slice(0, 3).map(inc => `
-- **${inc.title}** (${inc.date})
-  Source: ${inc.source}
-  Summary: ${inc.summary}
-  Link: ${inc.url}
-`).join('\n')}
-
-### OWASP Top 10 Relevance:
-${researchData.owasp.map(item => `- ${item.rank}. ${item.title}: ${item.description}`).join('\n')}
-`;
-
-  const userRequestSection = `
-## User Request
-
-Topic: ${userParams.topic}
-Focus: ${userParams.focus}
-Audience: ${userParams.audience}
-Question Count: ${userParams.questionCount}
-Include CLI Commands: ${userParams.includeCommands}
-War Room Mode: ${userParams.warRoomMode}
-`;
-
-  const instructionsSection = `
-## Challenge Generation Instructions
-
-Generate a cybersecurity challenge with the following structure:
-
-1. **Title**: Clear, descriptive title (e.g., "AWS IAM Privilege Escalation via Okta Session Replay")
-
-2. **Scenario**: 2-3 paragraphs describing a realistic incident scenario based on the research data above. Make it feel like a real security incident that the user needs to respond to.
-
-3. **Questions**: ${userParams.questionCount} questions total:
-   - Mix of multiple-choice (3-4 options) and open-ended (CLI commands)
-   - Each question should test practical knowledge
-   - Questions should build on each other (narrative progression)
-   - For CLI questions, specify the exact command expected
-
-4. **For Each Question**:
-   - **Question Text**: Clear, contextual question
-   - **Type**: "multiple-choice" or "open-ended"
-   - **Options** (if multiple-choice): 3-4 plausible options, only one correct
-   - **Correct Answer**: The correct option index (0-based) or expected command/text
-   - **Explanation**: Detailed explanation (2-3 sentences) explaining:
-     * Why the correct answer is right
-     * Why other options are wrong (if applicable)
-     * Real-world context from the research data
-     * Links to relevant CVEs or sources
-
-5. **Sources**: Include references to the CVEs and incidents used in the challenge
-
-## Output Format
-
-Return a valid JSON object with this exact structure:
-{
-  "title": "string",
-  "scenario": "string (2-3 paragraphs)",
-  "questions": [
-    {
-      "type": "multiple-choice" | "open-ended",
-      "text": "string",
-      "options": ["option1", "option2", ...] (only for multiple-choice),
-      "correctAnswer": 0 (for multiple-choice) | "expected command/text" (for open-ended),
-      "explanation": "string (2-3 sentences with context)",
-      "sources": ["url1", "url2", ...]
-    }
-  ],
-  "researchSources": [
-    {"cve": "CVE-2024-12345", "url": "https://..."},
-    {"incident": "Title", "url": "https://..."}
-  ]
+${examplesSection}`
 }
-`;
 
-  return {
-    system: systemPrompt,
-    user: `${contextSection}\n\n${userRequestSection}\n\n${instructionsSection}`
-  };
+function buildContextSection(researchData: ValidatedInformation): string {
+  const sections: string[] = []
+  
+  // CVEs
+  if (researchData.vulnerabilities.length > 0) {
+    sections.push(`## Critical CVEs Found:
+${researchData.vulnerabilities.slice(0, 5).map(v => `
+- **${v.cve}** (${v.severity}, CVSS ${v.cvssScore}): ${v.title}
+  Published: ${v.published}
+  Description: ${v.description.substring(0, 200)}...
+  Affected Systems: ${v.affectedSystems.join(', ')}
+  Attack Vectors: ${v.attackVectors.join(', ')}
+  Exploitability: ${v.exploitability}
+  References: ${v.references.slice(0, 3).join(', ')}
+`).join('\n')}`)
+  }
+  
+  // Attack Structure (de Processing Agent)
+  if (researchData.attackStructure) {
+    const as = researchData.attackStructure
+    sections.push(`## Attack Structure Analysis:
+- Initial Access: ${as.initialAccess}
+- MITRE ATT&CK Techniques: ${as.mitreTechniques.slice(0, 5).join(', ')}
+- Attack Chain: ${as.attackChain.length} steps identified
+- Impact: ${as.impact.join(', ')}`)
+  }
+  
+  // Resolution (de Processing Agent)
+  if (researchData.resolution) {
+    const res = researchData.resolution
+    if (res.patches.length > 0) {
+      sections.push(`## Available Patches:
+${res.patches.slice(0, 3).map(p => `
+- ${p.vendor} ${p.product} ${p.version} (${p.releaseDate})
+  ${p.description.substring(0, 150)}...
+`).join('\n')}`)
+    }
+    if (res.mitigations.length > 0) {
+      sections.push(`## Mitigations:
+${res.mitigations.slice(0, 3).map(m => `
+- ${m.type}: ${m.description.substring(0, 150)}...
+  Effectiveness: ${m.effectiveness}
+`).join('\n')}`)
+    }
+  }
+  
+  // Context (de Processing Agent)
+  if (researchData.context) {
+    const ctx = researchData.context
+    sections.push(`## Context Analysis:
+- Root Cause: ${ctx.rootCause.substring(0, 200)}...
+- Attack Mechanism: ${ctx.attackMechanism.substring(0, 200)}...
+- Business Impact: ${ctx.businessImpact.substring(0, 150)}...
+- Technical Impact: ${ctx.technicalImpact.substring(0, 150)}...`)
+  }
+  
+  return sections.join('\n\n')
 }
 ```
+
+**Nota**: El prompt builder retorna un **string completo**, no un objeto `{system, user}`. El string incluye todas las secciones concatenadas.
 
 #### Paso 3.2: Llamada a LLM (OpenAI GPT-4 o Anthropic Claude)
 
@@ -941,17 +1115,25 @@ lib/
 ├── research/
 │   ├── nvd-api.ts                    # NVD API client
 │   ├── cisa-kev.ts                   # CISA KEV client
-│   ├── security-blogs.ts             # Web scraping
-│   └── owasp.ts                      # OWASP data
+│   ├── github-advisories.ts          # GitHub Security Advisories
+│   ├── mitre-attack.ts               # MITRE ATT&CK API
+│   ├── rss-feeds.ts                  # RSS feeds parser
+│   ├── cache.ts                      # Research cache (Supabase + Memory)
+│   └── agents/                       # Processing agents
+│       ├── vulnerability-extractor.ts
+│       ├── attack-structure-analyzer.ts
+│       ├── resolution-extractor.ts
+│       ├── context-enricher.ts
+│       └── information-validator.ts
 │
 ├── llm/
 │   ├── openai-client.ts              # OpenAI integration
 │   ├── anthropic-client.ts           # Anthropic integration
-│   ├── prompt-builder.ts               # Prompt construction
-│   └── response-parser.ts             # JSON parsing & validation
+│   ├── prompt-builder.ts             # Prompt construction (retorna string)
+│   └── response-parser.ts            # JSON parsing & validation (con retry)
 │
-└── cache/
-    └── research-cache.ts             # Caching strategy
+└── utils/
+    └── logger.ts                     # Sistema de logging estructurado
 ```
 
 ### **Variables de Entorno**
@@ -1002,16 +1184,34 @@ LLM_RATE_LIMIT=50       # requests per hour
 
 ---
 
-## 🎯 Próximos Pasos de Implementación
+## 🎯 Estado de Implementación
 
-1. ✅ **Crear estructura de archivos** (lib/services, lib/research, lib/llm)
-2. ✅ **Implementar Research Agent** (NVD API, CISA KEV, web scraping)
-3. ✅ **Implementar AI/LLM Specialist** (OpenAI/Anthropic, prompt building)
-4. ✅ **Implementar Chat Orchestrator** (conversación, state management)
-5. ✅ **Crear API Routes** (POST /api/challenges/generate)
-6. ✅ **Integrar con Frontend** (chat UI, progress indicators)
-7. ✅ **Testing** (unit tests, integration tests)
+1. ✅ **Estructura de archivos** (lib/services, lib/research, lib/llm, lib/utils)
+2. ✅ **Research Agent** (NVD API, CISA KEV, GitHub Advisories, MITRE ATT&CK, RSS Feeds)
+3. ✅ **Processing Agents** (5 agents especializados: Vulnerability Extractor, Attack Structure Analyzer, Resolution Extractor, Context Enricher, Information Validator)
+4. ✅ **AI/LLM Specialist** (OpenAI/Anthropic con fallback automático, prompt building, response parsing con retry)
+5. ✅ **Chat Orchestrator** (conversación guiada, state management, progress tracking)
+6. ✅ **API Routes** (POST /api/conversation, POST /api/challenges/generate, GET /api/challenges/generate/[sessionId], GET /api/logs/[sessionId])
+7. ✅ **Integración Frontend** (chat UI, progress indicators, polling)
+8. ✅ **Sistema de Logging** (estructurado con categorías, niveles, y medición de tiempo)
+9. ✅ **Error Handling** (degradación graceful, fallbacks, Promise.allSettled)
+10. ✅ **Caching** (Supabase + memoria con fallback automático)
+11. ✅ **Testing** (unit tests, integration tests, backend validation script)
 
 ---
 
-**Este documento es la guía completa para implementar el sistema de generación automática de challenges.**
+## 📝 Notas de Actualización
+
+**Última actualización**: 2025-02-16
+
+**Cambios principales desde versión inicial**:
+- ✅ Reemplazado web scraping con RSS feeds (más rápido: ~4-6s vs ~15-30s)
+- ✅ Agregados Processing Agents para enriquecimiento inteligente de datos
+- ✅ Implementado sistema de logging estructurado con categorías y niveles
+- ✅ Agregado error handling robusto con degradación graceful
+- ✅ Cache de dos niveles (Supabase persistente + memoria temporal)
+- ✅ Documentado flujo conversacional (`/api/conversation`) y directo (`/api/challenges/generate`)
+- ✅ Actualizada estructura de datos (`ValidatedInformation` con processing agents)
+- ✅ Documentado sistema de fallback entre LLM providers (OpenAI ↔ Anthropic)
+
+**Este documento refleja la implementación actual del sistema de generación automática de challenges.**

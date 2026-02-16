@@ -166,7 +166,9 @@ async function fetchFeed(source: RSSSource): Promise<ParsedFeed | null> {
       clearTimeout(timeoutId)
 
       if (!response.ok) {
-        throw new Error(`Feed fetch error: ${response.status} ${response.statusText}`)
+        // Don't throw, just log and return null for graceful degradation
+        console.warn(`Feed fetch error for ${source.name}: ${response.status} ${response.statusText}`)
+        return null
       }
 
       const xml = await response.text()
@@ -177,10 +179,12 @@ async function fetchFeed(source: RSSSource): Promise<ParsedFeed | null> {
         console.warn(`Feed timeout: ${source.name}`)
         return null
       }
-      throw error
+      // Don't throw, just log and return null for graceful degradation
+      console.warn(`Error fetching feed ${source.name}:`, error)
+      return null
     }
   } catch (error) {
-    console.error(`Error fetching feed ${source.name}:`, error)
+    console.warn(`Error fetching feed ${source.name}:`, error)
     return null // Return null instead of throwing to allow other feeds to work
   }
 }

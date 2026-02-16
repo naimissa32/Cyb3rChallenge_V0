@@ -134,6 +134,8 @@ model ConversationSession {
   stage           String   @default("greeting") // greeting, topic, focus, audience, format, warroom, confirm, generating, completed, error
   collectedParams String? // JSON string of CollectedParams
   history         String? // JSON string of Message[]
+  progress        Int?    @default(0) // 0-100, current generation progress
+  progressMessage String? // Current progress message (e.g., "Investigando vulnerabilidades...")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   expiresAt       DateTime

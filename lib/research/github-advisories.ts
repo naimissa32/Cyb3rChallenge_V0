@@ -101,6 +101,12 @@ export async function queryGitHubAdvisories(query: ResearchQuery): Promise<CVE[]
 
       const data: GitHubResponse = await response.json()
 
+      // Validate that data.items exists and is an array
+      if (!data || !data.items || !Array.isArray(data.items)) {
+        console.warn('GitHub Advisories API returned invalid data structure')
+        return []
+      }
+
       return data.items
         .filter(advisory => advisory.cve_id) // Only include advisories with CVE IDs
         .map((advisory) => {
