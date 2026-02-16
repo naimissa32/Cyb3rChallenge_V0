@@ -19,12 +19,16 @@ Esta guía te ayudará a **orquestar el desarrollo completo del backend** usando
 9. [Fase 8: Integración Frontend-Backend](#fase-8-integración-frontend-backend)
 10. [Fase 9: Validación Manual y Testing End-to-End](#fase-9-validación-manual-y-testing-end-to-end)
 11. [Fase 10: Mejoras de UX y Optimización](#fase-10-mejoras-de-ux-y-optimización)
-12. [Fase 11: Seguridad Crítica](#fase-11-seguridad-crítica-mvp---prioridad-1)
-13. [Fase 12: Optimizaciones Esenciales](#fase-12-optimizaciones-esenciales-mvp---prioridad-2)
-14. [Fase 13: Autenticación de Usuarios](#fase-13-autenticación-de-usuarios-⭐-nuevo---crítico-para-mvp)
-15. [Fase 14: Gestión de Challenges](#fase-14-gestión-de-challenges-⭐-nuevo---alta-prioridad)
-16. [Fase 15: Legal, SEO y Polish](#fase-15-legal-seo-y-polish-⭐-nuevo)
-17. [Análisis Completo: Vistas y Integración Frontend-Backend](#-análisis-completo-vistas-y-integración-frontend-backend)
+12. [Fases Pendientes para MVP - Ordenadas por Prioridad](#-fases-pendientes-para-mvp---ordenadas-por-prioridad)
+13. [PRIORIDAD 1: Seguridad Crítica](#-prioridad-1-seguridad-crítica-día-1---crítico-para-mvp)
+14. [PRIORIDAD 2: Autenticación de Usuarios](#-prioridad-2-autenticación-de-usuarios-día-2---mañana---crítico-para-mvp)
+15. [PRIORIDAD 3: Integración Frontend-Backend](#-prioridad-3-integración-frontend-backend-día-2---tarde---alta)
+16. [PRIORIDAD 4: Gestión de Challenges](#-prioridad-4-gestión-de-challenges-día-2---tarde---alta)
+17. [PRIORIDAD 5: Optimizaciones Esenciales](#-prioridad-5-optimizaciones-esenciales-día-3---mañana---alta)
+18. [PRIORIDAD 6: Legal, SEO y Testing](#-prioridad-6-legal-seo-y-testing-día-3---tarde---media)
+19. [POST-MVP: Fases Opcionales](#️-post-mvp-fases-opcionales-después-del-lanzamiento)
+20. [Plan de Ejecución Paso a Paso para MVP](#-plan-de-ejecución-paso-a-paso-para-mvp)
+21. [Análisis Completo: Vistas y Integración Frontend-Backend](#-análisis-completo-vistas-y-integración-frontend-backend)
 
 ---
 
@@ -1076,7 +1080,9 @@ También revisa RESEARCH_SOURCES_CLASSIFICATION.md para ver qué fuentes debemos
 
 ---
 
-## 🚀 Fases de Optimización y Lanzamiento (11-15)
+## 🚀 Fases Pendientes para MVP - Ordenadas por Prioridad
+
+**🎯 ENFOQUE MVP**: Mínimo viable, esencial, seguro. Estas fases están ordenadas por prioridad crítica para el lanzamiento.
 
 ### **Fase 11: Seguridad Crítica (MVP - Prioridad 1)**
 
@@ -1381,7 +1387,7 @@ Impacto esperado: -5-15s para challenges similares
 
 ---
 
-### **Fase 14: Optimización de LLM Prompt**
+### **Fase 18: Optimización de LLM Prompt** ⏳ POST-MVP
 
 **Objetivo**: Reducir tiempo de generación LLM
 
@@ -1405,7 +1411,7 @@ Impacto esperado: -5-10s por challenge
 
 ---
 
-### **Fase 15: Monitoreo y Preparación para Producción**
+### **Fase 19: Monitoreo y Preparación para Producción** ⏳ POST-MVP
 
 **Objetivo**: Visibilidad y preparación para lanzamiento
 
@@ -1484,73 +1490,128 @@ Impacto esperado: -5-10s por challenge
 ### ✅ Fases Completadas (8)
 - **Fase 8**: Integración Frontend-Backend ✅
 
-### ⏳ Fases Pendientes para MVP (9-15)
+### ⏳ Fases Pendientes para MVP - Ordenadas por Prioridad
 
-**🎯 ENFOQUE MVP**: Mínimo viable, esencial, seguro. No necesitamos database centralizada ni optimizaciones avanzadas para MVP.
+**🎯 ENFOQUE MVP**: Mínimo viable, esencial, seguro. Las fases están ordenadas por prioridad crítica para el lanzamiento.
 
-- **Fase 9**: Validación Manual y Testing End-to-End ⏳
-- **Fase 10**: Mejoras de UX y Optimización ⏳
-- **Fase 11**: Seguridad Crítica (Rate Limiting + Validación) 🔴 **CRÍTICO PARA MVP**
-- **Fase 12**: Optimizaciones Esenciales (Eliminar duplicados + DB Save) 🟡 **ALTA PRIORIDAD**
-- **Fase 13**: Autenticación de Usuarios ⭐ **NUEVO - CRÍTICO PARA MVP**
-- **Fase 14**: Gestión de Challenges ⭐ **NUEVO - ALTA PRIORIDAD**
-- **Fase 15**: Legal, SEO y Polish ⭐ **NUEVO - ALTA PRIORIDAD**
+#### 🔴 **PRIORIDAD 1: Seguridad Crítica** (Día 1) - CRÍTICO
+- **Fase 11**: Seguridad Crítica (Rate Limiting + Validación + Timeouts)
+  - ⏱️ Tiempo estimado: 3-5 horas
+  - 🎯 Objetivo: Proteger aplicación antes de lanzar
 
-**Nota**: Para MVP, enfocarse en Fases 11-15. Ver `MVP_LAUNCH_CHECKLIST.md` y `MVP_VIEWS_AND_INTEGRATION_ANALYSIS.md` para checklist completo y análisis de vistas.
+#### 🔴 **PRIORIDAD 2: Autenticación** (Día 2 - Mañana) - CRÍTICO
+- **Fase 13**: Autenticación de Usuarios (Supabase Auth + Login/Signup)
+  - ⏱️ Tiempo estimado: 4-7 horas
+  - 🎯 Objetivo: Identificar usuarios y asociar challenges
+
+#### 🟡 **PRIORIDAD 3: Integración Frontend** (Día 2 - Tarde) - ALTA
+- **Fase 16**: Integración de Vistas Existentes (Conectar ChallengesLibrary, ChallengeDetail)
+  - ⏱️ Tiempo estimado: 2.5-4.5 horas
+  - 🎯 Objetivo: Conectar vistas existentes con backend
+
+#### 🟡 **PRIORIDAD 4: Gestión de Challenges** (Día 2 - Tarde) - ALTA
+- **Fase 14**: Gestión de Challenges (Mis Challenges + Compartir)
+  - ⏱️ Tiempo estimado: 3-5 horas
+  - 🎯 Objetivo: Permitir gestión completa de challenges
+
+#### 🟡 **PRIORIDAD 5: Optimizaciones** (Día 3 - Mañana) - ALTA
+- **Fase 12**: Optimizaciones Esenciales (Eliminar duplicados + DB Save)
+  - ⏱️ Tiempo estimado: 3-5 horas
+  - 🎯 Objetivo: Reducir tiempo de generación a ~30s
+
+#### 🟢 **PRIORIDAD 6: Legal y Testing** (Día 3 - Tarde) - MEDIA
+- **Fase 15**: Legal, SEO y Testing (Términos + Privacidad + SEO + Testing)
+  - ⏱️ Tiempo estimado: 3-6 horas
+  - 🎯 Objetivo: Preparar para lanzamiento público
+
+**⏱️ Tiempo Total Estimado para MVP**: 18-32 horas (2.5-4 días de trabajo)
+
+**Nota**: Ver sección detallada más abajo para instrucciones paso a paso de cada fase. Ver `MVP_LAUNCH_CHECKLIST.md` y `MVP_VIEWS_AND_INTEGRATION_ANALYSIS.md` para checklist completo y análisis de vistas.
 
 ---
 
-## 🚀 Resumen: Próximos Pasos para MVP
+## 📋 Plan de Ejecución Paso a Paso para MVP
 
-### **Prioridad 1: Seguridad (Día 1) - CRÍTICO**
+### **Día 1: Seguridad Crítica** (3-5 horas)
 
-1. **Rate Limiting** (`@backend-architect`)
-   - Crear `lib/middleware/rate-limit.ts`
-   - Aplicar a endpoints de generación
-   - Límite: 5 challenges/hora
+**Orden de ejecución**:
+1. ✅ **Paso 11.1**: Implementar Rate Limiting (1-2h)
+2. ✅ **Paso 11.2**: Validación y Sanitización (1-2h)
+3. ✅ **Paso 11.3**: Agregar Timeouts (1h)
 
-2. **Validación y Sanitización** (`@cybersecurity-engineer`)
-   - Crear `lib/utils/input-sanitizer.ts`
-   - Validar longitud (max 1000 chars)
-   - Sanitizar para XSS y prompt injection
+**Al finalizar**: La aplicación estará protegida contra abuso básico.
 
-3. **Timeouts** (`@backend-architect`)
-   - Research: 30s
-   - LLM: 60s
-   - APIs externas: 10s
+---
 
-### **Prioridad 2: Autenticación (Día 2 - Mañana) - CRÍTICO** ⭐ NUEVO
+### **Día 2 - Mañana: Autenticación** (4-7 horas)
 
-4. **Integrar Supabase Auth** (`@backend-architect`)
-   - Configurar Supabase Auth
-   - Página de login/signup
-   - Proteger endpoints
-   - Asociar challenges a usuarios
+**Orden de ejecución**:
+1. ✅ **Paso 13.1**: Configurar Supabase Auth (1-2h)
+2. ✅ **Paso 13.2**: Páginas de Autenticación (2-3h)
+3. ✅ **Paso 13.3**: Proteger Endpoints (1-2h)
 
-### **Prioridad 3: Gestión de Challenges (Día 2 - Tarde) - ALTA** ⭐ NUEVO
+**Al finalizar**: Los usuarios podrán autenticarse y sus challenges estarán asociados.
 
-5. **Página "Mis Challenges"** (`@view-builder`)
-   - Lista de challenges del usuario
-   - Editar/Eliminar challenges
-   - Compartir challenges (link o PIN)
+---
 
-### **Prioridad 4: Optimizaciones (Día 3 - Mañana) - ALTA**
+### **Día 2 - Tarde: Integración y Gestión** (5.5-9.5 horas)
 
-6. **Eliminar Llamadas Duplicadas** (`@backend-architect`)
-   - Modificar processing agents
-   - Impacto: -5-15s
+**Orden de ejecución**:
+1. ✅ **Paso 16.1**: Conectar ChallengesLibrary (30min)
+2. ✅ **Paso 16.2**: Conectar ChallengeDetail (1-2h)
+3. ✅ **Paso 16.3**: Verificar Game Components (1-2h)
+4. ✅ **Paso 14.1**: Página "Mis Challenges" (2-3h)
+5. ✅ **Paso 14.2**: Compartir Challenges (1-2h)
 
-7. **Optimizar Database Save** (`@database-specialist`)
-   - Batch inserts
-   - Impacto: -6-7s
+**Al finalizar**: Los usuarios podrán ver, gestionar y compartir sus challenges.
 
-### **Prioridad 5: Testing y Polish (Día 3 - Tarde)**
+---
 
-8. **Testing de Seguridad** (`@cybersecurity-engineer`)
-9. **Testing Funcional** (`@backend-architect`)
-10. **Legal y SEO** (`@view-builder`)
-    - Páginas legales
-    - Meta tags
+### **Día 3 - Mañana: Optimizaciones** (3-5 horas)
+
+**Orden de ejecución**:
+1. ✅ **Paso 12.1**: Eliminar Llamadas Duplicadas (2-3h)
+2. ✅ **Paso 12.2**: Optimizar Database Save (1-2h)
+
+**Al finalizar**: El tiempo de generación será ~30s (reducción de ~13s).
+
+---
+
+### **Día 3 - Tarde: Legal y Testing** (3-6 horas)
+
+**Orden de ejecución**:
+1. ✅ **Paso 15.1**: Páginas Legales (1-2h)
+2. ✅ **Paso 15.2**: SEO Básico (1-2h)
+3. ✅ **Paso 15.3**: Testing de Seguridad y Funcional (1-2h)
+
+**Al finalizar**: La aplicación estará lista para lanzamiento público.
+
+---
+
+## 🎯 Resumen Ejecutivo: Próximos Pasos
+
+### **Total de Trabajo Restante**: 18-32 horas (2.5-4 días)
+
+| Prioridad | Fase | Tiempo | Estado |
+|-----------|------|--------|--------|
+| 🔴 **1** | Seguridad Crítica | 3-5h | ⏳ Pendiente |
+| 🔴 **2** | Autenticación | 4-7h | ⏳ Pendiente |
+| 🟡 **3** | Integración Frontend | 2.5-4.5h | ⏳ Pendiente |
+| 🟡 **4** | Gestión Challenges | 3-5h | ⏳ Pendiente |
+| 🟡 **5** | Optimizaciones | 3-5h | ⏳ Pendiente |
+| 🟢 **6** | Legal y Testing | 3-6h | ⏳ Pendiente |
+
+### **Recomendación de Ejecución**
+
+**Opción A: Desarrollo Secuencial (Recomendado)**
+- Día 1: Fase 11 (Seguridad)
+- Día 2: Fase 13 (Auth) + Fase 16 (Integración)
+- Día 3: Fase 14 (Gestión) + Fase 12 (Optimizaciones) + Fase 15 (Legal/Testing)
+
+**Opción B: Desarrollo Paralelo (Si hay múltiples desarrolladores)**
+- Desarrollador 1: Fase 11 (Seguridad)
+- Desarrollador 2: Fase 13 (Auth)
+- Desarrollador 3: Fase 16 (Integración Frontend)
 
 ---
 
