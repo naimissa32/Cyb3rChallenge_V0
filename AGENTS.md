@@ -355,40 +355,40 @@ Además de la secuencia funcional, queremos remarcar algunos detalles de diseño
 ### Estructura de Agentes
 
 ```
-PROJECT MANAGER (Development Orchestrator) ⭐ NEW - DIRECTOR
+PROJECT MANAGER (Development Orchestrator) ⭐ DIRECTOR
     │
     ├── Reads BACKEND_DEVELOPMENT_GUIDE.md
     ├── Executes plan step by step
+    ├── Validates skills before delegating (NEW)
     ├── Coordinates all agents
     ├── Validates progress
     └── Reports to user
     │
     ├── FRONTEND TEAM
     │   ├── frontend-architect (Frontend Lead)
-    │   │   ├── @design-system skill
-    │   │   └── @component-patterns skill
+    │   │   ├── @frontend-architecture skill
+    │   │   └── Coordinates frontend team
     │   │
     │   ├── ui-designer
-    │   │   └── @design-system skill
+    │   │   └── @ui-design skill
     │   │
     │   ├── gamification-specialist
-    │   │   ├── @scoring-systems skill
-    │   │   └── @leaderboard-patterns skill
+    │   │   └── @gamification skill
     │   │
     │   └── view-builder
     │       └── @component-patterns skill
     │
     ├── BACKEND TEAM
         ├── backend-architect (Backend Lead)
+        │   ├── @api-design skill
         │   └── Coordinates all backend agents
         │
-        ├── chat-orchestrator ⭐ NEW
+        ├── chat-orchestrator ⭐ CRITICAL
         │   ├── @conversational-ui skill
         │   └── Guides user through challenge creation
         │
         ├── research-agent ⭐ CRITICAL
         │   ├── @vulnerability-research skill
-        │   ├── @data-sources skill
         │   └── Fetches current CVEs, incidents, techniques
         │
         ├── ai-llm-specialist ⭐ CRITICAL
@@ -403,23 +403,35 @@ PROJECT MANAGER (Development Orchestrator) ⭐ NEW - DIRECTOR
         │   └── Prisma + Supabase PostgreSQL
         │
         ├── websocket-specialist
-        │   ├── @realtime-war-room skill
-        │   └── Supabase Realtime (primary), Socket.io (fallback)
+        │   ├── @realtime-communication skill
+        │   └── Supabase Realtime (primary)
         │
         ├── integration-specialist
         │   └── @api-integration skill
         │
+        ├── cybersecurity-engineer ⭐ NEW
+        │   ├── @security-review skill
+        │   └── Reviews all code for security
+        │
         └── git-manager
-            └── Git workflow and PR management
+            └── @git-workflow skill
         │
     └── BUSINESS / STRATEGY
         └── business-strategy-specialist
-            ├── @token-billing skill
-            ├── @monetization skill
-            ├── @profit-model skill
-            ├── @business-plan skill
-            └── Business plan, pricing, token economics, profit
+            └── @business-strategy skill
 ```
+
+### Skills Registry
+
+All available skills are documented in **formato oficial de Cursor** en `.cursor/skills/{skill-name}/SKILL.md`.
+
+**Referencia rápida**: `.cursor/shared/skills-registry.md`
+
+**Formato**: Cada skill sigue el estándar oficial de Cursor con YAML frontmatter y estructura `SKILL.md`.
+
+**Invocación**: Skills pueden invocarse con `/skill-name` en Cursor chat o ser detectadas automáticamente por el agente.
+
+Before delegating, project-manager verifies agent has required skill by checking `.cursor/skills/` directory.
 
 ### Agentes Disponibles
 
@@ -508,6 +520,8 @@ PROJECT MANAGER (Development Orchestrator) ⭐ NEW - DIRECTOR
 
 #### Invocar Agentes
 
+**IMPORTANTE**: Usa los templates de invocación de `.cursor/shared/invocation-templates.md` para invocaciones precisas.
+
 ```bash
 # Frontend
 "@frontend-architect diseña el layout War Room"
@@ -526,11 +540,10 @@ PROJECT MANAGER (Development Orchestrator) ⭐ NEW - DIRECTOR
 "@ai-llm-specialist genera challenge con datos de research"
 "@database-specialist crea schema de challenges"
 "@websocket-specialist implementa eventos de War Room"
+"@cybersecurity-engineer revisa seguridad del código"
 
 # Business / Strategy
 "@business-strategy-specialist crea el plan de negocio con billing de tokens"
-"@business-strategy-specialist define pricing y modelo de profit"
-"@business-strategy-specialist documenta token economics y tier limits"
 ```
 
 #### Coordinación entre Agentes
@@ -545,6 +558,16 @@ involucrando chat, research, y ai-llm"
 la página de resultados"
 ```
 
+#### Verificar Skills Antes de Invocar
+
+El project-manager ahora verifica skills automáticamente. Para invocaciones manuales:
+
+1. Revisa `.cursor/shared/skills-registry.md`
+2. Verifica que el agente tiene la skill necesaria
+3. Usa templates de `.cursor/shared/invocation-templates.md`
+
 Para workflows detallados y ejemplos de delegación, ver `AGENTS_WORKFLOWS.md`.
+Para templates de invocación, ver `.cursor/shared/invocation-templates.md`.
+Para protocolo de coordinación, ver `.cursor/shared/agent-coordination-protocol.md`.
 
 Tenemos que lograr que los usuarios después de cada challenge se sientan más preparados para cualquier tipo de incidente que pueda surgir.

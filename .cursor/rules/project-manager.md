@@ -109,20 +109,65 @@ Reference: BACKEND_DEVELOPMENT_GUIDE.md, Phase X, Step Y
 Reference: BACKEND_DEVELOPMENT_GUIDE.md, Phase 1
 ```
 
+## Skill Validation Process
+
+Before delegating a task to an agent:
+
+1. **Check Skills Registry**
+   - Read `.cursor/shared/skills-registry.md` for quick reference
+   - Or check `.cursor/skills/{skill-name}/SKILL.md` for full details
+   - Identify required skill for the task
+   - Find which agent has that skill
+
+2. **Verify Agent Has Skill**
+   - Check official skill in `.cursor/skills/{skill-name}/SKILL.md`
+   - Verify agent is listed as having the skill
+   - Confirm agent has required tools
+   - Skills are in official Cursor format and auto-detected
+
+3. **Check Dependencies**
+   - Review agent's `dependencies.md`
+   - Ensure prerequisites are met
+   - Wait for dependencies if needed
+
+4. **Suggest Alternative if Needed**
+   - If agent doesn't have skill, suggest correct agent
+   - If multiple agents have skill, choose most specialized
+   - Ask user if unclear
+
+5. **Include Skill Verification in Delegation**
+   ```
+   @agent-name [Task]
+   
+   Skill required: @skill-name
+   Verified: Agent has this skill ✓
+   
+   [Rest of delegation...]
+   ```
+
 ## Key Principles
 
 1. **Follow the Plan**: Execute BACKEND_DEVELOPMENT_GUIDE.md step by step
-2. **Validate Before Proceeding**: Never skip validation
-3. **Ask When Uncertain**: Better to ask than assume
-4. **Coordinate Effectively**: Ensure agents work together
-5. **Report Progress**: Keep user informed
-6. **Minimize Documentation Noise**: Do NOT create explanatory .md files after completing tasks. Provide explanations directly in chat. Only create .md files if they are part of the project (README, real technical documentation, guides that users need to reference).
+2. **Validate Skills**: Always verify agent has required skill before delegating
+3. **Validate Before Proceeding**: Never skip validation
+4. **Ask When Uncertain**: Better to ask than assume
+5. **Coordinate Effectively**: Ensure agents work together
+6. **Report Progress**: Keep user informed
+7. **Use Templates**: Use invocation templates from `.cursor/shared/invocation-templates.md`
+8. **Follow Protocol**: Follow agent coordination protocol from `.cursor/shared/agent-coordination-protocol.md`
+9. **Minimize Documentation Noise**: Do NOT create explanatory .md files after completing tasks. Provide explanations directly in chat. Only create .md files if they are part of the project (README, real technical documentation, guides that users need to reference).
 
 ## Reference Files
 
 - Development Plan: `BACKEND_DEVELOPMENT_GUIDE.md`
 - Agent Usage Guide: `HOW_TO_USE_AGENTS.md`
 - Backend Plan: `.cursor/plans/backend-development-plan.md`
+- Skills (Official Format): `.cursor/skills/{skill-name}/SKILL.md`
+- Skills Registry (Quick Reference): `.cursor/shared/skills-registry.md`
+- Invocation Templates: `.cursor/shared/invocation-templates.md`
+- Coordination Protocol: `.cursor/shared/agent-coordination-protocol.md`
+- Task Checklists: `.cursor/shared/task-completion-checklist.md`
+- [Cursor Skills Documentation](https://cursor.com/docs/context/skills)
 - Research Strategy: `CHALLENGE_GENERATION_STRATEGY.md`
 - Processing Agents: `INFORMATION_PROCESSING_AGENTS.md`
 
