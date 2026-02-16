@@ -11,6 +11,7 @@ import type { ChatResponse } from '@/types/conversation'
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/types/api'
 import { rateLimit, DEFAULT_RATE_LIMIT } from '@/lib/middleware/rate-limit'
 import { validateMessage, sanitizeForLLM } from '@/lib/utils/input-sanitizer'
+import { logger, LogCategory } from '@/lib/utils/logger'
 
 /**
  * POST /api/conversation
@@ -80,11 +81,11 @@ export async function POST(request: NextRequest) {
 
         // Get current state to check if we're about to start generation
         const currentState = await getConversationState(currentSessionId)
-        const isAboutToGenerate = currentState?.stage === 'confirm' && 
-            (sanitizedMessage.toLowerCase().includes('sí') || 
-             sanitizedMessage.toLowerCase().includes('yes') ||
-             sanitizedMessage.toLowerCase().includes('confirmar') ||
-             sanitizedMessage.toLowerCase().includes('confirm'))
+        const isAboutToGenerate = currentState?.stage === 'confirm' &&
+            (sanitizedMessage.toLowerCase().includes('sí') ||
+                sanitizedMessage.toLowerCase().includes('yes') ||
+                sanitizedMessage.toLowerCase().includes('confirmar') ||
+                sanitizedMessage.toLowerCase().includes('confirm'))
 
         // Apply stricter rate limiting when starting generation
         if (isAboutToGenerate) {
@@ -123,7 +124,10 @@ export async function POST(request: NextRequest) {
             })
         )
     } catch (error) {
-        console.error('[POST /api/conversation] Error:', error)
+        logger.error(LogCategory.API, 'conversation_post', 'Failed to process conversation message', {
+            sessionId: undefined,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
 
         return NextResponse.json(
             createErrorResponse(
@@ -177,7 +181,10 @@ export async function GET(request: NextRequest) {
             })
         )
     } catch (error) {
-        console.error('[GET /api/conversation] Error:', error)
+        logger.error(LogCategory.API, 'conversation_get', 'Failed to get conversation state', {
+            sessionId: undefined,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
 
         return NextResponse.json(
             createErrorResponse(

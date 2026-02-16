@@ -10,6 +10,8 @@ import { createConversationSessionWithParams, updateConversationStage, startChal
 import type { ChallengeGenerationRequest, ChallengeGenerationResponse } from '@/types/api'
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/types/api'
 import type { FocusArea, AudienceLevel } from '@/types/conversation'
+import { rateLimit, DEFAULT_RATE_LIMIT } from '@/lib/middleware/rate-limit'
+import { validateTopic } from '@/lib/utils/input-sanitizer'
 
 /**
  * POST /api/challenges/generate
@@ -28,15 +30,37 @@ import type { FocusArea, AudienceLevel } from '@/types/conversation'
  */
 export async function POST(request: NextRequest) {
     try {
+        // Rate limiting: 5 challenges per hour
+        const rateLimitResult = rateLimit(request, DEFAULT_RATE_LIMIT)
+        if (rateLimitResult?.rateLimited) {
+            return NextResponse.json(
+                createErrorResponse(
+                    ApiErrorCode.RATE_LIMIT_EXCEEDED,
+                    `Rate limit exceeded. Maximum ${DEFAULT_RATE_LIMIT.max} challenges per hour. Try again after ${new Date(rateLimitResult.resetAt).toLocaleTimeString()}.`
+                ),
+                {
+                    status: 429,
+                    headers: {
+                        'X-RateLimit-Limit': DEFAULT_RATE_LIMIT.max.toString(),
+                        'X-RateLimit-Remaining': rateLimitResult.remaining.toString(),
+                        'X-RateLimit-Reset': rateLimitResult.resetAt.toString(),
+                    },
+                }
+            )
+        }
+
         // Parse request body
         const body: ChallengeGenerationRequest = await request.json()
 
-        // Validate required fields
-        if (!body.topic || typeof body.topic !== 'string' || body.topic.trim().length === 0) {
+        // Validate and sanitize topic
+        let sanitizedTopic: string
+        try {
+            sanitizedTopic = validateTopic(body.topic)
+        } catch (error) {
             return NextResponse.json(
                 createErrorResponse(
                     ApiErrorCode.VALIDATION_ERROR,
-                    'Topic is required and must be a non-empty string'
+                    error instanceof Error ? error.message : 'Topic is required and must be a valid string'
                 ),
                 { status: 400 }
             )
@@ -48,7 +72,7 @@ export async function POST(request: NextRequest) {
         // Create conversation session with all parameters at once
         const session = await createConversationSessionWithParams(
             {
-                topic: body.topic,
+                topic: sanitizedTopic,
                 focus: body.focus as FocusArea | undefined,
                 audience: body.audience as AudienceLevel | undefined,
                 questionCount: body.questionCount,
@@ -66,9 +90,15 @@ export async function POST(request: NextRequest) {
         startChallengeGeneration(session.sessionId, (progress, message) => {
             // Progress updates can be sent via WebSocket or polling
             // For now, client will poll the status endpoint
-            console.log(`[Generation ${session.sessionId}] ${progress}%: ${message}`)
+            logger.info(LogCategory.GENERATION, 'generation_progress', `Generation progress: ${progress}%`, {
+                sessionId: session.sessionId,
+                data: { progress, message },
+            })
         }).catch((error) => {
-            console.error(`[Generation ${session.sessionId}] Error:`, error)
+            logger.error(LogCategory.GENERATION, 'generation_error', 'Generation failed', {
+                sessionId: session.sessionId,
+                error: error instanceof Error ? error : new Error(String(error)),
+            })
         })
 
         const response: ChallengeGenerationResponse = {
@@ -82,7 +112,10 @@ export async function POST(request: NextRequest) {
             { status: 202 } // Accepted - processing started
         )
     } catch (error) {
-        console.error('[POST /api/challenges/generate] Error:', error)
+        logger.error(LogCategory.API, 'challenge_generate_post', 'Failed to start challenge generation', {
+            sessionId: undefined,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
 
         return NextResponse.json(
             createErrorResponse(

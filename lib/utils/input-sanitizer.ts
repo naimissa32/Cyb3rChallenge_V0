@@ -115,7 +115,7 @@ export function sanitizeForLLM(input: string): string {
         /forget\s+(previous|all|above)\s+(instructions?|prompts?|commands?)/gi,
         /system\s*:\s*you\s+are/gi,
         /assistant\s*:\s*you\s+are/gi,
-        /\[INST\]|\[/INST\]/gi, // Llama instruction format
+        /\[INST\]|\[\/INST\]/gi, // Llama instruction format
         /<\|im_start\|>|<\|im_end\|>/gi, // ChatML format
     ]
 

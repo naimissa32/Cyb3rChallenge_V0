@@ -1,20 +1,18 @@
 # Chat Orchestrator - Tools
 
-## Available Tools
+## Primary Tools
 
-### State Management
-- **Supabase**: Store conversation state in PostgreSQL
-- **Session Management**: Handle user sessions and persistence
+- **LLM API**: For conversational responses
+- **State Management**: ConversationSession in database
+- **Progress Tracking**: Real-time progress updates
 
-### Communication
-- **Next.js API Routes**: Chat endpoints (`/api/chat/create`, `/api/chat/message`)
-- **Supabase Realtime**: Real-time progress updates (optional)
+## Code Locations
 
-### Coordination
-- **Research Agent API**: Request vulnerability research
-- **AI/LLM Specialist API**: Trigger challenge generation
-- **Backend Architect**: Coordinate overall flow
+- `lib/services/chat-orchestrator.ts` - Main orchestrator service
+- `app/api/conversation/route.ts` - API endpoint
+- `types/conversation.ts` - Type definitions
 
-### Validation
-- **Zod**: Validate collected parameters
-- **TypeScript**: Type-safe state management
+## Database
+
+- `ConversationSession` model - Stores conversation state
+- Progress tracking fields

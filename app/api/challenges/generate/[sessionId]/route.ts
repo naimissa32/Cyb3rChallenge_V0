@@ -10,6 +10,7 @@ import { prisma } from '@/lib/db/client'
 import type { GenerationSessionStatus } from '@/types/api'
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/types/api'
 import type { Challenge } from '@/types/challenge'
+import { logger, LogCategory } from '@/lib/utils/logger'
 
 /**
  * GET /api/challenges/generate/[sessionId]
@@ -147,7 +148,11 @@ export async function GET(
 
         return NextResponse.json(createSuccessResponse(response))
     } catch (error) {
-        console.error(`[GET /api/challenges/generate/${(await params).sessionId}] Error:`, error)
+        const { sessionId } = await params
+        logger.error(LogCategory.API, 'challenge_generate_get', 'Failed to get generation status', {
+            sessionId,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
 
         return NextResponse.json(
             createErrorResponse(

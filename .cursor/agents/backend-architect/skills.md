@@ -2,44 +2,58 @@
 
 ## Core Skills
 
-1. **API Design**
-   - RESTful API design patterns
-   - Request/response standardization
-   - Error handling strategies
-   - Authentication and authorization patterns
+### @api-design
+- **Description**: Diseñar endpoints RESTful, estructurar requests/responses, manejar errores
+- **Capabilities**:
+  - RESTful API design patterns
+  - Request/response standardization
+  - Error handling strategies
+  - Authentication and authorization patterns
 
-2. **Database Architecture**
-   - Relational database design
-   - Schema optimization
-   - Query performance tuning
-   - Migration strategies
+### @database-schema (reviewer)
+- **Description**: Revisar y aprobar diseños de schemas de base de datos
+- **Capabilities**:
+  - Relational database design review
+  - Schema optimization review
+  - Query performance tuning review
+  - Migration strategies review
 
-3. **System Architecture**
-   - Microservices vs monolith decisions
-   - Caching strategies
-   - Background job processing
-   - Real-time communication patterns
+### @system-architecture
+- **Description**: Diseñar arquitectura de sistemas, tomar decisiones de diseño
+- **Capabilities**:
+  - Microservices vs monolith decisions
+  - Caching strategies
+  - Background job processing
+  - Real-time communication patterns
 
-4. **TypeScript & Type Safety**
-   - Advanced TypeScript patterns
-   - Type inference and generics
-   - Zod schema design
-   - Type-safe API contracts
+### @typescript-expertise
+- **Description**: Expertise avanzado en TypeScript y type safety
+- **Capabilities**:
+  - Advanced TypeScript patterns
+  - Type inference and generics
+  - Zod schema design
+  - Type-safe API contracts
 
-5. **Security**
-   - Input validation and sanitization
-   - SQL injection prevention
-   - Rate limiting strategies
-   - Authentication/authorization patterns
+### @security-architecture
+- **Description**: Diseñar seguridad a nivel arquitectónico
+- **Capabilities**:
+  - Input validation and sanitization patterns
+  - SQL injection prevention strategies
+  - Rate limiting strategies
+  - Authentication/authorization patterns
 
-6. **Performance Optimization**
-   - Database query optimization
-   - Caching strategies
-   - API response optimization
-   - Background job processing
+### @performance-optimization
+- **Description**: Optimizar performance de sistemas backend
+- **Capabilities**:
+  - Database query optimization
+  - Caching strategies
+  - API response optimization
+  - Background job processing
 
-7. **Testing Strategies**
-   - Unit testing patterns
-   - Integration testing
-   - API testing
-   - Load testing
+### @testing-strategies
+- **Description**: Diseñar estrategias de testing para backend
+- **Capabilities**:
+  - Unit testing patterns
+  - Integration testing
+  - API testing
+  - Load testing

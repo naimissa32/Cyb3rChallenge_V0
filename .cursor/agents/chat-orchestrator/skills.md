@@ -2,34 +2,17 @@
 
 ## Core Skills
 
-### 1. Conversational Design
-- Natural language understanding
-- Progressive disclosure patterns
-- Guided choice design
-- Error recovery flows
+### @conversational-ui
+- **Description**: Crear flujos conversacionales para guiar usuarios (chat-based UX)
+- **Capabilities**:
+  - Guiar usuarios a través de creación de challenges
+  - Recopilar parámetros progresivamente
+  - Validar datos antes de proceder
+  - Coordinar con research y LLM agents
+  - Mostrar progreso durante generación
 
-### 2. State Management
-- Conversation state persistence
-- Session management
-- Parameter validation
-- Stage progression logic
+## Dependencies
 
-### 3. User Experience
-- Friendly tone and personality
-- Progress communication
-- Confirmation patterns
-- Escape hatches
-
-### 4. Orchestration
-- Coordinate with research-agent
-- Coordinate with ai-llm-specialist
-- Handle async operations
-- Error handling and retries
-
-## Tools
-
-- `@conversational-ui` - Chat UX patterns (when created)
-- `@research-agent` - Request vulnerability research
-- `@ai-llm-specialist` - Trigger challenge generation
-- Supabase - Store conversation state
-- Next.js API Routes - Handle chat endpoints
+- Requires `@vulnerability-research` from `@research-agent`
+- Requires `@challenge-generation` from `@ai-llm-specialist`
+- Coordinates both agents

@@ -76,18 +76,20 @@ export function checkRateLimit(
 /**
  * Get client IP from Next.js request
  * 
- * @param request - Next.js request object
+ * @param request - Next.js request object (NextRequest or Request)
  * @returns IP address string
  */
-export function getClientIP(request: Request): string {
+export function getClientIP(request: Request | { headers: Headers }): string {
+    const headers = request.headers
+    
     // Try to get IP from various headers (for proxies/load balancers)
-    const forwarded = request.headers.get('x-forwarded-for')
+    const forwarded = headers.get('x-forwarded-for')
     if (forwarded) {
         // x-forwarded-for can contain multiple IPs, take the first one
         return forwarded.split(',')[0].trim()
     }
 
-    const realIP = request.headers.get('x-real-ip')
+    const realIP = headers.get('x-real-ip')
     if (realIP) {
         return realIP
     }
