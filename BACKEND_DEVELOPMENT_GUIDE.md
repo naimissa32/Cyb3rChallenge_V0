@@ -16,6 +16,9 @@ Esta guía te ayudará a **orquestar el desarrollo completo del backend** usando
 6. [Fase 5: Chat Orchestrator](#fase-5-chat-orchestrator)
 7. [Fase 6: API Routes](#fase-6-api-routes)
 8. [Fase 7: Testing y Validación](#fase-7-testing-y-validación)
+9. [Fase 8: Integración Frontend-Backend](#fase-8-integración-frontend-backend)
+10. [Fase 9: Validación Manual y Testing End-to-End](#fase-9-validación-manual-y-testing-end-to-end)
+11. [Fase 10: Mejoras de UX y Optimización](#fase-10-mejoras-de-ux-y-optimización)
 
 ---
 
@@ -629,6 +632,279 @@ Ejecuta: pnpm run validate-backend
 
 ---
 
+## 🔗 Fase 8: Integración Frontend-Backend
+
+**Objetivo**: Conectar el frontend con los endpoints del backend para que la aplicación sea completamente funcional.
+
+### **Paso 8.1: Conectar ChallengeChat con API de Generación**
+
+**Pídele al agente**:
+```
+@view-builder Modifica components/challenge/challenge-chat.tsx para conectarlo con el backend.
+
+Debe:
+- Reemplazar el setTimeout mock con llamada real a POST /api/challenges/generate
+- Enviar los parámetros del usuario (topic, focus, audience, etc.) al endpoint
+- Manejar la respuesta inicial que incluye sessionId
+- Mostrar mensaje de confirmación al usuario
+- Manejar errores de red y mostrar mensajes apropiados
+
+Usa fetch API o una librería HTTP como axios. Asegúrate de incluir el header x-user-id.
+```
+
+**Lo que el agente hará**:
+- ✅ Reemplazar código mock con llamadas reales
+- ✅ Implementar manejo de errores
+- ✅ Agregar estados de carga (loading, error, success)
+- ✅ Validar datos antes de enviar
+
+---
+
+### **Paso 8.2: Implementar Polling de Estado**
+
+**Pídele al agente**:
+```
+@view-builder Implementa polling de estado en components/challenge/challenge-chat.tsx.
+
+Debe:
+- Hacer polling a GET /api/challenges/generate/[sessionId] cada 2-3 segundos
+- Mostrar el progreso actual (progress, message) al usuario
+- Actualizar los steps de generación en tiempo real usando onGenerationStart
+- Detener el polling cuando status === 'completed' o 'error'
+- Limpiar el intervalo cuando el componente se desmonte
+
+Usa useEffect y setInterval. Asegúrate de limpiar recursos correctamente.
+```
+
+**Lo que el agente hará**:
+- ✅ Implementar polling con useEffect y setInterval
+- ✅ Actualizar UI con progreso en tiempo real
+- ✅ Manejar estados de completado y error
+- ✅ Limpiar intervalos al desmontar
+
+---
+
+### **Paso 8.3: Mostrar Challenge Generado**
+
+**Pídele al agente**:
+```
+@view-builder Modifica components/challenge/challenge-chat.tsx para mostrar el challenge cuando esté completo.
+
+Debe:
+- Cuando status === 'completed', extraer el challenge de la respuesta
+- Llamar a onChallengeGenerated con el challenge completo
+- Transformar los datos del API al formato ChallengeData esperado
+- Manejar el caso donde el challenge aún no está disponible (status === 'generating')
+
+Asegúrate de que el formato de datos coincida con el tipo ChallengeData definido.
+```
+
+**Lo que el agente hará**:
+- ✅ Extraer challenge de la respuesta del API
+- ✅ Transformar datos al formato correcto
+- ✅ Llamar callbacks apropiados
+- ✅ Manejar casos edge
+
+---
+
+### **Paso 8.4: Implementar Manejo de Errores Robusto**
+
+**Pídele al agente**:
+```
+@view-builder Mejora el manejo de errores en components/challenge/challenge-chat.tsx.
+
+Debe:
+- Mostrar mensajes de error amigables al usuario
+- Manejar diferentes tipos de errores (red, servidor, validación)
+- Permitir reintentar la generación en caso de error
+- Mostrar estado de error en la UI (toast, banner, etc.)
+- Log errores para debugging (console.error)
+
+Usa try-catch en todas las llamadas async. Proporciona feedback visual claro.
+```
+
+**Lo que el agente hará**:
+- ✅ Implementar try-catch completo
+- ✅ Crear mensajes de error user-friendly
+- ✅ Agregar opción de retry
+- ✅ Mejorar feedback visual
+
+---
+
+## 🧪 Fase 9: Validación Manual y Testing End-to-End
+
+**Objetivo**: Validar que toda la aplicación funciona correctamente de extremo a extremo.
+
+### **Paso 9.1: Crear Scripts de Prueba Manual**
+
+**Pídele al agente**:
+```
+@backend-architect Crea scripts de prueba manual en scripts/test-endpoints.sh.
+
+Debe incluir:
+- Test de generación básica de challenge
+- Test de verificación de estado
+- Test de guardado de challenge
+- Test de listado de challenges
+- Test de error handling
+
+Usa curl o crea un script Node.js con fetch. Incluye instrucciones claras de uso.
+```
+
+**Lo que el agente hará**:
+- ✅ Crear scripts de prueba automatizados
+- ✅ Documentar cómo ejecutarlos
+- ✅ Validar todos los endpoints principales
+
+---
+
+### **Paso 9.2: Validar Flujo Completo End-to-End**
+
+**Pídele al agente**:
+```
+@backend-architect Crea una guía de validación end-to-end en VALIDATION_E2E_GUIDE.md.
+
+Debe documentar:
+- Pasos para probar generación completa desde frontend
+- Cómo verificar que los datos se guardan en BD
+- Cómo validar que el research agent funciona
+- Cómo verificar que la generación con IA funciona
+- Checklist de validación completa
+
+Incluye comandos específicos y resultados esperados.
+```
+
+**Lo que el agente hará**:
+- ✅ Crear guía de validación completa
+- ✅ Documentar todos los pasos
+- ✅ Incluir comandos y resultados esperados
+
+---
+
+### **Paso 9.3: Probar Persistencia en Base de Datos**
+
+**Pídele al agente**:
+```
+@database-specialist Crea un script para validar persistencia en scripts/validate-db.ts.
+
+Debe:
+- Verificar que los challenges se guardan correctamente
+- Validar que las relaciones (questions, options) se crean bien
+- Verificar que los research sources se guardan
+- Probar queries de lectura (listar, obtener por ID)
+- Validar índices y performance básica
+
+Usa Prisma Client. Incluye logging claro de resultados.
+```
+
+**Lo que el agente hará**:
+- ✅ Crear script de validación de BD
+- ✅ Probar CRUD completo
+- ✅ Validar relaciones y constraints
+- ✅ Verificar performance básica
+
+---
+
+## 🎨 Fase 10: Mejoras de UX y Optimización
+
+**Objetivo**: Mejorar la experiencia de usuario y optimizar el rendimiento.
+
+### **Paso 10.1: Mejorar Feedback Visual de Progreso**
+
+**Pídele al agente**:
+```
+@ui-designer Mejora components/challenge/generation-steps.tsx para mostrar progreso más detallado.
+
+Debe:
+- Mostrar porcentaje de progreso (0-100%)
+- Mostrar tiempo estimado restante
+- Animar transiciones entre steps
+- Mostrar iconos/indicadores visuales para cada etapa
+- Agregar skeleton loaders mientras carga
+
+Usa animaciones suaves. Mantén el diseño minimalista pero informativo.
+```
+
+**Lo que el agente hará**:
+- ✅ Mejorar componente de progreso
+- ✅ Agregar animaciones
+- ✅ Mejorar feedback visual
+- ✅ Agregar estimaciones de tiempo
+
+---
+
+### **Paso 10.2: Implementar Manejo de Errores Graceful**
+
+**Pídele al agente**:
+```
+@view-builder Mejora el manejo de errores en toda la aplicación de creación de challenges.
+
+Debe:
+- Mostrar toasts/banners informativos para errores
+- Permitir recuperación automática cuando sea posible
+- Mostrar sugerencias de solución para errores comunes
+- Mantener el estado de la conversación después de errores
+- Agregar opción de "Reportar problema" para errores inesperados
+
+Usa sonner o similar para toasts. Mantén mensajes claros y accionables.
+```
+
+**Lo que el agente hará**:
+- ✅ Implementar sistema de notificaciones
+- ✅ Agregar recuperación automática
+- ✅ Mejorar mensajes de error
+- ✅ Agregar opciones de ayuda
+
+---
+
+### **Paso 10.3: Optimizar Performance y Carga**
+
+**Pídele al agente**:
+```
+@frontend-architect Optimiza el rendimiento de la página de creación de challenges.
+
+Debe:
+- Implementar lazy loading para componentes pesados
+- Optimizar re-renders innecesarios (usar React.memo, useMemo)
+- Agregar debouncing para inputs
+- Optimizar polling (reducir frecuencia cuando no hay cambios)
+- Agregar loading states granulares
+
+Revisa el bundle size. Usa React DevTools Profiler para identificar problemas.
+```
+
+**Lo que el agente hará**:
+- ✅ Optimizar re-renders
+- ✅ Implementar lazy loading
+- ✅ Mejorar polling
+- ✅ Reducir bundle size
+
+---
+
+### **Paso 10.4: Agregar Validación en Frontend**
+
+**Pídele al agente**:
+```
+@view-builder Agrega validación en el frontend antes de enviar requests.
+
+Debe:
+- Validar que el topic no esté vacío
+- Validar que questionCount esté en rango válido (1-20)
+- Mostrar errores de validación inline
+- Prevenir envío de formularios inválidos
+- Validar formato de datos antes de mostrar preview
+
+Usa Zod para validación. Muestra errores claros y accionables.
+```
+
+**Lo que el agente hará**:
+- ✅ Agregar validación con Zod
+- ✅ Mostrar errores inline
+- ✅ Prevenir envíos inválidos
+- ✅ Mejorar UX de validación
+
+---
+
 ## 📝 Ejemplos de Uso de Agentes
 
 ### **Ejemplo 1: Pedir Implementación Específica**
@@ -689,6 +965,13 @@ Revisa el código, identifica el problema y corrígelo.
 ### **Sprint 4: APIs y Testing (Semana 3-4)**
 7. ✅ Fase 6: API Routes (Pasos 6.1 - 6.4)
 8. ✅ Fase 7: Testing y Validación (Pasos 7.1 - 7.3)
+
+### **Sprint 5: Integración y Validación (Semana 4-5)**
+9. ⏳ Fase 8: Integración Frontend-Backend (Pasos 8.1 - 8.4)
+10. ⏳ Fase 9: Validación Manual y Testing End-to-End (Pasos 9.1 - 9.3)
+
+### **Sprint 6: Optimización y Producción (Semana 5-6)**
+11. ⏳ Fase 10: Mejoras de UX y Optimización (Pasos 10.1 - 10.4)
 
 ---
 
@@ -768,6 +1051,24 @@ También revisa RESEARCH_SOURCES_CLASSIFICATION.md para ver qué fuentes debemos
 - [ ] Tests de integración creados
 - [ ] Script de validación creado
 
+### **Fase 8: Integración Frontend-Backend**
+- [ ] ChallengeChat conectado con API de generación
+- [ ] Polling de estado implementado
+- [ ] Challenge generado se muestra correctamente
+- [ ] Manejo de errores robusto implementado
+
+### **Fase 9: Validación Manual y Testing End-to-End**
+- [ ] Scripts de prueba manual creados
+- [ ] Guía de validación end-to-end documentada
+- [ ] Persistencia en BD validada
+- [ ] Flujo completo probado y funcionando
+
+### **Fase 10: Mejoras de UX y Optimización**
+- [ ] Feedback visual de progreso mejorado
+- [ ] Manejo de errores graceful implementado
+- [ ] Performance optimizada
+- [ ] Validación en frontend agregada
+
 ---
 
 ## 🎓 Consejos Finales
@@ -777,6 +1078,28 @@ También revisa RESEARCH_SOURCES_CLASSIFICATION.md para ver qué fuentes debemos
 3. **Coordina Agentes**: Usa @backend-architect para coordinar múltiples agentes
 4. **Valida Paso a Paso**: Después de cada fase, valida que todo funcione
 5. **Revisa Código**: Pide al agente que revise y optimice el código periódicamente
+
+---
+
+---
+
+## 🎯 Estado Actual del Proyecto
+
+### ✅ Fases Completadas (1-7)
+- **Fase 1**: Arquitectura y Base de Datos ✅
+- **Fase 2**: Research Agent ✅
+- **Fase 3**: Agentes de Procesamiento ✅
+- **Fase 4**: AI/LLM Specialist ✅
+- **Fase 5**: Chat Orchestrator ✅
+- **Fase 6**: API Routes ✅
+- **Fase 7**: Testing y Validación ✅
+
+### ⏳ Fases Pendientes (8-10)
+- **Fase 8**: Integración Frontend-Backend ⏳
+- **Fase 9**: Validación Manual y Testing End-to-End ⏳
+- **Fase 10**: Mejoras de UX y Optimización ⏳
+
+**Nota**: Las fases 8-10 son necesarias para tener una aplicación completamente funcional y lista para producción. Ver `CURRENT_STATUS_AND_TESTING.md` para más detalles sobre el estado actual.
 
 ---
 
