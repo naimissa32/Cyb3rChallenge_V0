@@ -217,22 +217,25 @@ export async function PUT(
             })
 
             // Create options for multiple-choice questions
+            // First, fetch all questions to get their IDs
+            const createdQuestions = await prisma.question.findMany({
+                where: { challengeId: id },
+                orderBy: { order: 'asc' },
+            })
+
+            // Create options for each multiple-choice question
             for (const [index, q] of body.questions.entries()) {
                 if (q.type === 'multiple-choice' && q.options) {
-                    await prisma.option.createMany({
-                        data: q.options.map((opt, optIndex) => ({
-                            questionId: (
-                                await prisma.question.findFirst({
-                                    where: {
-                                        challengeId: id,
-                                        order: q.order ?? index,
-                                    },
-                                })
-                            )!.id,
-                            text: opt.text,
-                            order: opt.order ?? optIndex,
-                        })),
-                    })
+                    const question = createdQuestions[index]
+                    if (question) {
+                        await prisma.option.createMany({
+                            data: q.options.map((opt, optIndex) => ({
+                                questionId: question.id,
+                                text: opt.text,
+                                order: opt.order ?? optIndex,
+                            })),
+                        })
+                    }
                 }
             }
 
