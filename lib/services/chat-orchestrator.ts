@@ -818,36 +818,116 @@ export async function startChallengeGeneration(
             return { success: false, error: 'Challenge data is missing' }
         }
 
-        // Save challenge to database
-        const savedChallenge = await prisma.challenge.create({
+        // Store challenge data in a const to avoid TypeScript errors
+        const challengeData = generationResult.challenge
+
+        // Save challenge to database (optimized with transaction and batch inserts)
+        const saveStartTime = Date.now()
+        const savedChallenge = await prisma.$transaction(async (tx) => {
+            try {
+                // Step 1: Create challenge
+                const challenge = await tx.challenge.create({
+                    data: {
+                        title: challengeData.title,
+                        scenario: challengeData.scenario,
+                        creatorId: state.userId || null,
+                        status: 'draft',
+                        researchSources: generationResult.researchSources
+                            ? JSON.stringify(generationResult.researchSources)
+                            : null,
+                    },
+                })
+
+                // Step 2: Prepare questions data for batch insert
+                const questionsData = challengeData.questions.map((q, index) => ({
+                    challengeId: challenge.id,
+                    type: q.type,
+                    text: q.text,
+                    correctAnswer: typeof q.correctAnswer === 'number'
+                        ? q.correctAnswer.toString()
+                        : q.correctAnswer,
+                    explanation: q.explanation,
+                    sources: JSON.stringify(q.sources || []),
+                    order: q.order ?? index,
+                }))
+
+                // Validate questions data
+                if (questionsData.length === 0) {
+                    throw new Error('Cannot save challenge without questions')
+                }
+
+                // Step 3: Batch insert all questions
+                await tx.question.createMany({
+                    data: questionsData,
+                })
+
+                // Step 4: Fetch created questions to get their IDs (needed for options)
+                const createdQuestions = await tx.question.findMany({
+                    where: { challengeId: challenge.id },
+                    orderBy: { order: 'asc' },
+                })
+
+                // Step 5: Prepare and batch insert all options
+                const optionsData: Array<{ questionId: string; text: string; order: number }> = []
+                for (let i = 0; i < challengeData.questions.length; i++) {
+                    const q = challengeData.questions[i]
+                    const questionId = createdQuestions[i]?.id
+
+                    if (q.type === 'multiple-choice' && q.options && questionId) {
+                        for (let optIndex = 0; optIndex < q.options.length; optIndex++) {
+                            const opt = q.options[optIndex]
+                            optionsData.push({
+                                questionId,
+                                text: opt.text,
+                                order: opt.order ?? optIndex,
+                            })
+                        }
+                    }
+                }
+
+                // Batch insert all options at once
+                if (optionsData.length > 0) {
+                    await tx.option.createMany({
+                        data: optionsData,
+                    })
+                }
+
+                // Step 6: Return challenge with all relations
+                return tx.challenge.findUnique({
+                    where: { id: challenge.id },
+                    include: {
+                        questions: {
+                            include: {
+                                options: true,
+                            },
+                            orderBy: { order: 'asc' },
+                        },
+                    },
+                })
+            } catch (error) {
+                logger.error(LogCategory.GENERATION, 'save_transaction', 'Transaction failed during challenge save', {
+                    sessionId,
+                    error: error instanceof Error ? error : new Error(String(error)),
+                })
+                throw error // Re-throw para que Prisma haga rollback automático
+            }
+        })
+
+        if (!savedChallenge) {
+            throw new Error('Failed to save challenge to database')
+        }
+
+        const saveDuration = Date.now() - saveStartTime
+        logger.info(LogCategory.GENERATION, 'save_step', 'Challenge saved to database (optimized)', {
+            sessionId,
+            duration: saveDuration,
             data: {
-                title: generationResult.challenge.title,
-                scenario: generationResult.challenge.scenario,
-                creatorId: state.userId || null,
-                status: 'draft',
-                researchSources: generationResult.researchSources
-                    ? JSON.stringify(generationResult.researchSources)
-                    : null,
-                questions: {
-                    create: generationResult.challenge.questions.map((q, index) => ({
-                        type: q.type,
-                        text: q.text,
-                        correctAnswer: typeof q.correctAnswer === 'number'
-                            ? q.correctAnswer.toString()
-                            : q.correctAnswer,
-                        explanation: q.explanation,
-                        sources: JSON.stringify(q.sources || []),
-                        order: q.order ?? index,
-                        options: q.type === 'multiple-choice' && q.options
-                            ? {
-                                create: q.options.map((opt, optIndex) => ({
-                                    text: opt.text,
-                                    order: opt.order ?? optIndex,
-                                })),
-                            }
-                            : undefined,
-                    })),
-                },
+                challengeId: savedChallenge.id,
+                questionsCount: challengeData.questions.length,
+                optionsCount: challengeData.questions.reduce(
+                    (sum, q) => sum + (q.options?.length || 0),
+                    0
+                ),
             },
         })
 

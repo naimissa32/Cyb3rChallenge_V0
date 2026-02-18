@@ -155,6 +155,24 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
             })
         }
 
+        // Process MITRE techniques
+        let processedMITRETechniques: Array<{ id: string; name: string; tactics?: string[] }> = []
+        if (mitreTechniques.status === 'fulfilled' && Array.isArray(mitreTechniques.value)) {
+            // Type assertion is safe here because we know the structure from queryMITREAttack
+            processedMITRETechniques = mitreTechniques.value.map((tech) => ({
+                id: tech.id,
+                name: tech.name,
+                tactics: tech.tactics || [],
+            }))
+            logger.debug(LogCategory.RESEARCH, 'process_results', 'MITRE ATT&CK processed', {
+                data: { count: processedMITRETechniques.length },
+            })
+        } else {
+            logger.warn(LogCategory.RESEARCH, 'process_results', 'MITRE ATT&CK API failed', {
+                error: mitreTechniques.reason instanceof Error ? mitreTechniques.reason : new Error(String(mitreTechniques.reason)),
+            })
+        }
+
         // Process RSS results
         const allResults: ResearchResult[] = []
         if (rssResults.status === 'fulfilled' && Array.isArray(rssResults.value)) {
@@ -202,7 +220,7 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
         ]
 
         // Build summary
-        const summary = buildSummary(sortedCVEs, incidents, allResults, mitreTechniques)
+        const summary = buildSummary(sortedCVEs, incidents, allResults, mitreTechniques) // Pass PromiseSettledResult for buildSummary
 
         // Convert CVEs to VulnerabilityInfo format (they're compatible)
         const rawVulnerabilities: VulnerabilityInfo[] = sortedCVEs.map(cve => ({
@@ -239,9 +257,13 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
         
         const agentsStartTime = Date.now()
         try {
-            // Step 1: Vulnerability Extractor
+            // Step 1: Vulnerability Extractor (pass existing CVEs to avoid duplicate API calls)
             logger.debug(LogCategory.RESEARCH, 'process_agents', 'Running vulnerability extractor')
-            const extractedVulnerabilities = await extractVulnerabilities(combinedText)
+            const extractedVulnerabilities = await extractVulnerabilities(
+                combinedText,
+                sortedCVEs, // Pass existing CVEs to avoid duplicate NVD calls
+                exploitedCVEs // Pass exploited CVEs to avoid duplicate CISA KEV calls
+            )
             const vulnerabilities = extractedVulnerabilities.length > 0 
                 ? extractedVulnerabilities 
                 : rawVulnerabilities
@@ -249,12 +271,13 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
                 data: { count: vulnerabilities.length },
             })
 
-            // Step 2: Attack Structure Analyzer
+            // Step 2: Attack Structure Analyzer (pass existing MITRE techniques to avoid duplicate API calls)
             logger.debug(LogCategory.RESEARCH, 'process_agents', 'Running attack structure analyzer')
             const primaryVuln = vulnerabilities[0]
             const attackStructure = await analyzeAttackStructure(
                 combinedText,
-                primaryVuln ? { attackVectors: primaryVuln.attackVectors } : undefined
+                primaryVuln ? { attackVectors: primaryVuln.attackVectors } : undefined,
+                processedMITRETechniques // Pass existing MITRE techniques to avoid duplicate API calls
             )
             logger.debug(LogCategory.RESEARCH, 'process_agents', 'Attack structure analysis completed')
 
@@ -272,14 +295,15 @@ export async function performResearch(query: ResearchQuery): Promise<CompleteRes
             )
             logger.debug(LogCategory.RESEARCH, 'process_agents', 'Context enrichment completed')
 
-            // Step 5: Information Validator
+            // Step 5: Information Validator (pass existing CVEs to avoid duplicate API calls)
             logger.debug(LogCategory.RESEARCH, 'process_agents', 'Running information validator')
             validated = await validateInformation(
                 vulnerabilities,
                 attackStructure,
                 resolution,
                 context,
-                allSources
+                allSources,
+                sortedCVEs // Pass existing CVEs to avoid duplicate NVD calls
             )
             const agentsDuration = Date.now() - agentsStartTime
             logger.info(LogCategory.RESEARCH, 'process_agents', 'All processing agents completed', {

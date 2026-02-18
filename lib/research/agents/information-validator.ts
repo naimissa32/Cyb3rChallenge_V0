@@ -11,8 +11,23 @@ import { queryCISAKEV } from '../cisa-kev'
 
 /**
  * Verify CVE exists in NVD
+ * 
+ * @param cve - CVE ID to verify
+ * @param existingCVEs - Optional array of CVEs already obtained (to avoid duplicate calls)
  */
-async function verifyCVE(cve: string): Promise<boolean> {
+async function verifyCVE(
+    cve: string,
+    existingCVEs?: Array<{ cve: string }>
+): Promise<boolean> {
+    // Check in existing CVEs first (avoid duplicate API call)
+    if (existingCVEs) {
+        const found = existingCVEs.find(c => c.cve === cve)
+        if (found) {
+            return true
+        }
+    }
+
+    // Fallback: query NVD API if not found in existing data
     try {
         const results = await queryNVD({
             topic: cve,
@@ -203,6 +218,7 @@ function calculateCompleteness(
  * @param resolution - Extracted resolution information
  * @param context - Enriched context
  * @param sources - Source URLs used in research
+ * @param existingCVEs - Optional array of CVEs already obtained (to avoid duplicate calls)
  * @returns ValidatedInformation
  */
 export async function validateInformation(
@@ -210,12 +226,13 @@ export async function validateInformation(
     attackStructure: AttackStructure,
     resolution: ResolutionInfo,
     context: EnrichedContext,
-    sources: string[]
+    sources: string[],
+    existingCVEs?: Array<{ cve: string }>
 ): Promise<ValidatedInformation> {
-    // Verify CVEs
+    // Verify CVEs (use existing data if provided)
     const cveVerified = await Promise.all(
         vulnerabilities.map(v =>
-            v.cve !== 'UNKNOWN' ? verifyCVE(v.cve) : Promise.resolve(false)
+            v.cve !== 'UNKNOWN' ? verifyCVE(v.cve, existingCVEs) : Promise.resolve(false)
         )
     )
 

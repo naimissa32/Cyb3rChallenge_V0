@@ -88,8 +88,14 @@ const TECHNIQUE_PATTERNS: Record<string, RegExp[]> = {
 
 /**
  * Identify MITRE techniques from text
+ * 
+ * @param text - Text to analyze
+ * @param existingMITRETechniques - Optional array of MITRE techniques already obtained (to avoid duplicate calls)
  */
-async function identifyTechniques(text: string): Promise<string[]> {
+async function identifyTechniques(
+    text: string,
+    existingMITRETechniques?: Array<{ id: string; name: string; tactics?: string[] }>
+): Promise<string[]> {
     const techniques: string[] = []
     const lowerText = text.toLowerCase()
 
@@ -103,21 +109,30 @@ async function identifyTechniques(text: string): Promise<string[]> {
         }
     }
 
-    // Query MITRE API for additional techniques
-    try {
-        const mitreResults = await queryMITREAttack({
-            topic: text.substring(0, 200), // Use first 200 chars as topic
-            keywords: extractKeywords(text),
-            maxResults: 10
-        })
-
-        for (const technique of mitreResults) {
+    // Use existing MITRE techniques if provided (avoid duplicate API call)
+    if (existingMITRETechniques && existingMITRETechniques.length > 0) {
+        for (const technique of existingMITRETechniques) {
             if (!techniques.includes(technique.id)) {
                 techniques.push(technique.id)
             }
         }
-    } catch (error) {
-        console.warn('Error querying MITRE API:', error)
+    } else {
+        // Query MITRE API for additional techniques (fallback if not provided)
+        try {
+            const mitreResults = await queryMITREAttack({
+                topic: text.substring(0, 200), // Use first 200 chars as topic
+                keywords: extractKeywords(text),
+                maxResults: 10
+            })
+
+            for (const technique of mitreResults) {
+                if (!techniques.includes(technique.id)) {
+                    techniques.push(technique.id)
+                }
+            }
+        } catch (error) {
+            console.warn('Error querying MITRE API:', error)
+        }
     }
 
     return [...new Set(techniques)]
@@ -306,14 +321,16 @@ function extractInitialAccess(text: string): string | null {
  * 
  * @param text - Text describing the attack
  * @param vulnerabilityInfo - Optional vulnerability information for context
+ * @param existingMITRETechniques - Optional array of MITRE techniques already obtained (to avoid duplicate calls)
  * @returns AttackStructure
  */
 export async function analyzeAttackStructure(
     text: string,
-    vulnerabilityInfo?: { attackVectors?: string[] }
+    vulnerabilityInfo?: { attackVectors?: string[] },
+    existingMITRETechniques?: Array<{ id: string; name: string; tactics?: string[] }>
 ): Promise<AttackStructure> {
-    // Identify techniques
-    const techniques = await identifyTechniques(text)
+    // Identify techniques (use existing if provided)
+    const techniques = await identifyTechniques(text, existingMITRETechniques)
 
     // Map techniques to tactics
     const tacticsFromTechniques = await mapTechniquesToTactics(techniques)
