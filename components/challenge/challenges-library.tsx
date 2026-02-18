@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Plus, Search, Play, Edit2, Share2, Trash2, MoreVertical, Loader2 } from "lucide-react"
+import { Plus, Search, Play, Edit2, Trash2, MoreVertical, Loader2 } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +14,7 @@ import {
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { ShareLink } from "./share-button"
 import type { Challenge } from "@/types/challenge"
 import type { ApiResponse } from "@/types/api"
 
@@ -205,34 +206,12 @@ function ChallengeCard({ challenge, onDelete, isDeleting = false }: ChallengeCar
                 <Edit2 className="w-4 h-4 mr-2" />
                 Edit
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={async () => {
-                const url = `${window.location.origin}/challenges/${challenge.id}`
-                try {
-                  await navigator.clipboard.writeText(url)
-                  toast.success('Link copied to clipboard')
-                } catch (error) {
-                  // Fallback for browsers that don't support clipboard API
-                  const input = document.createElement('input')
-                  input.value = url
-                  input.style.position = 'fixed'
-                  input.style.opacity = '0'
-                  document.body.appendChild(input)
-                  input.select()
-                  try {
-                    document.execCommand('copy')
-                    toast.success('Link copied to clipboard')
-                  } catch (fallbackError) {
-                    toast.error('Failed to copy link', {
-                      description: 'Please copy the URL manually'
-                    })
-                  } finally {
-                    document.body.removeChild(input)
-                  }
-                }
-              }}>
-                <Share2 className="w-4 h-4 mr-2" />
-                Share
-              </DropdownMenuItem>
+              <div className="px-2 py-1.5">
+                <ShareLink
+                  challengeId={challenge.id}
+                  challengeTitle={challenge.title}
+                />
+              </div>
               <DropdownMenuItem
                 className="text-destructive"
                 onClick={() => onDelete(challenge.id)}

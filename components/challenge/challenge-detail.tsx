@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
-import { ArrowLeft, Save, Edit2, Play, Share2, Trash2, Loader2 } from "lucide-react"
+import { ArrowLeft, Save, Edit2, Play, Trash2, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { ShareButton } from "./share-button"
 import type { ChallengeData, Question } from "./challenge-creator"
 import type { Challenge, ChallengeCreateInput } from "@/types/challenge"
 import type { ApiResponse } from "@/types/api"
@@ -48,15 +49,15 @@ const transformChallengeDataToCreateInput = (challenge: ChallengeData): Partial<
     questions: challenge.questions.map((q, index) => ({
       type: q.type,
       text: q.text,
-      correctAnswer: q.correctAnswer,
+      correctAnswer: q.correctAnswer ?? (q.type === 'multiple-choice' ? 0 : ''),
       explanation: q.explanation,
       sources: [],
       order: index,
       options: q.type === 'multiple-choice' && q.options
         ? q.options.map((opt, idx) => ({
-            text: opt,
-            order: idx,
-          }))
+          text: opt,
+          order: idx,
+        }))
         : undefined,
     })),
   }
@@ -78,7 +79,7 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
     try {
       setLoading(true)
       const response = await fetch(`/api/challenges/${challengeId}`)
-      
+
       if (!response.ok) {
         if (response.status === 404) {
           throw new Error('Challenge not found')
@@ -90,7 +91,7 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
       }
 
       const data: ApiResponse<Challenge> = await response.json()
-      
+
       if (data.success && data.data) {
         const challengeData = transformChallengeToChallengeData(data.data)
         setChallenge(challengeData)
@@ -143,7 +144,7 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
     try {
       setSaving(true)
       const updateData = transformChallengeDataToCreateInput(editedChallenge)
-      
+
       const response = await fetch(`/api/challenges/${challenge.id}`, {
         method: 'PUT',
         headers: {
@@ -158,7 +159,7 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
       }
 
       const data: ApiResponse<Challenge> = await response.json()
-      
+
       if (data.success && data.data) {
         const challengeData = transformChallengeToChallengeData(data.data)
         setChallenge(challengeData)
@@ -210,31 +211,6 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
     setIsEditing(false)
   }
 
-  const handleShare = async () => {
-    const url = `${window.location.origin}/challenges/${challengeId}`
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.success('Link copied to clipboard')
-    } catch (error) {
-      // Fallback for browsers that don't support clipboard API
-      const input = document.createElement('input')
-      input.value = url
-      input.style.position = 'fixed'
-      input.style.opacity = '0'
-      document.body.appendChild(input)
-      input.select()
-      try {
-        document.execCommand('copy')
-        toast.success('Link copied to clipboard')
-      } catch (fallbackError) {
-        toast.error('Failed to copy link', {
-          description: 'Please copy the URL manually'
-        })
-      } finally {
-        document.body.removeChild(input)
-      }
-    }
-  }
 
   if (loading) {
     return (
@@ -319,12 +295,13 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
                   <Edit2 className="w-4 h-4 mr-2" />
                   Edit
                 </Button>
-                <Button variant="outline" onClick={handleShare}>
-                  <Share2 className="w-4 h-4 mr-2" />
-                  Share
-                </Button>
-                <Button 
-                  variant="outline" 
+                <ShareButton
+                  challengeId={challengeId}
+                  challengeTitle={challenge?.title}
+                  variant="outline"
+                />
+                <Button
+                  variant="outline"
                   className="text-destructive hover:text-destructive"
                   onClick={handleDelete}
                 >
@@ -409,45 +386,44 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
               {question.type === "multiple-choice" && question.options && (
                 <div className="space-y-2 mt-4">
                   {question.options.map((option, optIndex) => {
-                    const isCorrect = typeof question.correctAnswer === 'number' 
+                    const isCorrect = typeof question.correctAnswer === 'number'
                       ? optIndex === question.correctAnswer
                       : optIndex === parseInt(String(question.correctAnswer), 10)
                     return (
-                    <div
-                      key={optIndex}
-                      className={`p-3 rounded-lg border ${
-                        isCorrect
+                      <div
+                        key={optIndex}
+                        className={`p-3 rounded-lg border ${isCorrect
                           ? "border-accent bg-accent/10"
                           : "border-border"
-                      }`}
-                    >
-                      <div className="flex items-start gap-2">
-                        <span className="font-mono text-sm text-muted-foreground min-w-[24px]">
-                          {String.fromCharCode(65 + optIndex)}.
-                        </span>
-                        {isEditing ? (
-                          <Input
-                            value={option}
-                            onChange={(e) => {
-                              const updatedQuestions = [...(editedChallenge?.questions || [])]
-                              const updatedOptions = [...(question.options || [])]
-                              updatedOptions[optIndex] = e.target.value
-                              updatedQuestions[index] = {
-                                ...question,
-                                options: updatedOptions,
-                              }
-                              setEditedChallenge({
-                                ...editedChallenge!,
-                                questions: updatedQuestions,
-                              })
-                            }}
-                            className="flex-1"
-                          />
-                        ) : (
-                          <span className="text-sm">{option}</span>
-                        )}
+                          }`}
+                      >
+                        <div className="flex items-start gap-2">
+                          <span className="font-mono text-sm text-muted-foreground min-w-[24px]">
+                            {String.fromCharCode(65 + optIndex)}.
+                          </span>
+                          {isEditing ? (
+                            <Input
+                              value={option}
+                              onChange={(e) => {
+                                const updatedQuestions = [...(editedChallenge?.questions || [])]
+                                const updatedOptions = [...(question.options || [])]
+                                updatedOptions[optIndex] = e.target.value
+                                updatedQuestions[index] = {
+                                  ...question,
+                                  options: updatedOptions,
+                                }
+                                setEditedChallenge({
+                                  ...editedChallenge!,
+                                  questions: updatedQuestions,
+                                })
+                              }}
+                              className="flex-1"
+                            />
+                          ) : (
+                            <span className="text-sm">{option}</span>
+                          )}
+                        </div>
                       </div>
-                    </div>
                     )
                   })}
                 </div>
