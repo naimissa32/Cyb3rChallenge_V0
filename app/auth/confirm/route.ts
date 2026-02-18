@@ -1,0 +1,47 @@
+/**
+ * Email Confirmation Route
+ * 
+ * Handles email confirmation after user signs up.
+ * Exchanges the token_hash for a session.
+ */
+
+import { type EmailOtpType } from '@supabase/supabase-js'
+import { type NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
+
+export async function GET(request: NextRequest) {
+    const { searchParams } = new URL(request.url)
+    const token_hash = searchParams.get('token_hash')
+    const type = searchParams.get('type') as EmailOtpType | null
+    const next = '/'
+
+    // Create redirect link without the secret token
+    const redirectTo = request.nextUrl.clone()
+    redirectTo.pathname = next
+    redirectTo.searchParams.delete('token_hash')
+    redirectTo.searchParams.delete('type')
+
+    if (token_hash && type) {
+        const supabase = await createClient()
+        if (!supabase) {
+            redirectTo.pathname = '/login'
+            redirectTo.searchParams.set('error', 'Authentication is not configured')
+            return NextResponse.redirect(redirectTo)
+        }
+
+        const { error } = await supabase.auth.verifyOtp({
+            type,
+            token_hash,
+        })
+
+        if (!error) {
+            redirectTo.searchParams.delete('next')
+            return NextResponse.redirect(redirectTo)
+        }
+    }
+
+    // Return the user to an error page with some instructions
+    redirectTo.pathname = '/login'
+    redirectTo.searchParams.set('error', 'Invalid or expired confirmation link')
+    return NextResponse.redirect(redirectTo)
+}

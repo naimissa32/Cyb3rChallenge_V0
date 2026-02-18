@@ -12,6 +12,7 @@ import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/type
 import { rateLimit, DEFAULT_RATE_LIMIT } from '@/lib/middleware/rate-limit'
 import { validateMessage, sanitizeForLLM } from '@/lib/utils/input-sanitizer'
 import { logger, LogCategory } from '@/lib/utils/logger'
+import { getCurrentUser } from '@/lib/middleware/auth'
 
 /**
  * POST /api/conversation
@@ -68,8 +69,9 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        // Get user ID from headers (if authenticated)
-        const userId = request.headers.get('x-user-id') || undefined
+        // Get authenticated user
+        const { user: authUser } = await getCurrentUser()
+        const userId = authUser?.id
 
         let currentSessionId = sessionId
 
@@ -112,7 +114,7 @@ export async function POST(request: NextRequest) {
         const llmSafeMessage = sanitizeForLLM(sanitizedMessage)
 
         // Process user message
-        const response: ChatResponse = await processUserMessage(currentSessionId, llmSafeMessage)
+        const response: ChatResponse = await processUserMessage(currentSessionId, llmSafeMessage, userId)
 
         return NextResponse.json(
             createSuccessResponse({

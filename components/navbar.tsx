@@ -6,9 +6,12 @@ import { useState } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Menu, X } from "lucide-react"
+import { useAuth } from "@/lib/contexts/auth-context"
+import { NavbarUserMenu } from "@/components/navbar-user-menu"
 
 export function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
+  const { user, loading } = useAuth()
 
   const handleSmoothScroll = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault()
@@ -77,10 +80,20 @@ export function Navbar() {
           </nav>
         </div>
         <div className="hidden items-center gap-4 md:flex">
-          <Button variant="ghost" size="sm">
-            Sign in
-          </Button>
-          <Button size="sm">Get Started</Button>
+          {loading ? (
+            <div className="h-8 w-8 animate-pulse rounded-full bg-muted" />
+          ) : user ? (
+            <NavbarUserMenu />
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/login">Sign in</Link>
+              </Button>
+              <Button size="sm" asChild>
+                <Link href="/signup">Get Started</Link>
+              </Button>
+            </>
+          )}
         </div>
         <button className="md:hidden" onClick={() => setIsOpen(!isOpen)} aria-label="Toggle menu">
           {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -132,10 +145,29 @@ export function Navbar() {
               Enterprise
             </a>
             <div className="flex flex-col gap-2 pt-4">
-              <Button variant="ghost" size="sm">
-                Sign in
-              </Button>
-              <Button size="sm">Get Started</Button>
+              {loading ? (
+                <div className="h-8 w-8 animate-pulse rounded-full bg-muted" />
+              ) : user ? (
+                <>
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link href="/profile">Profile</Link>
+                  </Button>
+                  <form action="/auth/signout" method="POST">
+                    <Button type="submit" variant="ghost" size="sm" className="w-full justify-start">
+                      Log out
+                    </Button>
+                  </form>
+                </>
+              ) : (
+                <>
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link href="/login">Sign in</Link>
+                  </Button>
+                  <Button size="sm" asChild>
+                    <Link href="/signup">Get Started</Link>
+                  </Button>
+                </>
+              )}
             </div>
           </nav>
         </div>

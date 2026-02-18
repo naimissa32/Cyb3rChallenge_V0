@@ -10,6 +10,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db/client'
 import type { Challenge, ChallengeCreateInput } from '@/types/challenge'
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/types/api'
+import { getCurrentUser } from '@/lib/middleware/auth'
+import { logger, LogCategory } from '@/lib/utils/logger'
 
 /**
  * POST /api/challenges
@@ -20,8 +22,20 @@ import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/type
  */
 export async function POST(request: NextRequest) {
     try {
-        // Get user ID from headers (if authenticated)
-        const userId = request.headers.get('x-user-id') || undefined
+        // Get authenticated user
+        const { user: authUser, error: authError } = await getCurrentUser()
+
+        if (authError || !authUser) {
+            return NextResponse.json(
+                createErrorResponse(
+                    ApiErrorCode.UNAUTHORIZED,
+                    'Authentication required to create challenges'
+                ),
+                { status: 401 }
+            )
+        }
+
+        const userId = authUser.id
 
         // Parse request body
         const body: ChallengeCreateInput = await request.json()
@@ -80,11 +94,11 @@ export async function POST(request: NextRequest) {
                         order: q.order ?? index,
                         options: q.type === 'multiple-choice' && q.options
                             ? {
-                                  create: q.options.map((opt, optIndex) => ({
-                                      text: opt.text,
-                                      order: opt.order ?? optIndex,
-                                  })),
-                              }
+                                create: q.options.map((opt, optIndex) => ({
+                                    text: opt.text,
+                                    order: opt.order ?? optIndex,
+                                })),
+                            }
                             : undefined,
                     })),
                 },
@@ -135,7 +149,10 @@ export async function POST(request: NextRequest) {
             { status: 201 }
         )
     } catch (error) {
-        console.error('[POST /api/challenges] Error:', error)
+        logger.error(LogCategory.API, 'challenges_post', 'Failed to save challenge', {
+            sessionId: undefined,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
 
         return NextResponse.json(
             createErrorResponse(
@@ -160,8 +177,9 @@ export async function POST(request: NextRequest) {
  */
 export async function GET(request: NextRequest) {
     try {
-        // Get user ID from headers (if authenticated)
-        const userId = request.headers.get('x-user-id') || undefined
+        // Get authenticated user
+        const { user: authUser } = await getCurrentUser()
+        const userId = authUser?.id
 
         // Parse query params
         const searchParams = request.nextUrl.searchParams
@@ -237,7 +255,10 @@ export async function GET(request: NextRequest) {
             })
         )
     } catch (error) {
-        console.error('[GET /api/challenges] Error:', error)
+        logger.error(LogCategory.API, 'challenges_get', 'Failed to list challenges', {
+            sessionId: undefined,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
 
         return NextResponse.json(
             createErrorResponse(

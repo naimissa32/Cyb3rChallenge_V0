@@ -12,7 +12,9 @@ Este documento explica cómo configurar las variables de entorno necesarias en V
 
 #### Opción A: Desde el Dashboard de Vercel (Recomendado)
 
-1. Ve a tu proyecto en [Vercel Dashboard](https://vercel.com/dashboard)
+1. Ve a tu proyecto en [Vercel Dashboard](
+    
+)
 2. Selecciona el proyecto `cyb3rchallenge`
 3. Ve a **Settings** → **Environment Variables**
 4. Haz clic en **Add New**

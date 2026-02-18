@@ -239,7 +239,8 @@ export async function addMessageToHistory(
  */
 export async function processUserMessage(
     sessionId: string,
-    userMessage: string
+    userMessage: string,
+    userId?: string
 ): Promise<ChatResponse> {
     logger.info(LogCategory.CONVERSATION, 'process_message', 'Processing user message', {
         sessionId,
@@ -252,8 +253,8 @@ export async function processUserMessage(
             sessionId,
         })
         // Create new session if not found
-        const newState = await createConversationSession()
-        return await processUserMessage(newState.sessionId, userMessage)
+        const newState = await createConversationSession(userId)
+        return await processUserMessage(newState.sessionId, userMessage, userId)
     }
 
     logger.debug(LogCategory.CONVERSATION, 'process_message', 'Current conversation state', {
@@ -561,7 +562,6 @@ async function handleCompletedStage(
     userMessage: string
 ): Promise<ChatResponse> {
     const lower = userMessage.toLowerCase().trim()
-    const challengeId = state.collected.challengeId
 
     // Check if user wants to create another challenge
     if (
@@ -576,7 +576,7 @@ async function handleCompletedStage(
         logger.info(LogCategory.CONVERSATION, 'handle_completed', 'User wants to create another challenge', {
             sessionId: state.sessionId,
         })
-        
+
         await updateConversationStage(state.sessionId, 'greeting', {
             topic: undefined,
             services: [],
@@ -585,7 +585,6 @@ async function handleCompletedStage(
             questionCount: undefined,
             includeCommands: undefined,
             warRoomMode: undefined,
-            challengeId: undefined,
         })
 
         return {
@@ -604,9 +603,7 @@ async function handleCompletedStage(
         lower.includes('show')
     ) {
         return {
-            message: challengeId
-                ? `Tu challenge ha sido generado exitosamente! 🎉\n\nChallenge ID: ${challengeId}\n\n¿Quieres crear otro challenge o necesitas algo más?`
-                : 'Challenge generado exitosamente! ¿Quieres crear otro challenge?',
+            message: 'Challenge generado exitosamente! 🎉\n\nPuedes ver tus challenges en la página de Challenges. ¿Quieres crear otro challenge?',
             stage: 'completed',
             collected: state.collected,
         }

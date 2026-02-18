@@ -38,6 +38,8 @@ export interface ChallengeCreateInput {
   title: string
   scenario: string
   creatorId?: string
+  researchSources?: string[] | null
+  metadata?: Record<string, unknown> | null
   questions: QuestionCreateInput[]
 }
 
