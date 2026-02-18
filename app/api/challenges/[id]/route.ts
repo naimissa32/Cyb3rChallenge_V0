@@ -11,6 +11,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db/client'
 import type { Challenge, ChallengeCreateInput } from '@/types/challenge'
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/types/api'
+import { getCurrentUser } from '@/lib/middleware/auth'
+import { logger, LogCategory } from '@/lib/utils/logger'
 
 /**
  * GET /api/challenges/[id]
@@ -34,8 +36,9 @@ export async function GET(
             )
         }
 
-        // Get user ID from headers (if authenticated)
-        const userId = request.headers.get('x-user-id') || undefined
+        // Get authenticated user
+        const { user: authUser } = await getCurrentUser()
+        const userId = authUser?.id
 
         // Fetch challenge
         const challenge = await prisma.challenge.findUnique({
@@ -104,7 +107,10 @@ export async function GET(
 
         return NextResponse.json(createSuccessResponse(response))
     } catch (error) {
-        console.error(`[GET /api/challenges/${(await params).id}] Error:`, error)
+        logger.error(LogCategory.API, 'challenges_get_by_id', 'Failed to get challenge', {
+            sessionId: undefined,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
 
         return NextResponse.json(
             createErrorResponse(
@@ -141,8 +147,20 @@ export async function PUT(
             )
         }
 
-        // Get user ID from headers (if authenticated)
-        const userId = request.headers.get('x-user-id') || undefined
+        // Get authenticated user
+        const { user: authUser, error: authError } = await getCurrentUser()
+        
+        if (authError || !authUser) {
+            return NextResponse.json(
+                createErrorResponse(
+                    ApiErrorCode.UNAUTHORIZED,
+                    'Authentication required to update challenges'
+                ),
+                { status: 401 }
+            )
+        }
+        
+        const userId = authUser.id
 
         // Check if challenge exists and user has permission
         const existing = await prisma.challenge.findUnique({
@@ -194,62 +212,58 @@ export async function PUT(
             },
         })
 
-        // If questions are provided, update them
+        // If questions are provided, update them using a transaction for atomicity
         if (body.questions) {
-            // Delete existing questions (cascade will delete options)
-            await prisma.question.deleteMany({
-                where: { challengeId: id },
-            })
+            const updated = await prisma.$transaction(async (tx) => {
+                // Delete existing questions (cascade will delete options)
+                await tx.question.deleteMany({
+                    where: { challengeId: id },
+                })
 
-            // Create new questions
-            await prisma.question.createMany({
-                data: body.questions.map((q, index) => ({
-                    challengeId: id,
-                    type: q.type,
-                    text: q.text,
-                    correctAnswer: typeof q.correctAnswer === 'number'
-                        ? q.correctAnswer.toString()
-                        : q.correctAnswer,
-                    explanation: q.explanation,
-                    sources: JSON.stringify(q.sources || []),
-                    order: q.order ?? index,
-                })),
-            })
-
-            // Create options for multiple-choice questions
-            // First, fetch all questions to get their IDs
-            const createdQuestions = await prisma.question.findMany({
-                where: { challengeId: id },
-                orderBy: { order: 'asc' },
-            })
-
-            // Create options for each multiple-choice question
-            for (const [index, q] of body.questions.entries()) {
-                if (q.type === 'multiple-choice' && q.options) {
-                    const question = createdQuestions[index]
-                    if (question) {
-                        await prisma.option.createMany({
-                            data: q.options.map((opt, optIndex) => ({
-                                questionId: question.id,
-                                text: opt.text,
-                                order: opt.order ?? optIndex,
-                            })),
+                // Create all questions with their options in one transaction
+                const createdQuestions = await Promise.all(
+                    body.questions.map(async (q, index) => {
+                        const question = await tx.question.create({
+                            data: {
+                                challengeId: id,
+                                type: q.type,
+                                text: q.text,
+                                correctAnswer: typeof q.correctAnswer === 'number'
+                                    ? q.correctAnswer.toString()
+                                    : q.correctAnswer,
+                                explanation: q.explanation,
+                                sources: JSON.stringify(q.sources || []),
+                                order: q.order ?? index,
+                                // Create options inline for multiple-choice questions
+                                options: q.type === 'multiple-choice' && q.options
+                                    ? {
+                                          create: q.options.map((opt, optIndex) => ({
+                                              text: opt.text,
+                                              order: opt.order ?? optIndex,
+                                          })),
+                                      }
+                                    : undefined,
+                            },
+                            include: {
+                                options: true,
+                            },
                         })
-                    }
-                }
-            }
+                        return question
+                    })
+                )
 
-            // Fetch updated challenge
-            const updated = await prisma.challenge.findUnique({
-                where: { id },
-                include: {
-                    questions: {
-                        include: {
-                            options: true,
+                // Fetch the complete updated challenge
+                return await tx.challenge.findUnique({
+                    where: { id },
+                    include: {
+                        questions: {
+                            include: {
+                                options: true,
+                            },
+                            orderBy: { order: 'asc' },
                         },
-                        orderBy: { order: 'asc' },
                     },
-                },
+                })
             })
 
             if (updated) {
@@ -324,7 +338,10 @@ export async function PUT(
             createSuccessResponse(response, 'Challenge updated successfully')
         )
     } catch (error) {
-        console.error(`[PUT /api/challenges/${(await params).id}] Error:`, error)
+        logger.error(LogCategory.API, 'challenges_put', 'Failed to update challenge', {
+            sessionId: undefined,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
 
         return NextResponse.json(
             createErrorResponse(
@@ -359,8 +376,20 @@ export async function DELETE(
             )
         }
 
-        // Get user ID from headers (if authenticated)
-        const userId = request.headers.get('x-user-id') || undefined
+        // Get authenticated user
+        const { user: authUser, error: authError } = await getCurrentUser()
+        
+        if (authError || !authUser) {
+            return NextResponse.json(
+                createErrorResponse(
+                    ApiErrorCode.UNAUTHORIZED,
+                    'Authentication required to delete challenges'
+                ),
+                { status: 401 }
+            )
+        }
+        
+        const userId = authUser.id
 
         // Check if challenge exists and user has permission
         const existing = await prisma.challenge.findUnique({
@@ -396,7 +425,10 @@ export async function DELETE(
             createSuccessResponse(null, 'Challenge deleted successfully')
         )
     } catch (error) {
-        console.error(`[DELETE /api/challenges/${(await params).id}] Error:`, error)
+        logger.error(LogCategory.API, 'challenges_delete', 'Failed to delete challenge', {
+            sessionId: undefined,
+            error: error instanceof Error ? error : new Error(String(error)),
+        })
 
         return NextResponse.json(
             createErrorResponse(

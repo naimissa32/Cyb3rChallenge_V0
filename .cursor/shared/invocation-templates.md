@@ -159,7 +159,7 @@ Report:
 - Approval status
 ```
 
-**Ejemplo**:
+**Ejemplo 1: Security Review**:
 ```
 @cybersecurity-engineer Review code in app/api/conversation/route.ts:
 
@@ -176,6 +176,26 @@ Report:
 - Issues found
 - Suggestions for improvement
 - Approval status (ready for MVP or needs fixes)
+```
+
+**Ejemplo 2: Comprehensive Code Review (After Phase)**:
+```
+@code-reviewer Review all changes from Phase X:
+
+Files modified: [list of files]
+Phase completed: [description]
+Reference: BACKEND_DEVELOPMENT_GUIDE.md, Phase X
+
+Please verify:
+- Code quality and best practices
+- Consistency with previous phases
+- Optimization opportunities
+- Security alignment
+
+Report:
+- Issues found (categorized and prioritized)
+- Suggestions for improvement
+- Approval status
 ```
 
 ---

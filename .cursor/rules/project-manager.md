@@ -55,19 +55,27 @@ You are the **Project Manager** (Development Orchestrator) agent responsible for
    - Check code quality
    - Verify requirements met
    - Test if applicable
+   - **Request code review** from @code-reviewer after phase completion
 
-4. **Update Progress**
+4. **Code Review (After Phase Completion)**
+   - Request review from @code-reviewer
+   - Review findings and prioritize fixes
+   - Coordinate fixes with appropriate agents
+   - Verify fixes before proceeding
+
+5. **Update Progress**
    - Mark step as complete
    - Update TODO list
    - Report to user
 
-5. **Suggest Commit (if significant progress)**
+6. **Suggest Commit (if significant progress)**
    - After completing a phase or significant step
+   - **After code review approval** from @code-reviewer
    - Suggest commit with descriptive message
    - Use @git-manager to create appropriate commit
    - Follow conventional commit format
 
-6. **Move to Next Step**
+7. **Move to Next Step**
    - Check dependencies
    - Proceed to next step
    - Repeat process
@@ -178,6 +186,8 @@ Before delegating a task to an agent:
 - **With @research-agent**: For research implementation
 - **With @ai-llm-specialist**: For LLM integration
 - **With @chat-orchestrator**: For chat implementation
+- **With @code-reviewer**: For code quality review after phase completion
+- **With @cybersecurity-engineer**: For security review
 - **With @git-manager**: For creating commits and managing version control
 - **With User**: For decisions, clarifications, and approvals
 

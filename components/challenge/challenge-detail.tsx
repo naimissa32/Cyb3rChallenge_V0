@@ -5,52 +5,204 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
-import { ArrowLeft, Save, Edit2, Play, Share2 } from "lucide-react"
+import { ArrowLeft, Save, Edit2, Play, Share2, Trash2, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 import type { ChallengeData, Question } from "./challenge-creator"
+import type { Challenge, ChallengeCreateInput } from "@/types/challenge"
+import type { ApiResponse } from "@/types/api"
 
 interface ChallengeDetailProps {
   challengeId: string
 }
 
-// Mock data - replace with actual API call
-const MOCK_CHALLENGE: ChallengeData = {
-  id: "1",
-  title: "AWS IAM Privilege Escalation",
-  scenario: "Acme Corp utiliza Okta como SSO para acceso a sus cuentas de AWS. Recientemente se descubrieron accesos irregulares en el entorno de producción de AWS a través de credenciales federadas.",
-  questions: [
-    {
-      id: "q1",
-      type: "multiple-choice",
-      text: "¿Qué tipo de vulnerabilidad en Okta podría permitir a un atacante acceder indebidamente a AWS con credenciales federadas?",
-      options: [
-        "Phishing de credenciales mediante página falsa de Okta",
-        "Reutilización de tokens de sesión (session replay) en Okta",
-        "Inyección SQL en la base de datos de usuarios de Okta",
-        "Desbordamiento de búfer en el agente de Okta",
-      ],
-      correctAnswer: 1,
-      explanation: "La reutilización de tokens de sesión es la más relevante; hubo un caso reportado donde tokens JWT de Okta no expirados se reutilizaron para acceder a AWS.",
-    },
-  ],
-  status: "preview",
+/**
+ * Transform Challenge from API to ChallengeData for component
+ */
+const transformChallengeToChallengeData = (challenge: Challenge): ChallengeData => {
+  return {
+    id: challenge.id,
+    title: challenge.title,
+    scenario: challenge.scenario,
+    status: challenge.status === 'published' ? 'preview' : 'preview',
+    questions: challenge.questions.map((q) => ({
+      id: q.id,
+      type: q.type,
+      text: q.text,
+      correctAnswer: typeof q.correctAnswer === 'number' ? q.correctAnswer : q.correctAnswer,
+      explanation: q.explanation,
+      options: q.options?.map(opt => opt.text) || [],
+      validationCriteria: q.type === 'open-ended' ? String(q.correctAnswer) : undefined,
+    })),
+  }
+}
+
+/**
+ * Transform ChallengeData to ChallengeCreateInput for API
+ */
+const transformChallengeDataToCreateInput = (challenge: ChallengeData): Partial<ChallengeCreateInput> => {
+  return {
+    title: challenge.title,
+    scenario: challenge.scenario,
+    questions: challenge.questions.map((q, index) => ({
+      type: q.type,
+      text: q.text,
+      correctAnswer: q.correctAnswer,
+      explanation: q.explanation,
+      sources: [],
+      order: index,
+      options: q.type === 'multiple-choice' && q.options
+        ? q.options.map((opt, idx) => ({
+            text: opt,
+            order: idx,
+          }))
+        : undefined,
+    })),
+  }
 }
 
 export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
   const [challenge, setChallenge] = useState<ChallengeData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [editedChallenge, setEditedChallenge] = useState<ChallengeData | null>(null)
+  const router = useRouter()
 
   useEffect(() => {
-    // TODO: Fetch challenge from API
-    setChallenge(MOCK_CHALLENGE)
-    setEditedChallenge(MOCK_CHALLENGE)
+    fetchChallenge()
   }, [challengeId])
 
-  const handleSave = () => {
-    // TODO: Save to API
-    setChallenge(editedChallenge)
-    setIsEditing(false)
+  const fetchChallenge = async () => {
+    try {
+      setLoading(true)
+      const response = await fetch(`/api/challenges/${challengeId}`)
+      
+      if (!response.ok) {
+        if (response.status === 404) {
+          throw new Error('Challenge not found')
+        }
+        if (response.status === 403) {
+          throw new Error('You do not have permission to view this challenge')
+        }
+        throw new Error(`Failed to fetch challenge: ${response.statusText}`)
+      }
+
+      const data: ApiResponse<Challenge> = await response.json()
+      
+      if (data.success && data.data) {
+        const challengeData = transformChallengeToChallengeData(data.data)
+        setChallenge(challengeData)
+        setEditedChallenge(challengeData)
+      } else {
+        throw new Error(data.success === false ? data.error.message : 'Failed to fetch challenge')
+      }
+    } catch (error) {
+      console.error('Error fetching challenge:', error)
+      toast.error('Failed to load challenge', {
+        description: error instanceof Error ? error.message : 'An unexpected error occurred'
+      })
+      router.push('/challenges')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleSave = async () => {
+    if (!editedChallenge || !challenge?.id) return
+
+    // Basic validation
+    if (!editedChallenge.title.trim()) {
+      toast.error('Title is required')
+      return
+    }
+
+    if (!editedChallenge.scenario.trim()) {
+      toast.error('Scenario is required')
+      return
+    }
+
+    if (editedChallenge.questions.length === 0) {
+      toast.error('At least one question is required')
+      return
+    }
+
+    // Validate each question
+    for (const q of editedChallenge.questions) {
+      if (!q.text.trim()) {
+        toast.error('All questions must have text')
+        return
+      }
+      if (q.type === 'multiple-choice' && (!q.options || q.options.length < 2)) {
+        toast.error('Multiple choice questions must have at least 2 options')
+        return
+      }
+    }
+
+    try {
+      setSaving(true)
+      const updateData = transformChallengeDataToCreateInput(editedChallenge)
+      
+      const response = await fetch(`/api/challenges/${challenge.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updateData),
+      })
+
+      if (!response.ok) {
+        const errorData: ApiResponse<null> = await response.json()
+        throw new Error(errorData.success === false ? errorData.error.message : 'Failed to update challenge')
+      }
+
+      const data: ApiResponse<Challenge> = await response.json()
+      
+      if (data.success && data.data) {
+        const challengeData = transformChallengeToChallengeData(data.data)
+        setChallenge(challengeData)
+        setEditedChallenge(challengeData)
+        setIsEditing(false)
+        toast.success('Challenge updated successfully')
+      } else {
+        throw new Error('Failed to update challenge')
+      }
+    } catch (error) {
+      console.error('Error saving challenge:', error)
+      toast.error('Failed to save challenge', {
+        description: error instanceof Error ? error.message : 'An unexpected error occurred'
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!challenge?.id) return
+
+    if (!confirm('Are you sure you want to delete this challenge? This action cannot be undone.')) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/challenges/${challenge.id}`, {
+        method: 'DELETE',
+      })
+
+      if (!response.ok) {
+        const errorData: ApiResponse<null> = await response.json()
+        throw new Error(errorData.success === false ? errorData.error.message : 'Failed to delete challenge')
+      }
+
+      toast.success('Challenge deleted successfully')
+      router.push('/challenges')
+    } catch (error) {
+      console.error('Error deleting challenge:', error)
+      toast.error('Failed to delete challenge', {
+        description: error instanceof Error ? error.message : 'An unexpected error occurred'
+      })
+    }
   }
 
   const handleCancel = () => {
@@ -58,11 +210,54 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
     setIsEditing(false)
   }
 
+  const handleShare = async () => {
+    const url = `${window.location.origin}/challenges/${challengeId}`
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success('Link copied to clipboard')
+    } catch (error) {
+      // Fallback for browsers that don't support clipboard API
+      const input = document.createElement('input')
+      input.value = url
+      input.style.position = 'fixed'
+      input.style.opacity = '0'
+      document.body.appendChild(input)
+      input.select()
+      try {
+        document.execCommand('copy')
+        toast.success('Link copied to clipboard')
+      } catch (fallbackError) {
+        toast.error('Failed to copy link', {
+          description: 'Please copy the URL manually'
+        })
+      } finally {
+        document.body.removeChild(input)
+      }
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="container mx-auto px-4 py-8 max-w-7xl">
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+          <span className="ml-2 text-muted-foreground">Loading challenge...</span>
+        </div>
+      </div>
+    )
+  }
+
   if (!challenge) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-7xl">
         <div className="text-center py-12">
-          <p className="text-muted-foreground">Loading challenge...</p>
+          <p className="text-muted-foreground mb-4">Challenge not found</p>
+          <Link href="/challenges">
+            <Button variant="outline">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Challenges
+            </Button>
+          </Link>
         </div>
       </div>
     )
@@ -104,9 +299,18 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
                 <Button variant="outline" onClick={handleCancel}>
                   Cancel
                 </Button>
-                <Button onClick={handleSave}>
-                  <Save className="w-4 h-4 mr-2" />
-                  Save Changes
+                <Button onClick={handleSave} disabled={saving}>
+                  {saving ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-4 h-4 mr-2" />
+                      Save Changes
+                    </>
+                  )}
                 </Button>
               </>
             ) : (
@@ -115,9 +319,17 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
                   <Edit2 className="w-4 h-4 mr-2" />
                   Edit
                 </Button>
-                <Button variant="outline">
+                <Button variant="outline" onClick={handleShare}>
                   <Share2 className="w-4 h-4 mr-2" />
                   Share
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="text-destructive hover:text-destructive"
+                  onClick={handleDelete}
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Delete
                 </Button>
                 <Link href={`/game/lobby/${challenge.id}`}>
                   <Button>
@@ -196,11 +408,15 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
 
               {question.type === "multiple-choice" && question.options && (
                 <div className="space-y-2 mt-4">
-                  {question.options.map((option, optIndex) => (
+                  {question.options.map((option, optIndex) => {
+                    const isCorrect = typeof question.correctAnswer === 'number' 
+                      ? optIndex === question.correctAnswer
+                      : optIndex === parseInt(String(question.correctAnswer), 10)
+                    return (
                     <div
                       key={optIndex}
                       className={`p-3 rounded-lg border ${
-                        optIndex === question.correctAnswer
+                        isCorrect
                           ? "border-accent bg-accent/10"
                           : "border-border"
                       }`}
@@ -232,7 +448,8 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
                         )}
                       </div>
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
 

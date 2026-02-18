@@ -413,6 +413,13 @@ PROJECT MANAGER (Development Orchestrator) ⭐ DIRECTOR
         │   ├── @security-review skill
         │   └── Reviews all code for security
         │
+        ├── code-reviewer ⭐ NEW
+        │   ├── @code-review skill
+        │   ├── @best-practices skill
+        │   ├── @consistency-check skill
+        │   ├── @code-optimization skill
+        │   └── Reviews code quality after phases
+        │
         └── git-manager
             └── @git-workflow skill
         │
@@ -509,9 +516,15 @@ Before delegating, project-manager verifies agent has required skill by checking
     - **Rules**: `.cursor/rules/git-manager.md`
     - **Prompt**: `.cursor/agents/git-manager/prompt.md`
 
+13. **Code Reviewer** (`code-reviewer`) ⭐ NEW
+    - **Role**: Reviews code quality, best practices, consistency, and optimization after phases
+    - **Rules**: `.cursor/rules/code-reviewer.md`
+    - **Prompt**: `.cursor/agents/code-reviewer/prompt.md`
+    - **Skills**: @code-review, @best-practices, @consistency-check, @code-optimization, @security-review (collaborative)
+
 #### Business / Strategy
 
-13. **Business Strategy Specialist** (`business-strategy-specialist`)
+14. **Business Strategy Specialist** (`business-strategy-specialist`)
     - **Role**: Business plan, token/API billing, monetization, profit model
     - **Rules**: `.cursor/rules/business-strategy-specialist.md`
     - **Prompt**: `.cursor/agents/business-strategy-specialist/prompt.md`
@@ -541,6 +554,7 @@ Before delegating, project-manager verifies agent has required skill by checking
 "@database-specialist crea schema de challenges"
 "@websocket-specialist implementa eventos de War Room"
 "@cybersecurity-engineer revisa seguridad del código"
+"@code-reviewer revisa todos los cambios de la Fase X"
 
 # Business / Strategy
 "@business-strategy-specialist crea el plan de negocio con billing de tokens"

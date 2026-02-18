@@ -154,6 +154,30 @@ Este archivo centraliza todas las skills disponibles en el proyecto y qué agent
 - **Agents with this skill**: `project-manager` (primary)
 - **Invoke**: `/project-coordination` en Cursor chat
 
+### code-review
+- **Location**: `.cursor/skills/code-review/SKILL.md`
+- **Description**: Revisar código para calidad, mejores prácticas, consistencia y optimización
+- **Agents with this skill**: `code-reviewer` (primary)
+- **Invoke**: `/code-review` en Cursor chat
+
+### best-practices
+- **Location**: `.cursor/skills/best-practices/SKILL.md`
+- **Description**: Verificar que el código sigue mejores prácticas de desarrollo
+- **Agents with this skill**: `code-reviewer` (primary)
+- **Invoke**: `/best-practices` en Cursor chat
+
+### consistency-check
+- **Location**: `.cursor/skills/consistency-check/SKILL.md`
+- **Description**: Verificar consistencia con otras fases del proyecto
+- **Agents with this skill**: `code-reviewer` (primary)
+- **Invoke**: `/consistency-check` en Cursor chat
+
+### code-optimization
+- **Location**: `.cursor/skills/code-optimization/SKILL.md`
+- **Description**: Identificar oportunidades de optimización en código y queries
+- **Agents with this skill**: `code-reviewer` (primary)
+- **Invoke**: `/code-optimization` en Cursor chat
+
 ### business-strategy
 - **Location**: `.cursor/skills/business-strategy/SKILL.md`
 - **Description**: Plan de negocio, monetización, pricing, token economics
@@ -192,6 +216,11 @@ Este archivo centraliza todas las skills disponibles en el proyecto y qué agent
 ### "Necesito coordinar desarrollo"
 → Skill: `project-coordination` (`.cursor/skills/project-coordination/SKILL.md`)
 → Invocar: `/project-coordination` en Cursor chat
+
+### "Necesito revisar código después de una fase"
+→ Skill: `code-review` (`.cursor/skills/code-review/SKILL.md`)
+→ Invocar: `/code-review` en Cursor chat
+→ También usar: `@code-reviewer` para revisión completa
 
 ---
 
