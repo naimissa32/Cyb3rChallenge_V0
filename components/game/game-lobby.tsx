@@ -40,6 +40,7 @@ export function GameLobby({ sessionId }: GameLobbyProps) {
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null)
   const channelRef = useRef<RealtimeChannel | null>(null)
   const sessionRef = useRef<GameSessionResponse | null>(null)
+  const hasRedirectedToPlayRef = useRef(false)
   const supabase = createClient()
 
   useEffect(() => {
@@ -135,6 +136,53 @@ export function GameLobby({ sessionId }: GameLobbyProps) {
   useEffect(() => {
     fetchSession()
   }, [fetchSession])
+
+  // Polling fallback (guests): if Realtime misses "game started", guests still see start within ~2s
+  useEffect(() => {
+    if (!sessionId || isHost || session?.status !== 'lobby') return
+
+    const poll = async () => {
+      if (hasRedirectedToPlayRef.current) return
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      try {
+        const res = await fetch(`/api/game/sessions/${sessionId}`)
+        if (!res.ok) return
+        const data: ApiResponse<GameSessionResponse> = await res.json()
+        if (data.success && data.data?.status === 'playing') {
+          hasRedirectedToPlayRef.current = true
+          logger.info(LogCategory.REALTIME, 'game_started_poll', 'Game started (polling), redirecting', { sessionId })
+          window.location.href = `/game/play/${sessionId}`
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const interval = setInterval(poll, 2000)
+    return () => clearInterval(interval)
+  }, [sessionId, isHost, session?.status])
+
+  // Polling fallback (host): refresh players list so new joins appear without manual refresh (Realtime may not fire if not enabled for `players` or RLS)
+  useEffect(() => {
+    if (!sessionId || !isHost || session?.status !== 'lobby') return
+
+    const pollPlayers = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      try {
+        const res = await fetch(`/api/game/sessions/${sessionId}`)
+        if (!res.ok) return
+        const data: ApiResponse<GameSessionResponse> = await res.json()
+        if (data.success && data.data?.players) {
+          setPlayers(data.data.players)
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const interval = setInterval(pollPlayers, 2000)
+    return () => clearInterval(interval)
+  }, [sessionId, isHost, session?.status])
 
   // Setup Supabase Realtime subscriptions
   useEffect(() => {
@@ -234,11 +282,14 @@ export function GameLobby({ sessionId }: GameLobbyProps) {
             sessionId,
             data: { newStatus: updated.status, currentStatus },
           })
-          // Game started: redirect so guest sees gameplay without refreshing (use ref to avoid stale closure)
+          // Game started: sync state and redirect so guest sees gameplay without refreshing
           if (updated.status === 'playing' && currentStatus !== 'playing') {
+            if (hasRedirectedToPlayRef.current) return
+            hasRedirectedToPlayRef.current = true
             logger.info(LogCategory.REALTIME, 'game_started', 'Game started, redirecting to gameplay', {
               sessionId,
             })
+            setSession((prev) => (prev ? { ...prev, status: 'playing' } : null))
             try {
               window.location.href = `/game/play/${sessionId}`
             } catch (error) {
@@ -408,13 +459,7 @@ export function GameLobby({ sessionId }: GameLobbyProps) {
             playerId: data.data.hostPlayer.id,
           },
         })
-        // #region agent log
-        fetch('http://127.0.0.1:7242/ingest/be99965a-7c93-4ca6-97f7-34b96db38cd4', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'game-lobby.tsx:383', message: 'Host playerId saved to localStorage', data: { sessionId, playerId: data.data.hostPlayer.id }, timestamp: Date.now(), runId: 'debug2', hypothesisId: 'A' }) }).catch(() => { });
-        // #endregion
       } else {
-        // #region agent log
-        fetch('http://127.0.0.1:7242/ingest/be99965a-7c93-4ca6-97f7-34b96db38cd4', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'game-lobby.tsx:390', message: 'Host playerId NOT in response', data: { sessionId, hasData: data.success, hasHostPlayer: !!(data.success && data.data?.hostPlayer) }, timestamp: Date.now(), runId: 'debug2', hypothesisId: 'A' }) }).catch(() => { });
-        // #endregion
         logger.warn(LogCategory.API, 'host_player_missing', 'Host playerId not found in start response', {
           sessionId,
           data: {
@@ -613,6 +658,7 @@ export function GameLobby({ sessionId }: GameLobbyProps) {
                   value={playerName}
                   onChange={(e) => setPlayerName(e.target.value)}
                   placeholder="Enter your name"
+                  maxLength={50}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !joining) {
                       handleJoinGame()

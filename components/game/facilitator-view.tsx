@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -8,212 +8,70 @@ import { Clock, Users, CheckCircle2, XCircle, ArrowRight, Loader2 } from "lucide
 import { RevealView } from "./reveal-view"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { toast } from "sonner"
-import type { ApiResponse, GameSessionResponse, GameSessionUpdate, NextQuestionResponse } from "@/types/api"
-import type { RealtimeChannel } from "@supabase/supabase-js"
 import { logger, LogCategory } from "@/lib/utils/logger"
+
+import { useGameSync } from "@/hooks/use-game-sync"
+import { useGameTimer } from "@/hooks/use-game-timer"
+import { useGameActions } from "@/hooks/use-game-actions"
+import { useAutoAdvance } from "@/hooks/use-auto-advance"
+
+import type { RealtimeChannel } from "@supabase/supabase-js"
 
 interface FacilitatorViewProps {
   sessionId: string
 }
 
-interface Player {
-  id: string
-  name: string
-  score: number
-  hasAnswered: boolean
-}
-
 export function FacilitatorView({ sessionId }: FacilitatorViewProps) {
   const router = useRouter()
-  const [session, setSession] = useState<GameSessionResponse | null>(null)
-  const [players, setPlayers] = useState<Player[]>([])
-  const [timeRemaining, setTimeRemaining] = useState(30) // 30 seconds for synchronized gameplay
-  const [loading, setLoading] = useState(true)
-  const [advancing, setAdvancing] = useState(false)
-  const [gamePhase, setGamePhase] = useState<'question' | 'reveal'>('question')
-  const [revealData, setRevealData] = useState<{
-    question: any
-    correctAnswer: string | number
-    correctAnswerText: string
-    playerResponses: Array<{
-      playerId: string
-      playerName: string
-      answer: string | number
-      isCorrect: boolean
-      points: number
-      timeTaken: number
-    }>
-    mood: 'chill' | 'war-room'
-  } | null>(null)
-  const channelRef = useRef<RealtimeChannel | null>(null)
-  const presenceChannelRef = useRef<RealtimeChannel | null>(null)
   const supabase = createClient()
-  const questionStartTimeRef = useRef<number>(Date.now())
+  const presenceChannelRef = useRef<RealtimeChannel | null>(null)
 
-  const fetchSession = useCallback(async () => {
-    try {
-      setLoading(true)
-      const response = await fetch(`/api/game/sessions/${sessionId}`)
+  // ---------------------------------------------------------------------------
+  // Shared hooks – single Realtime channel, server-derived timer, actions
+  // ---------------------------------------------------------------------------
+  const sync = useGameSync(sessionId)
+  const timer = useGameTimer(sync.session)
+  const actions = useGameActions(sessionId, sync.isHost)
 
-      if (!response.ok) {
-        throw new Error(`Failed to fetch session: ${response.statusText}`)
-      }
+  const totalQuestions = sync.session?.totalQuestions ?? sync.session?.challenge?.questions?.length ?? 0
 
-      const data: ApiResponse<GameSessionResponse & { answeredPlayerIds?: string[]; allPlayersAnswered?: boolean }> = await response.json()
+  useAutoAdvance({
+    session: sync.session,
+    isTimerExpired: timer.isExpired,
+    allAnswered: sync.allAnswered,
+    isHost: sync.isHost,
+    totalQuestions,
+    advanceToReveal: actions.advanceToReveal,
+    advanceToNextQuestion: actions.advanceToNextQuestion,
+    endGame: actions.endGame,
+  })
 
-      if (data.success && data.data) {
-        const sessionData = data.data
-        setSession(sessionData)
+  // ---------------------------------------------------------------------------
+  // Derived
+  // ---------------------------------------------------------------------------
+  const status = sync.status
+  const currentQuestionIndex = sync.currentQuestion
+  const currentQuestion = sync.session?.challenge?.questions?.[currentQuestionIndex] ?? null
 
-        // Get current question and server-authoritative timer
-        const currentQuestionIndex = sessionData.currentQuestion ?? 0
-        const currentQuestion = sessionData.challenge.questions?.[currentQuestionIndex]
-        const timerDuration = 30
-        const startedAt = sessionData.currentQuestionStartedAt ? new Date(sessionData.currentQuestionStartedAt).getTime() : null
-        const remainingFromServer = startedAt != null ? Math.max(0, timerDuration - Math.floor((Date.now() - startedAt) / 1000)) : timerDuration
+  // Build players-with-answered-status for the sidebar list
+  const playersWithStatus = sync.players.map((p) => ({
+    ...p,
+    hasAnswered: sync.answeredPlayerIds.includes(p.id),
+  }))
 
-        // Build players list with answer status
-        const answeredPlayerIds = sessionData.answeredPlayerIds || []
-        const playersWithStatus: Player[] = sessionData.players.map((p) => ({
-          id: p.id,
-          name: p.name,
-          score: p.score,
-          hasAnswered: answeredPlayerIds.includes(p.id),
-        }))
-
-        setPlayers(playersWithStatus)
-        setTimeRemaining(remainingFromServer)
-        questionStartTimeRef.current = startedAt != null ? startedAt : Date.now()
-
-        // Check if game finished
-        if (sessionData.status === 'finished') {
-          router.push(`/results/${sessionId}`)
-        }
-      } else {
-        throw new Error(data.success === false ? data.error.message : 'Failed to fetch session')
-      }
-    } catch (error) {
-      logger.error(LogCategory.API, 'fetch_session_error', 'Error fetching session', {
-        sessionId,
-        error: error instanceof Error ? error : new Error(String(error)),
-      })
-      toast.error('Failed to load game session', {
-        description: error instanceof Error ? error.message : 'An unexpected error occurred',
-      })
-    } finally {
-      setLoading(false)
-    }
-  }, [sessionId, router])
-
-  useEffect(() => {
-    fetchSession()
-  }, [fetchSession])
-
-  // Realtime subscription for session updates
-  useEffect(() => {
-    if (!supabase || !sessionId) {
-      return
-    }
-
-    logger.info(LogCategory.REALTIME, 'realtime_setup', 'Setting up Realtime subscription for facilitator', {
-      sessionId,
-    })
-
-    const channel = supabase
-      .channel(`facilitator:${sessionId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'game_sessions',
-          filter: `id=eq.${sessionId}`,
-        },
-        (payload) => {
-          const updated = payload.new as GameSessionUpdate
-          logger.info(LogCategory.REALTIME, 'session_updated', 'Game session updated via Realtime', {
-            sessionId,
-            data: {
-              newStatus: updated.status,
-              currentQuestion: updated.current_question,
-            },
-          })
-
-          if (updated.status === 'finished') {
-            try {
-              window.location.href = `/results/${sessionId}`
-            } catch {
-              router.push(`/results/${sessionId}`)
-            }
-          } else if (updated.current_question !== undefined) {
-            // Question changed, fetch updated session
-            setTimeout(() => {
-              fetchSession()
-            }, 100)
-          }
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'players',
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload) => {
-          // Player score updated, refresh session
-          setTimeout(() => {
-            fetchSession()
-          }, 500)
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'responses',
-          filter: `session_id=eq.${sessionId}`,
-        },
-        () => {
-          // New response submitted, refresh session to update answer status
-          setTimeout(() => {
-            fetchSession()
-          }, 500)
-        }
-      )
-      .subscribe((status) => {
-        logger.info(LogCategory.REALTIME, 'subscription_status', 'Realtime subscription status', {
-          sessionId,
-          data: { status },
-        })
-      })
-
-    channelRef.current = channel
-
-    return () => {
-      logger.info(LogCategory.REALTIME, 'subscription_cleanup', 'Cleaning up Realtime subscription', {
-        sessionId,
-      })
-      if (channelRef.current) {
-        supabase.removeChannel(channelRef.current)
-      }
-    }
-  }, [supabase, sessionId, router, fetchSession])
-
-  // Presence: host joins game-presence channel so players can detect if host left (Session Owner)
+  // ---------------------------------------------------------------------------
+  // Presence: track host so players can detect host disconnection
+  // ---------------------------------------------------------------------------
   useEffect(() => {
     if (!supabase || !sessionId) return
     const presenceChannel = supabase
       .channel(`game-presence:${sessionId}`)
-      .subscribe(async (status) => {
-        if (status !== 'SUBSCRIBED') return
+      .subscribe(async (st) => {
+        if (st !== "SUBSCRIBED") return
         const { data: { user } } = await supabase.auth.getUser()
         if (user) {
-          await presenceChannel.track({ role: 'host', userId: user.id })
-          logger.debug(LogCategory.REALTIME, 'presence_host_tracked', 'Host presence tracking started', { sessionId })
+          await presenceChannel.track({ role: "host", userId: user.id })
+          logger.debug(LogCategory.REALTIME, "presence_host_tracked", "Host presence tracking started", { sessionId })
         }
       })
     presenceChannelRef.current = presenceChannel
@@ -225,184 +83,19 @@ export function FacilitatorView({ sessionId }: FacilitatorViewProps) {
     }
   }, [supabase, sessionId])
 
-  // Function to fetch reveal data
-  const fetchRevealData = useCallback(async () => {
-    if (!session?.challenge.questions || session.currentQuestion === undefined) return null
-
-    try {
-      const response = await fetch(`/api/game/sessions/${sessionId}/reveal`)
-      if (!response.ok) {
-        throw new Error('Failed to fetch reveal data')
-      }
-
-      const data: ApiResponse<{
-        question: any
-        correctAnswer: string | number
-        correctAnswerText: string
-        responses: Array<{
-          playerId: string
-          playerName: string
-          answer: string | number
-          isCorrect: boolean
-          points: number
-          timeTaken: number
-        }>
-        mood: 'chill' | 'war-room'
-        stats: {
-          totalPlayers: number
-          correctCount: number
-          incorrectCount: number
-          correctPercentage: number
-          averageTime: number
-        }
-      }> = await response.json()
-
-      if (data.success && data.data) {
-        return {
-          question: data.data.question,
-          correctAnswer: data.data.correctAnswer,
-          correctAnswerText: data.data.correctAnswerText,
-          playerResponses: data.data.responses,
-          mood: data.data.mood,
-        }
-      }
-      return null
-    } catch (error) {
-      logger.error(LogCategory.API, 'fetch_reveal_error', 'Error fetching reveal data', {
-        sessionId,
-        error: error instanceof Error ? error : new Error(String(error)),
-      })
-      return null
-    }
-  }, [sessionId, session])
-
-  // Function to transition to reveal phase
-  const transitionToReveal = useCallback(async () => {
-    if (gamePhase === 'reveal') return // Already in reveal phase
-
-    const revealDataResult = await fetchRevealData()
-    if (revealDataResult) {
-      setRevealData(revealDataResult)
-      setGamePhase('reveal')
-    } else {
-      // If reveal data fetch fails, advance directly (fallback)
-      logger.warn(LogCategory.GAMEPLAY, 'reveal_fetch_failed', 'Failed to fetch reveal data, advancing directly', {
-        sessionId,
-      })
-      handleNextQuestion()
-    }
-  }, [gamePhase, fetchRevealData, sessionId])
-
-  const handleNextQuestion = useCallback(async () => {
-    if (!session || advancing) return
-
-    // If in reveal phase, reset to question phase first
-    if (gamePhase === 'reveal') {
-      setGamePhase('question')
-      setRevealData(null)
-    }
-
-    try {
-      setAdvancing(true)
-
-      const response = await fetch(`/api/game/sessions/${sessionId}/next-question`, {
-        method: 'POST',
-      })
-
-      if (!response.ok) {
-        const errorData = await response.json()
-        const errorMessage = errorData.error?.message || 'Failed to advance to next question'
-
-        if (errorMessage.includes('finished') || errorMessage.includes('not in playing status')) {
-          router.push(`/results/${sessionId}`)
-          return
-        }
-
-        throw new Error(errorMessage)
-      }
-
-      const data: ApiResponse<NextQuestionResponse> = await response.json()
-
-      if (data.success) {
-        if (data.data.isFinished) {
-          router.push(`/results/${sessionId}`)
-        } else {
-          // Question advanced, session will update via Realtime
-          toast.success('Question advanced')
-        }
-      }
-    } catch (error) {
-      logger.error(LogCategory.API, 'advance_question_error', 'Error advancing question', {
-        sessionId,
-        error: error instanceof Error ? error : new Error(String(error)),
-      })
-
-      if (error instanceof Error && (error.message.includes('finished') || error.message.includes('not in playing status'))) {
-        router.push(`/results/${sessionId}`)
-        return
-      }
-
-      toast.error('Failed to advance question', {
-        description: error instanceof Error ? error.message : 'An unexpected error occurred',
-      })
-    } finally {
-      setAdvancing(false)
-    }
-  }, [session, advancing, gamePhase, sessionId, router])
-
-  // Timer countdown
+  // ---------------------------------------------------------------------------
+  // Redirect when finished
+  // ---------------------------------------------------------------------------
   useEffect(() => {
-    if (timeRemaining > 0 && session?.status === 'playing' && gamePhase === 'question') {
-      const timer = setTimeout(() => setTimeRemaining(timeRemaining - 1), 1000)
-      return () => clearTimeout(timer)
-    } else if (timeRemaining === 0 && session?.status === 'playing' && gamePhase === 'question') {
-      // Timer expired, transition to reveal
-      transitionToReveal()
+    if (status === "finished") {
+      router.push(`/results/${sessionId}`)
     }
-  }, [timeRemaining, session?.status, gamePhase, transitionToReveal])
+  }, [status, sessionId, router])
 
-  // Poll for all players answered status
-  useEffect(() => {
-    if (!session || session.status !== 'playing') {
-      return
-    }
-
-    const checkAllAnswered = async () => {
-      try {
-        const response = await fetch(`/api/game/sessions/${sessionId}`)
-        if (!response.ok) return
-
-        const data: ApiResponse<GameSessionResponse & { allPlayersAnswered?: boolean }> = await response.json()
-        if (!data.success || !data.data) return
-
-        const sessionData = data.data
-
-        if (sessionData.status !== 'playing' || advancing) {
-          return
-        }
-
-        // If all players answered, transition to reveal (only if not already advancing and in question phase)
-        if (sessionData.allPlayersAnswered && gamePhase === 'question') {
-          logger.info(LogCategory.GAMEPLAY, 'all_players_answered', 'All players answered, transitioning to reveal', {
-            sessionId,
-          })
-          transitionToReveal()
-        }
-      } catch (error) {
-        // Log error but don't spam - this is a background check
-        logger.error(LogCategory.API, 'poll_error', 'Error checking all answered status', {
-          sessionId,
-          error: error instanceof Error ? error : new Error(String(error)),
-        })
-      }
-    }
-
-    // Poll every 2 seconds
-    const interval = setInterval(checkAllAnswered, 2000)
-    return () => clearInterval(interval)
-  }, [session, sessionId, advancing, gamePhase, transitionToReveal])
-
-  if (loading) {
+  // ---------------------------------------------------------------------------
+  // Render: loading / not-found
+  // ---------------------------------------------------------------------------
+  if (sync.isLoading) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
         <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -410,7 +103,7 @@ export function FacilitatorView({ sessionId }: FacilitatorViewProps) {
     )
   }
 
-  if (!session) {
+  if (!sync.session) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
         <Card>
@@ -422,12 +115,25 @@ export function FacilitatorView({ sessionId }: FacilitatorViewProps) {
     )
   }
 
-  const currentQuestionIndex = session.currentQuestion ?? 0
-  const currentQuestion = session.challenge.questions?.[currentQuestionIndex]
-  const totalQuestions = session.totalQuestions ?? session.challenge.questions?.length ?? 0
-  const answeredCount = players.filter((p) => p.hasAnswered).length
-  const totalPlayers = players.length
-  const allAnswered = totalPlayers > 0 && answeredCount >= totalPlayers
+  // ---------------------------------------------------------------------------
+  // Manual advance handler (facilitator clicks button)
+  // ---------------------------------------------------------------------------
+  const handleManualAdvance = async () => {
+    if (actions.isSubmitting) return
+    try {
+      if (status === "reveal") {
+        if (currentQuestionIndex >= totalQuestions - 1) {
+          await actions.endGame()
+        } else {
+          await actions.advanceToNextQuestion()
+        }
+      } else if (status === "playing") {
+        await actions.advanceToReveal()
+      }
+    } catch {
+      // swallow – hook sets error internally
+    }
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -437,9 +143,9 @@ export function FacilitatorView({ sessionId }: FacilitatorViewProps) {
           <div className="flex items-center justify-between">
             <h2 className="font-mono text-lg font-semibold">Facilitator View</h2>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Clock className="w-4 h-4" />
-              <span className="font-mono">
-                {Math.floor(timeRemaining / 60)}:{(timeRemaining % 60).toString().padStart(2, "0")}
+              <Clock className={`w-4 h-4 ${timer.isExpired ? "text-destructive" : ""}`} />
+              <span className={`font-mono ${timer.timeRemainingSeconds <= 10 ? "text-destructive font-bold" : ""}`}>
+                {Math.floor(timer.timeRemainingSeconds / 60)}:{(timer.timeRemainingSeconds % 60).toString().padStart(2, "0")}
               </span>
             </div>
           </div>
@@ -463,12 +169,17 @@ export function FacilitatorView({ sessionId }: FacilitatorViewProps) {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Players Responded</span>
                     <span className="font-mono font-semibold">
-                      {answeredCount} / {totalPlayers}
+                      {sync.answeredCount} / {sync.totalPlayers}
                     </span>
                   </div>
-                  {allAnswered && (
+                  {sync.allAnswered && (
                     <div className="mt-2 p-2 bg-green-500/10 border border-green-500/20 rounded text-sm text-green-600 dark:text-green-400">
                       All players have answered
+                    </div>
+                  )}
+                  {status === "reveal" && (
+                    <div className="mt-2 p-2 bg-accent/10 border border-accent/20 rounded text-sm text-accent">
+                      Revealing answer...
                     </div>
                   )}
                 </div>
@@ -480,15 +191,15 @@ export function FacilitatorView({ sessionId }: FacilitatorViewProps) {
               <CardHeader>
                 <CardTitle className="text-sm font-mono flex items-center gap-2">
                   <Users className="w-4 h-4" />
-                  Players ({totalPlayers})
+                  Players ({sync.totalPlayers})
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {players.length === 0 ? (
+                  {playersWithStatus.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-4">No players yet</p>
                   ) : (
-                    players.map((player) => (
+                    playersWithStatus.map((player) => (
                       <div
                         key={player.id}
                         className="flex items-center justify-between p-3 rounded-lg border border-border bg-card/50"
@@ -519,31 +230,38 @@ export function FacilitatorView({ sessionId }: FacilitatorViewProps) {
         {/* Action Button */}
         <div className="p-4 border-t border-border">
           <Button
-            onClick={handleNextQuestion}
-            disabled={advancing || session.status !== 'playing'}
+            onClick={handleManualAdvance}
+            disabled={actions.isSubmitting || (status !== "playing" && status !== "reveal")}
             className="w-full"
             size="lg"
           >
-            {advancing ? (
+            {actions.isSubmitting ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 Advancing...
               </>
-            ) : currentQuestionIndex < totalQuestions - 1 ? (
-              <>
-                <ArrowRight className="w-4 h-4 mr-2" />
-                Advance to Next Question
-              </>
+            ) : status === "reveal" ? (
+              currentQuestionIndex >= totalQuestions - 1 ? (
+                <>
+                  <ArrowRight className="w-4 h-4 mr-2" />
+                  Finish Game
+                </>
+              ) : (
+                <>
+                  <ArrowRight className="w-4 h-4 mr-2" />
+                  Next Question
+                </>
+              )
             ) : (
               <>
                 <ArrowRight className="w-4 h-4 mr-2" />
-                Finish Game
+                {sync.allAnswered || timer.isExpired ? "Reveal Answer" : "Skip to Reveal"}
               </>
             )}
           </Button>
-          {allAnswered && (
+          {sync.allAnswered && status === "playing" && (
             <p className="text-xs text-center text-muted-foreground mt-2">
-              All players answered. Click to advance or wait for timer.
+              All players answered. Auto-advancing shortly...
             </p>
           )}
         </div>
@@ -553,21 +271,11 @@ export function FacilitatorView({ sessionId }: FacilitatorViewProps) {
       <div className="flex-1 flex flex-col">
         <div className="p-8">
           <div className="max-w-3xl mx-auto space-y-6">
-            {gamePhase === 'reveal' && revealData && session ? (
+            {status === "reveal" ? (
               <RevealView
-                session={session}
-                currentQuestion={revealData.question}
-                correctAnswer={revealData.correctAnswer}
-                playerResponses={revealData.playerResponses.map((r) => ({
-                  playerId: r.playerId,
-                  playerName: r.playerName,
-                  answer: r.answer,
-                  isCorrect: r.isCorrect,
-                  points: r.points,
-                  timeTaken: r.timeTaken,
-                }))}
-                mood={revealData.mood}
-                onRevealComplete={() => {}}
+                session={sync.session}
+                sessionId={sessionId}
+                currentQuestionIndex={currentQuestionIndex}
               />
             ) : currentQuestion ? (
               <>

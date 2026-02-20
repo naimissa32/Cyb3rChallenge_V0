@@ -1,16 +1,19 @@
-export type GameSessionStatus = 'lobby' | 'playing' | 'finished'
+export type GameSessionStatus = 'lobby' | 'playing' | 'reveal' | 'finished'
 
 export interface GameSession {
   id: string
   challengeId: string
   hostId?: string | null
+  hostParticipates?: boolean
   status: GameSessionStatus
   currentQuestion: number
+  currentQuestionStartedAt?: string | null
   startedAt?: Date | null
   finishedAt?: Date | null
   createdAt: Date
+  endReason?: string | null
   players: Player[]
-  responses: Response[]
+  responses: GameResponse[]
 }
 
 export interface Player {
@@ -21,7 +24,7 @@ export interface Player {
   joinedAt: Date
 }
 
-export interface Response {
+export interface GameResponse {
   id: string
   sessionId: string
   questionId: string
@@ -29,7 +32,24 @@ export interface Response {
   answer: string
   isCorrect: boolean
   points: number
+  timeTaken?: number | null // milliseconds
   answeredAt: Date
+}
+
+export interface Question {
+  id: string
+  type: 'multiple-choice' | 'open-ended'
+  text: string
+  correctAnswer?: string | number
+  explanation?: string
+  order: number
+  options?: QuestionOption[]
+}
+
+export interface QuestionOption {
+  id: string
+  text: string
+  order: number
 }
 
 export interface GameSessionCreateInput {
@@ -47,4 +67,5 @@ export interface AnswerSubmitInput {
   questionId: string
   playerId: string
   answer: string | number
+  timeTakenMs?: number
 }

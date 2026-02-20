@@ -24,7 +24,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 3. Asegúrate de que estas tablas estén habilitadas para Realtime:
    - ✅ `players` - Para ver jugadores unirse/salir
    - ✅ `game_sessions` - Para cambios de estado del juego
-   - ✅ `player_answers` (opcional) - Para respuestas en tiempo real
+   - ✅ `responses` - Para respuestas en tiempo real
 
 **Cómo habilitar:**
 - Busca la tabla en la lista
@@ -36,6 +36,86 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 Asegúrate de que las políticas RLS permitan lectura para las tablas:
 - `players` - Debe permitir SELECT para usuarios autenticados o anónimos
 - `game_sessions` - Debe permitir SELECT para usuarios autenticados o anónimos
+- `responses` - Debe permitir SELECT si usas Realtime para respuestas
+
+**Si usás publicación por SQL:**
+```sql
+ALTER PUBLICATION supabase_realtime ADD TABLE game_sessions;
+ALTER PUBLICATION supabase_realtime ADD TABLE players;
+ALTER PUBLICATION supabase_realtime ADD TABLE responses;
+```
+
+## ✅ Checklist rápido (validación Realtime)
+
+Validá estos puntos si los cambios no se ven sin refrescar (host o invitados):
+
+| Check | Cómo verificar | En nuestro código |
+|-------|-----------------|-------------------|
+| **Tabla en Realtime** | Dashboard → Database → Replication: `game_sessions`, `players`, `responses` en la lista | — |
+| **Canal llega a SUBSCRIBED** | Consola: buscar `subscription_status` / `subscription_success` o `SUBSCRIBED` | `game-lobby.tsx`, `facilitator-view.tsx`, `gameplay-view.tsx`: `.subscribe((status) => { ... })` con log de status |
+| **RLS permite SELECT** | Dashboard → Authentication → Policies: políticas que permitan SELECT en esas tablas | Si RLS está activo, añadí política tipo `USING (true)` para SELECT en desarrollo o según tu regla |
+| **Cliente correcto** | Realtime solo funciona con cliente browser (WebSocket) | `lib/supabase/client.ts` usa `createBrowserClient`; componentes de juego importan `createClient` desde `@/lib/supabase/client` ✅ |
+| **Cleanup en useEffect** | Evita canales duplicados y fugas | Todos los efectos Realtime hacen `return () => supabase.removeChannel(channel)` ✅ |
+| **Sin re-suscribir por dependencias** | Si `session` o `fetchSession` están en deps del efecto, el canal se destruye y recrea; se pueden perder eventos | Lobby: uso de `sessionRef` y deps `[supabase, sessionId, router]`. Facilitator: uso de `fetchSessionRef` y deps `[supabase, sessionId, router]` ✅ |
+
+## 🔄 Patrón: Realtime + polling de respaldo
+
+Para que todo quede sincronizado aunque Realtime falle (RLS, Replication, red), en todos los flujos compartidos usamos **Realtime como canal principal** y **polling periódico como respaldo**:
+
+| Flujo | Vista | Realtime | Polling respaldo |
+|-------|--------|----------|------------------|
+| **Jugadores se unen al lobby** | Lobby (host) | INSERT `players` | Cada 2 s: GET session → `setPlayers` |
+| **Host inicia el juego** | Lobby (invitados) | UPDATE `game_sessions` status=playing | Cada 2 s: GET session → si status=playing, redirigir a /game/play |
+| **Cambio de pregunta / puntajes / partida terminada** | Gameplay (todos) | UPDATE `game_sessions`, UPDATE `players` | Cada 3 s: GET session → actualizar pregunta, score, session, redirigir si finished |
+| **Vista del facilitador** | Facilitator (host) | UPDATE `game_sessions`, `players`, INSERT `responses` | Cada 3 s: `fetchSession()` |
+
+Así, si en algún momento no llega el evento de Realtime, en unos segundos el polling corrige el estado y todo sigue sincronizado sin refrescar la página.
+
+## ⚡ Rendimiento y buenas prácticas del polling
+
+### ¿Es buena práctica usar tanto polling?
+
+**Sí, con matices.** Usar polling como **respaldo** de Realtime es una práctica aceptable y común:
+
+| Aspecto | Comentario |
+|--------|-------------|
+| **Carga en servidor** | Baja si hay pocas sesiones: cada cliente hace 1 request cada 2–3 s. Con muchos jugadores (p. ej. 20 en una sesión) son ~20 requests cada 3 s; el endpoint GET session es ligero (una query por sesión). |
+| **Batería / red** | Los intervalos de 2–3 s son razonables para un juego en vivo. Se optimiza **no haciendo polling cuando la pestaña está oculta** (Page Visibility API). |
+| **Realtime primero** | Cuando Realtime funciona, la UI se actualiza al instante; el polling solo corrige si algo no llegó. No sustituye Realtime, lo complementa. |
+| **Alternativas** | Sin polling, si Realtime falla el usuario tendría que refrescar. Otra opción sería solo Realtime y mostrar un botón “Sincronizar” si se detecta desincronización; el polling evita ese paso. |
+
+### Optimizaciones aplicadas
+
+1. **Pausa con pestaña oculta**: Si la pestaña está en segundo plano (`document.visibilityState === 'hidden'`), no se ejecuta el request del polling. Al volver a la pestaña, el siguiente tick del intervalo vuelve a sincronizar. Así se reduce uso de red y batería cuando el usuario no mira la app.
+2. **Un solo intervalo por vista**: Cada vista (lobby, gameplay, facilitator) tiene un único efecto de polling que actualiza todo lo necesario, sin duplicar intervalos para la misma información.
+3. **Intervalos moderados**: 2 s en lobby (donde se espera “Start” o “Join”) y 3 s en gameplay/facilitator equilibran buena sincronía y carga aceptable.
+
+### Cuándo revisar de nuevo
+
+- Si en producción hay **muchas sesiones concurrentes** (decenas o cientos), conviene monitorear carga del GET session y valorar subir el intervalo (p. ej. 5 s) o un endpoint más liviano (solo `status` + `current_question`).
+- Si Realtime está **siempre estable** (Replication + RLS bien configurados), el polling solo actuará en casos raros; el coste extra es bajo.
+
+## 🔍 Debug rápido (consola)
+
+Para ver si llegan eventos de Supabase en cualquier vista:
+
+```typescript
+// En el navegador (consola) o temporalmente en un componente:
+const channel = supabase
+  .channel('debug-game-sessions')
+  .on('postgres_changes', {
+    event: '*',
+    schema: 'public',
+    table: 'game_sessions',
+  }, (payload) => console.log('✅ Cambio game_sessions:', payload))
+  .subscribe((status, err) => {
+    console.log('📡 Status:', status)  // Debe ser "SUBSCRIBED"
+    if (err) console.error('❌ Error:', err)
+  })
+// No olvidar: supabase.removeChannel(channel) al desmontar
+```
+
+Si `status` no es `SUBSCRIBED` o no ves logs al hacer una acción (ej. Start), revisá Replication y RLS.
 
 ## 🔍 Debugging de Realtime
 
@@ -84,7 +164,7 @@ Asegúrate de que las políticas RLS permitan lectura para las tablas:
 
 ## 🧪 Prueba Local
 
-### Escenario de Prueba
+### Escenario de Prueba: Lobby y Start
 
 1. **Usuario 1 (Host)**:
    - Crea un challenge
@@ -98,10 +178,14 @@ Asegúrate de que las políticas RLS permitan lectura para las tablas:
    - Ingresa un nombre
    - Hace clic en "Join Game"
 
-3. **Resultado Esperado**:
-   - ✅ El host ve al jugador aparecer automáticamente (sin recargar)
+3. **Resultado Esperado (Lobby)**:
+   - ✅ El host ve al jugador aparecer automáticamente (sin recargar). Si Realtime para la tabla `players` no está habilitado o RLS bloquea, un **polling cada 2 segundos** actualiza la lista de jugadores en la vista del host.
    - ✅ El jugador ve su nombre en la lista
-   - ✅ Ambos ven el mismo número de jugadores
+   - ✅ Ambos ven el mismo número de jugadores (en cuanto Realtime notifique o pase el siguiente ciclo de polling)
+
+4. **Start Challenge**:
+   - El host hace clic en "Start Challenge".
+   - **Resultado esperado**: El host es redirigido a la pantalla de juego y **los invitados son redirigidos automáticamente** a la misma pantalla sin tener que refrescar. Si Realtime no entrega el evento (por RLS o publicación), un **polling cada 2 segundos** redirige a los invitados en cuanto el estado de la sesión pasa a `playing`.
 
 ### Verificar en Consola
 

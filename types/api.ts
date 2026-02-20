@@ -75,7 +75,7 @@ export interface GameSessionResponse {
   challengeId: string
   hostId: string | null
   hostParticipates?: boolean
-  status: 'lobby' | 'playing' | 'finished'
+  status: 'lobby' | 'playing' | 'reveal' | 'finished'
   endReason?: string | null // e.g. 'host_left' when session ended because host disconnected
   currentQuestion?: number
   currentQuestionStartedAt?: string | null // ISO date; server-authoritative for timer

@@ -230,3 +230,44 @@ No es un problema de “falta de librería”; es sobre **qué guardamos en el s
 - **Tecnologías:** Las que usamos (Supabase Realtime, Next.js, Prisma) son adecuadas; el ajuste es de **modelo de datos** (timestamp de pregunta) y **lógica** (Presence + cierre por host ausente), no de añadir otra librería distinta.
 
 Este documento sirve como referencia para implementar los cambios anteriores y para revisar que el flujo (crear challenge → compartir link → jugar → host avanza / host abandona / recarga) cumpla con los patrones Session Owner y Authoritative Server.
+
+---
+
+## 6. Análisis de diseño (Backend Architect)
+
+Evaluación de si la arquitectura actual es la más adecuada para el proyecto y cómo se relaciona con patrones de diseño clásicos (referencia: [Refactoring.Guru](https://refactoring.guru/)).
+
+### 6.1 Patrones que estamos usando (y cómo encajan)
+
+| Concepto nuestro | Patrón formal (Refactoring.Guru) | Uso en Cyb3rChallenge |
+|------------------|----------------------------------|-------------------------|
+| **Realtime broadcast** | [Observer](https://refactoring.guru/design-patterns/observer) (Event-Subscriber) | El **publisher** es el estado en Postgres (game_sessions, players, responses). **Subscribers** son los clientes (Host, Invitados) que se suscriben a canales por `sessionId`. Supabase Realtime implementa el mecanismo de suscripción y notificación; no acoplamos el “publisher” a tipos concretos de cliente. Encaja con *“subscription mechanism to notify multiple objects about any events”*. |
+| **status: lobby → playing → finished** | [State](https://refactoring.guru/design-patterns/state) (máquina de estados finita) | La sesión tiene un estado explícito (`lobby` \| `playing` \| `finished`) y las APIs validan transiciones (start solo en lobby, next-question solo en playing, end-because-host-left en lobby o playing). Hoy está implementado con **condicionales por estado** en cada ruta (if status !== 'lobby'…). Es una FSM clara; no usamos clases Estado separadas porque tenemos pocos estados y la lógica no es tan voluminosa (Refactoring.Guru: *“can be overkill if a state machine has only a few states”*). |
+| **Session Owner** | Patrón de dominio / arquitectura | Un único dueño (host) por sesión; si abandona, la sesión termina para todos. No es un patrón GoF estándar; es una **regla de negocio** implementada con Presence + API. La decisión de “una sola fuente de verdad + un dueño” es coherente con el dominio. |
+| **Authoritative Server** | Patrón de arquitectura (juegos/tiempo real) | La base de datos (Postgres) es la única fuente de verdad del estado y del tiempo (`currentQuestionStartedAt`). Los clientes no deciden el “inicio” de la pregunta; lo derivan del servidor. Evita desincronización y trampas por reloj local. |
+
+### 6.2 ¿Es el mejor diseño para este proyecto?
+
+**Sí, para el MVP y el tipo de producto:**
+
+1. **Observer vía Supabase Realtime**  
+   Encaja con el problema: muchos clientes deben reaccionar a cambios de estado (inicio de partida, siguiente pregunta, respuestas, fin). Un bus pub/sub sobre la misma base que ya usamos evita duplicar estado y mantiene una sola fuente de verdad. No hace falta Redis ni otro bus mientras el estado viva en Postgres.
+
+2. **State implícito (campo + condicionales)**  
+   Con tres estados (lobby, playing, finished) y transiciones acotadas, una FSM con `status` y validaciones en API es suficiente. Extraer clases `LobbyState`, `PlayingState`, `FinishedState` (patrón State “puro”) añadiría complejidad sin beneficio claro en este alcance.
+
+3. **Session Owner + Authoritative Server**  
+   Refuerzan la misma idea: el servidor y el host son los que mandan; los clientes observan y reaccionan. Eso simplifica razonamiento y evita estados inconsistentes entre jugadores.
+
+4. **API REST + Realtime**  
+   Las mutaciones (start, next-question, answer, end-because-host-left) pasan por la API; la sincronización es por eventos. Separa bien “quién escribe” (API) de “quién notifica” (Realtime), alineado con buenas prácticas de backend.
+
+### 6.3 Posibles mejoras (sin cambiar de patrón)
+
+- **Validación de transiciones de estado centralizada:** Hoy cada ruta comprueba `status` por su cuenta. Se podría extraer un pequeño módulo o helpers (`assertSessionInLobby(session)`, `assertSessionPlaying(session)`) para no repetir y documentar las transiciones en un solo lugar.
+- **Rate limiting en `end-because-host-left`:** El endpoint es público (invitados sin auth). Un límite por IP o por `sessionId` reduciría abuso (ver CODE_REVIEW_SESSION_OWNER_CHANGES.md).
+- **Estado explícito tipo “phase” (opcional):** Si más adelante se necesita distinguir “mostrando pregunta” vs “mostrando reveal” vs “esperando respuestas”, se podría añadir un campo `phase` o reutilizar `currentQuestion` + convención; solo tiene sentido si la UI y las reglas lo exigen.
+
+### 6.4 Conclusión
+
+La arquitectura actual (Session Owner, Authoritative Server, Realtime como Observer sobre Postgres, estado de sesión como FSM con `status`) es **adecuada y bien alineada** con el dominio y con patrones reconocidos (Observer, State implícito). No se recomienda un rediseño grande; las mejoras sugeridas son incrementales (reutilización de validaciones, seguridad, y posible refinamiento de estado si el producto lo pide).

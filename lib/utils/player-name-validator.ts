@@ -2,7 +2,7 @@
  * Player Name Validator
  * 
  * Validates player names according to best practices:
- * - Length: 1-30 characters
+ * - Length: 1-50 characters (per plan spec)
  * - Allowed characters: letters, numbers, spaces, hyphens
  * - Filters inappropriate words
  * - Case-insensitive uniqueness (handled in API)
@@ -37,8 +37,8 @@ export function validatePlayerName(name: string): { isValid: boolean; error?: st
     return { isValid: false, error: 'Name cannot be empty' }
   }
 
-  if (trimmedName.length > 30) {
-    return { isValid: false, error: 'Name must be 30 characters or less' }
+  if (trimmedName.length > 50) {
+    return { isValid: false, error: 'Name must be 50 characters or less' }
   }
 
   // Check allowed characters: letters, numbers, spaces, hyphens, underscores

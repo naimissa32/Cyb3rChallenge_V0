@@ -66,7 +66,7 @@ model GameSession {
   challengeId               String
   hostId                    String?
   hostParticipates          Boolean   @default(true) // Whether host participates as a player
-  status                    String    @default("lobby") // lobby, playing, finished
+  status                    String    @default("lobby") // lobby, playing, reveal, finished
   endReason                 String?   // e.g. "host_left" when session ended because host disconnected
   currentQuestion           Int       @default(0)
   currentQuestionStartedAt  DateTime? // Server-authoritative: when current question started (for timer)
@@ -107,13 +107,14 @@ model Response {
   answer     String
   isCorrect  Boolean  @default(false)
   points     Int      @default(0)
-  timeTaken  Int?     // Time taken to answer in seconds
+  timeTaken  Int?     // Time taken to answer in milliseconds
   answeredAt DateTime @default(now())
 
   session  GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   question Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
   player   Player      @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
+  @@unique([sessionId, playerId, questionId])
   @@index([sessionId])
   @@index([questionId])
   @@index([playerId])

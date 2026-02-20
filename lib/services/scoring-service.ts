@@ -1,125 +1,93 @@
 /**
  * Scoring Service
- * 
- * Calculates points for player answers:
- * - Base points for correct answers
- * - Optional speed bonus (for MVP, can be disabled)
+ *
+ * Tier-based speed bonus system:
+ *
+ * | % of timer used | Points |
+ * |-----------------|--------|
+ * | 0–20 %          | 150    |
+ * | 20–50 %         | 120    |
+ * | 50–80 %         | 100    |
+ * | 80–100 %        | 80     |
+ * | Timer expired   | 0      |
+ *
+ * Critical decisions multiply points by 2.
  */
 
 import { logger, LogCategory } from '@/lib/utils/logger'
-
-export interface ScoringConfig {
-    basePoints: number // Points for correct answer
-    speedBonusEnabled: boolean // Whether to give speed bonus
-    speedBonusMax: number // Maximum speed bonus points
-    speedBonusTimeWindow: number // Time window in seconds for max bonus
-}
-
-export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
-    basePoints: 100,
-    speedBonusEnabled: true, // Enabled for synchronized gameplay
-    speedBonusMax: 50,
-    speedBonusTimeWindow: 10, // 10 seconds for max bonus
-}
+import { calculatePoints, getTimerDuration, type ScoreResult } from '@/lib/game/constants'
 
 export interface ScoringResult {
     points: number
-    basePoints: number
-    speedBonus: number
+    tier: ScoreResult['tier']
     isCorrect: boolean
 }
 
 /**
- * Calculates points for an answer
- * 
+ * Calculates points for an answer using the tier-based speed bonus.
+ *
  * @param isCorrect - Whether the answer is correct
- * @param timeTaken - Time taken to answer in seconds (optional)
- * @param config - Scoring configuration (optional, uses default if not provided)
- * @returns ScoringResult
+ * @param timeTakenMs - Time taken in **milliseconds**
+ * @param timerDurationMs - Total timer duration in **milliseconds**
+ * @param isCritical - Whether this is a critical decision (x2)
  */
 export function calculateScore(
     isCorrect: boolean,
-    timeTaken?: number,
-    config: ScoringConfig = DEFAULT_SCORING_CONFIG
+    timeTakenMs?: number,
+    timerDurationMs?: number,
+    isCritical = false,
 ): ScoringResult {
-    if (!isCorrect) {
+    // Fallback: if no timing info, give 100 pts for correct
+    if (timeTakenMs == null || timerDurationMs == null) {
         return {
-            points: 0,
-            basePoints: 0,
-            speedBonus: 0,
-            isCorrect: false,
+            points: isCorrect ? 100 : 0,
+            tier: isCorrect ? 'normal' : 'expired',
+            isCorrect,
         }
     }
 
-    let basePoints = config.basePoints
-    let speedBonus = 0
-
-    // Calculate speed bonus if enabled and time is provided
-    if (config.speedBonusEnabled && timeTaken !== undefined && timeTaken > 0) {
-        if (timeTaken <= config.speedBonusTimeWindow) {
-            // Linear bonus: max bonus if answered within time window
-            speedBonus = config.speedBonusMax
-        } else {
-            // Decrease bonus linearly after time window
-            const timeOverWindow = timeTaken - config.speedBonusTimeWindow
-            const bonusDecay = Math.max(0, 1 - timeOverWindow / config.speedBonusTimeWindow)
-            speedBonus = Math.round(config.speedBonusMax * bonusDecay)
-        }
-    }
-
-    const totalPoints = basePoints + speedBonus
-
+    const result = calculatePoints(isCorrect, timeTakenMs, timerDurationMs, isCritical)
     return {
-        points: totalPoints,
-        basePoints,
-        speedBonus,
-        isCorrect: true,
+        points: result.points,
+        tier: result.tier,
+        isCorrect: result.isCorrect,
     }
 }
 
 /**
- * Updates player score in database
- * 
+ * Updates player score in database using atomic increment.
+ *
  * @param playerId - Player ID
  * @param pointsToAdd - Points to add to current score
  * @returns Updated score
  */
 export async function updatePlayerScore(
     playerId: string,
-    pointsToAdd: number
+    pointsToAdd: number,
 ): Promise<number> {
     const { prisma } = await import('@/lib/db/client')
 
     try {
-        // Get current player
-        const player = await prisma.player.findUnique({
-            where: { id: playerId },
-        })
-
-        if (!player) {
-            throw new Error(`Player not found: ${playerId}`)
-        }
-
-        // Update score
         const updatedPlayer = await prisma.player.update({
             where: { id: playerId },
             data: {
-                score: player.score + pointsToAdd,
+                score: { increment: pointsToAdd },
             },
         })
 
         logger.info(LogCategory.SCORING, 'player_score_updated', 'Player score updated', {
-            playerId,
-            previousScore: player.score,
-            pointsAdded: pointsToAdd,
-            newScore: updatedPlayer.score,
+            data: {
+                playerId,
+                pointsAdded: pointsToAdd,
+                newScore: updatedPlayer.score,
+            },
         })
 
         return updatedPlayer.score
     } catch (error) {
         logger.error(LogCategory.SCORING, 'score_update_error', 'Failed to update player score', {
             error: error instanceof Error ? error : new Error(String(error)),
-            playerId,
+            data: { playerId },
         })
         throw error
     }

@@ -13,7 +13,7 @@ import { validatePlayerName, sanitizePlayerName } from '@/lib/utils/player-name-
 import { z } from 'zod'
 
 const joinSessionSchema = z.object({
-    name: z.string().min(1, 'Name is required').max(30, 'Name must be 30 characters or less'),
+    name: z.string().min(1, 'Name is required').max(50, 'Name must be 50 characters or less'),
 })
 
 /**

@@ -551,7 +551,7 @@ export function ChallengePreview({ challenge, onChallengeUpdate, onChallengeSave
             />
           </div>
         )}
-        {/* Actions */}
+        {/* Actions: when challenge is saved, "Play Now" is only in the success card above to avoid duplicate */}
         <div className="flex gap-2 pt-4 border-t border-border">
           <Button
             className="flex-1"
@@ -571,24 +571,26 @@ export function ChallengePreview({ challenge, onChallengeUpdate, onChallengeSave
               </>
             )}
           </Button>
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={handlePlayNow}
-            disabled={creatingSession || saving}
-          >
-            {creatingSession ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Creating...
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4 mr-2" />
-                Play Now
-              </>
-            )}
-          </Button>
+          {!savedChallengeId && (
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={handlePlayNow}
+              disabled={creatingSession || saving}
+            >
+              {creatingSession ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 mr-2" />
+                  Play Now
+                </>
+              )}
+            </Button>
+          )}
         </div>
       </div>
     </div>

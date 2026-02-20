@@ -70,12 +70,12 @@ export async function GET(
       )
     }
 
-    // Verify session is in playing status
-    if (gameSession.status !== 'playing') {
+    // Verify session is in playing or reveal status
+    if (gameSession.status !== 'playing' && gameSession.status !== 'reveal') {
       return NextResponse.json(
         createErrorResponse(
           ApiErrorCode.VALIDATION_ERROR,
-          `Game session is not in playing status. Current status: ${gameSession.status}`
+          `Game session is not in playing/reveal status. Current status: ${gameSession.status}`
         ),
         { status: 400 }
       )

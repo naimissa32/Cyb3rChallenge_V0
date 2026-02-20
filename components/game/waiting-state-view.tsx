@@ -20,6 +20,8 @@ interface WaitingStateViewProps {
   timeTaken: number
   speedBonus: number
   playerAnswer: string
+  /** When the user answered incorrectly, show the correct answer for learning */
+  correctAnswerText?: string | null
 }
 
 export function WaitingStateView({
@@ -32,6 +34,7 @@ export function WaitingStateView({
   timeTaken,
   speedBonus,
   playerAnswer,
+  correctAnswerText,
 }: WaitingStateViewProps) {
   const totalPlayers = session.players.length
   const currentQuestionResponseCount = session.currentQuestionResponseCount ?? 0
@@ -74,9 +77,17 @@ export function WaitingStateView({
                 </p>
               )}
               {isCorrect === false && (
-                <p className="text-sm text-muted-foreground">
-                  No points • Let's review the correct solution
-                </p>
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    No points • Let's review the correct solution
+                  </p>
+                  {correctAnswerText && (
+                    <div className="mt-2 p-3 rounded-lg bg-accent/10 border border-accent/20">
+                      <p className="text-xs text-muted-foreground mb-1">Correct answer:</p>
+                      <p className="font-mono text-sm font-semibold text-foreground">{correctAnswerText}</p>
+                    </div>
+                  )}
+                </>
               )}
               {isCorrect === null && (
                 <p className="text-sm text-muted-foreground">
@@ -128,12 +139,12 @@ export function WaitingStateView({
       />
 
       {/* Timer and Status */}
-      <Card>
+      <Card className={timeRemaining <= 10 && timeRemaining > 0 ? "border-amber-500/50 bg-amber-500/5" : ""}>
         <CardContent className="p-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-muted-foreground" />
+                <Clock className={`w-4 h-4 ${timeRemaining <= 10 && timeRemaining > 0 ? "text-amber-500" : "text-muted-foreground"}`} />
                 <span className="font-mono text-sm font-semibold">
                   {Math.floor(timeRemaining / 60)}:{(timeRemaining % 60).toString().padStart(2, "0")}
                 </span>
@@ -144,6 +155,13 @@ export function WaitingStateView({
                   : `Waiting for ${totalPlayers - currentQuestionResponseCount} more player${totalPlayers - currentQuestionResponseCount === 1 ? '' : 's'}...`}
               </p>
             </div>
+            
+            {/* Low time warning */}
+            {timeRemaining <= 10 && timeRemaining > 0 && !session.allPlayersAnswered && (
+              <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                Time is running out. Waiting for final responses...
+              </p>
+            )}
             
             {/* Auto-advance countdown */}
             {timeRemaining > 0 && !session.allPlayersAnswered && (

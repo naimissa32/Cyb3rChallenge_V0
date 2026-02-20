@@ -11,13 +11,16 @@ import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/type
 import { logger, LogCategory } from '@/lib/utils/logger'
 import { validateAnswer } from '@/lib/services/answer-validator'
 import { calculateScore, updatePlayerScore } from '@/lib/services/scoring-service'
+import { getTimerDuration } from '@/lib/game/constants'
 import { z } from 'zod'
 
 const answerSubmitSchema = z.object({
   questionId: z.string().min(1, 'Question ID is required'),
   playerId: z.string().min(1, 'Player ID is required'),
   answer: z.union([z.string(), z.number()]),
-  timeTaken: z.number().optional(), // Time taken in seconds (optional)
+  timeTakenMs: z.number().optional(), // Time taken in milliseconds
+  // Legacy field – converted to ms internally
+  timeTaken: z.number().optional(),
 })
 
 /**
@@ -59,7 +62,9 @@ export async function POST(
       )
     }
 
-    const { questionId, playerId, answer, timeTaken } = validationResult.data
+    const { questionId, playerId, answer, timeTakenMs: rawTimeTakenMs, timeTaken: legacyTimeTaken } = validationResult.data
+    // Support both ms (new) and seconds (legacy) – prefer ms
+    const timeTakenMs = rawTimeTakenMs ?? (legacyTimeTaken != null ? legacyTimeTaken * 1000 : undefined)
 
     // Verify session exists and is in playing status
     const gameSession = await prisma.gameSession.findUnique({
@@ -89,11 +94,12 @@ export async function POST(
       )
     }
 
-    if (gameSession.status !== 'playing') {
+    // Allow answering during 'playing' (normal) or 'reveal' (late answer race)
+    if (gameSession.status !== 'playing' && gameSession.status !== 'reveal') {
       return NextResponse.json(
         createErrorResponse(
           ApiErrorCode.VALIDATION_ERROR,
-          `Game session is not in playing status. Current status: ${gameSession.status}`
+          `Game session is not accepting answers. Current status: ${gameSession.status}`
         ),
         { status: 400 }
       )
@@ -166,10 +172,16 @@ export async function POST(
       }
     )
 
-    // Calculate score
-    const scoringResult = calculateScore(validationResult_answer.isCorrect, timeTaken)
+    // Calculate score with tier-based system
+    const questionType = question.type as 'multiple-choice' | 'open-ended'
+    const timerDurationMs = getTimerDuration(questionType)
+    const scoringResult = calculateScore(
+      validationResult_answer.isCorrect,
+      timeTakenMs,
+      timerDurationMs,
+    )
 
-    // Save response
+    // Save response (use upsert-like approach – unique constraint prevents duplicates)
     const response = await prisma.response.create({
       data: {
         sessionId,
@@ -178,12 +190,12 @@ export async function POST(
         answer: String(answer),
         isCorrect: validationResult_answer.isCorrect,
         points: scoringResult.points,
-        timeTaken: timeTaken != null ? timeTaken : null,
+        timeTaken: timeTakenMs != null ? Math.round(timeTakenMs) : null,
       },
     })
 
     // Update player score if answer is correct
-    if (validationResult_answer.isCorrect) {
+    if (validationResult_answer.isCorrect && scoringResult.points > 0) {
       await updatePlayerScore(playerId, scoringResult.points)
     }
 
@@ -227,9 +239,10 @@ export async function POST(
         },
         scoring: {
           points: scoringResult.points,
-          basePoints: scoringResult.basePoints,
-          speedBonus: scoringResult.speedBonus,
-          timeBonus: scoringResult.speedBonus, // Legacy field for backwards compatibility
+          tier: scoringResult.tier,
+          // Legacy fields for backward compat
+          basePoints: scoringResult.points,
+          speedBonus: 0,
         },
         player: {
           id: updatedPlayer.id,
