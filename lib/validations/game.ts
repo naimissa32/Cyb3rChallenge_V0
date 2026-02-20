@@ -3,6 +3,7 @@ import { z } from 'zod'
 export const gameSessionCreateSchema = z.object({
   challengeId: z.string().min(1, 'Challenge ID is required'),
   hostId: z.string().optional(),
+  hostParticipates: z.boolean().optional().default(true), // Default to true for backward compatibility
 })
 
 export const playerJoinSchema = z.object({

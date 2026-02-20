@@ -1,0 +1,43 @@
+/**
+ * Forgot Password Page
+ * 
+ * Allows users to request a password reset email.
+ */
+
+import { ForgotPasswordForm } from '@/components/auth/forgot-password-form'
+import { createClient } from '@/lib/supabase/server'
+import { redirect } from 'next/navigation'
+
+export default async function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; message?: string }>
+}) {
+  const supabase = await createClient()
+  const params = await searchParams
+
+  // If user is already logged in, redirect to home
+  if (supabase) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (user) {
+      redirect('/')
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <div className="w-full max-w-md space-y-8">
+        <div className="text-center">
+          <h1 className="text-3xl font-bold">Reset your password</h1>
+          <p className="mt-2 text-muted-foreground">
+            Enter your email address and we'll send you a link to reset your password
+          </p>
+        </div>
+        <ForgotPasswordForm />
+      </div>
+    </div>
+  )
+}

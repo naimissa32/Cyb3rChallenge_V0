@@ -3,8 +3,10 @@
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Trophy, Medal, Award, ArrowLeft, Share2, BookOpen } from "lucide-react"
+import { Trophy, Medal, Award, ArrowLeft, Share2, BookOpen, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { toast } from "sonner"
+import type { ApiResponse } from "@/types/api"
 
 interface ResultsViewProps {
   sessionId: string
@@ -15,27 +17,101 @@ interface PlayerResult {
   name: string
   score: number
   correctAnswers: number
+  totalAnswers: number
   totalQuestions: number
+  accuracy: number
   rank: number
 }
 
-// Mock data
-const MOCK_RESULTS: PlayerResult[] = [
-  { id: "1", name: "Alice", score: 500, correctAnswers: 5, totalQuestions: 5, rank: 1 },
-  { id: "2", name: "Bob", score: 400, correctAnswers: 4, totalQuestions: 5, rank: 2 },
-  { id: "3", name: "Charlie", score: 300, correctAnswers: 3, totalQuestions: 5, rank: 3 },
-]
+interface GameResults {
+  session: {
+    id: string
+    challengeId: string
+    challengeTitle: string
+    status: string
+    startedAt: string | null
+    finishedAt: string | null
+    totalQuestions: number
+  }
+  leaderboard: PlayerResult[]
+  statistics: {
+    totalPlayers: number
+    averageScore: number
+    highestScore: number
+    totalQuestions: number
+  }
+}
 
 export function ResultsView({ sessionId }: ResultsViewProps) {
-  const [results, setResults] = useState<PlayerResult[]>(MOCK_RESULTS)
-  const [currentPlayerId] = useState("1") // TODO: Get from session
+  const [results, setResults] = useState<GameResults | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null)
 
   useEffect(() => {
-    // TODO: Fetch results from API
+    // Get player ID from localStorage
+    const storedPlayerId = localStorage.getItem(`player_${sessionId}`)
+    if (storedPlayerId) {
+      setCurrentPlayerId(storedPlayerId)
+    }
+
+    fetchResults()
   }, [sessionId])
 
-  const currentPlayer = results.find((p) => p.id === currentPlayerId)
-  const topThree = results.slice(0, 3)
+  const fetchResults = async () => {
+    try {
+      setLoading(true)
+      const response = await fetch(`/api/game/sessions/${sessionId}/results`)
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch results: ${response.statusText}`)
+      }
+
+      const data: ApiResponse<GameResults> = await response.json()
+
+      if (data.success && data.data) {
+        setResults(data.data)
+      } else {
+        throw new Error(data.success === false ? data.error.message : 'Failed to fetch results')
+      }
+    } catch (error) {
+      console.error('Error fetching results:', error)
+      toast.error('Failed to load results', {
+        description: error instanceof Error ? error.message : 'An unexpected error occurred',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  if (!results || !results.leaderboard || results.leaderboard.length === 0) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Card>
+          <CardContent className="p-6">
+            <p className="text-muted-foreground">No results available</p>
+            <Link href="/challenges">
+              <Button variant="outline" className="mt-4">
+                Back to Challenges
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const currentPlayer = currentPlayerId
+    ? results.leaderboard.find((p) => p.id === currentPlayerId)
+    : null
+  const topThree = results.leaderboard.slice(0, 3)
 
   const getRankIcon = (rank: number) => {
     switch (rank) {
@@ -62,7 +138,9 @@ export function ResultsView({ sessionId }: ResultsViewProps) {
             </Button>
           </Link>
           <h1 className="text-3xl font-semibold font-mono mb-2">Game Results</h1>
-          <p className="text-sm text-muted-foreground">Final leaderboard and scores</p>
+          <p className="text-sm text-muted-foreground">
+            {results.session.challengeTitle} - Final leaderboard and scores
+          </p>
         </div>
 
         {/* Podium - Top 3 */}
@@ -122,7 +200,7 @@ export function ResultsView({ sessionId }: ResultsViewProps) {
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              {results.map((player) => {
+              {results.leaderboard.map((player) => {
                 const isCurrentPlayer = player.id === currentPlayerId
                 return (
                   <div
@@ -148,7 +226,7 @@ export function ResultsView({ sessionId }: ResultsViewProps) {
                           {isCurrentPlayer && " (You)"}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {player.correctAnswers} / {player.totalQuestions} correct
+                          {player.correctAnswers} / {player.totalQuestions} correct ({Math.round(player.accuracy)}%)
                         </p>
                       </div>
                     </div>
@@ -188,6 +266,29 @@ export function ResultsView({ sessionId }: ResultsViewProps) {
             </CardContent>
           </Card>
         )}
+
+        {/* Statistics */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="font-mono">Game Statistics</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-3 gap-4">
+              <div className="text-center">
+                <p className="text-2xl font-mono font-semibold">{results.statistics.totalPlayers}</p>
+                <p className="text-sm text-muted-foreground">Players</p>
+              </div>
+              <div className="text-center">
+                <p className="text-2xl font-mono font-semibold">{results.statistics.averageScore}</p>
+                <p className="text-sm text-muted-foreground">Average Score</p>
+              </div>
+              <div className="text-center">
+                <p className="text-2xl font-mono font-semibold">{results.statistics.highestScore}</p>
+                <p className="text-sm text-muted-foreground">Highest Score</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Actions */}
         <div className="flex gap-3">

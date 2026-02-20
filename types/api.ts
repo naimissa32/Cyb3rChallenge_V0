@@ -69,6 +69,110 @@ export interface ResearchResponse {
   cached: boolean
 }
 
+// Game Session API Types
+export interface GameSessionResponse {
+  id: string
+  challengeId: string
+  hostId: string | null
+  hostParticipates?: boolean
+  status: 'lobby' | 'playing' | 'finished'
+  endReason?: string | null // e.g. 'host_left' when session ended because host disconnected
+  currentQuestion?: number
+  currentQuestionStartedAt?: string | null // ISO date; server-authoritative for timer
+  challenge: {
+    id: string
+    title: string
+    scenario: string
+    questionCount: number
+    questions?: Array<{
+      id: string
+      type: 'multiple-choice' | 'open-ended'
+      text: string
+      options?: Array<{ id: string; text: string; order: number }>
+      correctAnswer?: string | number
+      order: number
+    }>
+  }
+  players: Array<{
+    id: string
+    name: string
+    score: number
+    joinedAt: string
+  }>
+  totalQuestions?: number
+  currentQuestionResponseCount?: number
+  allPlayersAnswered?: boolean
+  answeredPlayerIds?: string[]
+}
+
+export interface GameSessionUpdate {
+  id: string
+  status?: string
+  end_reason?: string | null
+  current_question?: number
+}
+
+export interface JoinGameResponse {
+  player: {
+    id: string
+    name: string
+    score: number
+  }
+  session: GameSessionResponse
+}
+
+export interface AnswerResponse {
+  validation: {
+    isCorrect: boolean
+    feedback?: string
+    confidence?: number
+    reason?: string
+  }
+  scoring: {
+    points: number
+    basePoints: number
+    speedBonus: number
+    timeBonus?: number // Deprecated, use speedBonus instead
+  }
+  player: {
+    id: string
+    score: number
+  }
+}
+
+export interface NextQuestionResponse {
+  isFinished: boolean
+  currentQuestion?: number
+}
+
+export interface RevealResponse {
+  question: {
+    id: string
+    type: 'multiple-choice' | 'open-ended'
+    text: string
+    order: number
+    options?: Array<{ id: string; text: string; order: number }>
+  }
+  correctAnswer: string | number
+  correctAnswerText: string
+  responses: Array<{
+    playerId: string
+    playerName: string
+    answer: string | number
+    isCorrect: boolean
+    points: number
+    timeTaken: number
+  }>
+  mood: 'chill' | 'war-room'
+  stats: {
+    totalPlayers: number
+    correctCount: number
+    incorrectCount: number
+    correctPercentage: number
+    averageTime: number
+  }
+}
+
 // Helper functions
 export function createSuccessResponse<T>(data: T, message?: string): ApiSuccessResponse<T> {
   return {
