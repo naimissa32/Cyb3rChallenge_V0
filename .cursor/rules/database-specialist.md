@@ -1,3 +1,8 @@
+---
+description: "Database Specialist: schema Prisma, migraciones, queries, Supabase. Aplicar para modelos de datos o @database-specialist."
+alwaysApply: false
+---
+
 # Database Specialist - Rules
 
 ## Role

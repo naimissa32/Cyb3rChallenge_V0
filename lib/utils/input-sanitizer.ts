@@ -1,161 +1,212 @@
 /**
- * Input Sanitization and Validation
+ * Input Sanitizer
  * 
- * Prevents XSS, prompt injection, and other security vulnerabilities
- * in user-provided input.
+ * Utilities for sanitizing and validating user input to prevent:
+ * - XSS attacks
+ * - Prompt injection in LLM calls
+ * - SQL injection (though Prisma handles this)
  */
 
-export interface SanitizeOptions {
-    maxLength?: number // Maximum length (default: 1000)
-    allowedChars?: RegExp // Regex for allowed characters
-    blockScripts?: boolean // Block script tags and event handlers
-    blockHTML?: boolean // Strip all HTML tags
-    trim?: boolean // Trim whitespace (default: true)
+import { logger, LogCategory } from '@/lib/utils/logger'
+
+export interface SanitizationOptions {
+  maxLength?: number
+  allowHtml?: boolean
+  allowedChars?: RegExp
+  trimWhitespace?: boolean
 }
 
-const DEFAULT_OPTIONS: Required<SanitizeOptions> = {
-    maxLength: 1000,
-    allowedChars: /^[\s\S]*$/, // Allow all by default, can be restricted
-    blockScripts: true,
-    blockHTML: false, // Allow HTML by default, but sanitize dangerous parts
-    trim: true,
+const DEFAULT_OPTIONS: Required<SanitizationOptions> = {
+  maxLength: 1000,
+  allowHtml: false,
+  allowedChars: /^[\w\s\-.,!?;:()\[\]{}'"@#$%^&*+=|\\/<>`~\-_]+$/,
+  trimWhitespace: true,
 }
 
 /**
- * Sanitize user input to prevent XSS and prompt injection
+ * Sanitizes user input to prevent XSS and injection attacks
  * 
- * @param input - User input string
+ * @param input - Raw user input
  * @param options - Sanitization options
- * @returns Sanitized string
+ * @returns Sanitized input
  */
-export function sanitizeInput(input: string, options: SanitizeOptions = {}): string {
-    const opts = { ...DEFAULT_OPTIONS, ...options }
-    let sanitized = input
+export function sanitizeInput(
+  input: string,
+  options: SanitizationOptions = {}
+): string {
+  const opts = { ...DEFAULT_OPTIONS, ...options }
+  let sanitized = input
 
-    // Trim whitespace
-    if (opts.trim) {
-        sanitized = sanitized.trim()
-    }
+  // Trim whitespace if enabled
+  if (opts.trimWhitespace) {
+    sanitized = sanitized.trim()
+  }
 
-    // Check length
-    if (sanitized.length > opts.maxLength) {
-        throw new Error(`Input exceeds maximum length of ${opts.maxLength} characters`)
-    }
-
-    // Block script tags and event handlers (XSS prevention)
-    if (opts.blockScripts) {
-        // Remove <script> tags and their content
-        sanitized = sanitized.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-        
-        // Remove event handlers (onclick, onerror, etc.)
-        sanitized = sanitized.replace(/\s*on\w+\s*=\s*["'][^"']*["']/gi, '')
-        sanitized = sanitized.replace(/\s*on\w+\s*=\s*[^\s>]*/gi, '')
-        
-        // Remove javascript: protocol
-        sanitized = sanitized.replace(/javascript:/gi, '')
-        
-        // Remove data: URLs that could be used for XSS
-        sanitized = sanitized.replace(/data:text\/html/gi, '')
-    }
-
-    // Strip all HTML if requested
-    if (opts.blockHTML) {
-        sanitized = sanitized.replace(/<[^>]+>/g, '')
-    }
-
-    // Validate allowed characters
-    if (opts.allowedChars && !opts.allowedChars.test(sanitized)) {
-        throw new Error('Input contains invalid characters')
-    }
-
-    return sanitized
-}
-
-/**
- * Validate message input for conversation
- * 
- * @param message - User message
- * @returns Sanitized message
- * @throws Error if validation fails
- */
-export function validateMessage(message: unknown): string {
-    // Type check
-    if (typeof message !== 'string') {
-        throw new Error('Message must be a string')
-    }
-
-    // Basic validation
-    if (message.length === 0) {
-        throw new Error('Message cannot be empty')
-    }
-
-    // Sanitize with strict options for messages
-    return sanitizeInput(message, {
-        maxLength: 1000,
-        blockScripts: true,
-        blockHTML: false, // Allow basic formatting, but sanitize dangerous parts
-        trim: true,
+  // Check length
+  if (sanitized.length > opts.maxLength) {
+    logger.warn(LogCategory.VALIDATION, 'input_too_long', 'Input exceeds maximum length', {
+      length: sanitized.length,
+      maxLength: opts.maxLength,
     })
+    sanitized = sanitized.substring(0, opts.maxLength)
+  }
+
+  // Remove HTML tags if not allowed
+  if (!opts.allowHtml) {
+    // Remove HTML tags (basic sanitization)
+    sanitized = sanitized.replace(/<[^>]*>/g, '')
+    // Escape HTML entities
+    sanitized = sanitized
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#x27;')
+      .replace(/\//g, '&#x2F;')
+  }
+
+  // Validate allowed characters
+  if (opts.allowedChars && !opts.allowedChars.test(sanitized)) {
+    logger.warn(LogCategory.VALIDATION, 'invalid_characters', 'Input contains invalid characters', {
+      input: sanitized.substring(0, 100), // Log first 100 chars only
+    })
+    // Remove invalid characters
+    sanitized = sanitized.split('').filter((char) => opts.allowedChars!.test(char)).join('')
+  }
+
+  return sanitized
 }
 
 /**
- * Sanitize input for LLM prompts
- * Prevents prompt injection attacks
+ * Validates input length
  * 
- * @param input - User input to be sent to LLM
+ * @param input - Input to validate
+ * @param maxLength - Maximum allowed length
+ * @returns True if valid, false otherwise
+ */
+export function validateLength(input: string, maxLength: number): boolean {
+  return input.length <= maxLength
+}
+
+/**
+ * Sanitizes input specifically for LLM prompts to prevent prompt injection
+ * 
+ * @param input - User input to sanitize for LLM
  * @returns Sanitized input safe for LLM
  */
 export function sanitizeForLLM(input: string): string {
-    let sanitized = input
+  // Remove common prompt injection patterns
+  let sanitized = input
 
-    // Remove common prompt injection patterns
-    // These patterns try to override system instructions
-    const injectionPatterns = [
-        /ignore\s+(previous|all|above)\s+(instructions?|prompts?|commands?)/gi,
-        /forget\s+(previous|all|above)\s+(instructions?|prompts?|commands?)/gi,
-        /system\s*:\s*you\s+are/gi,
-        /assistant\s*:\s*you\s+are/gi,
-        /\[INST\]|\[\/INST\]/gi, // Llama instruction format
-        /<\|im_start\|>|<\|im_end\|>/gi, // ChatML format
-    ]
+  // Remove attempts to override system prompts
+  sanitized = sanitized.replace(/ignore\s+(previous|above|all)\s+(instructions?|prompts?)/gi, '')
+  sanitized = sanitized.replace(/forget\s+(previous|above|all)\s+(instructions?|prompts?)/gi, '')
+  sanitized = sanitized.replace(/system\s*:\s*/gi, '')
+  sanitized = sanitized.replace(/assistant\s*:\s*/gi, '')
+  sanitized = sanitized.replace(/user\s*:\s*/gi, '')
 
-    for (const pattern of injectionPatterns) {
-        sanitized = sanitized.replace(pattern, '')
-    }
+  // Remove attempts to extract system prompts
+  sanitized = sanitized.replace(/show\s+(me\s+)?(your|the)\s+(system\s+)?(prompt|instructions?)/gi, '')
+  sanitized = sanitized.replace(/what\s+(are\s+)?(your|the)\s+(system\s+)?(prompt|instructions?)/gi, '')
 
-    // Remove excessive newlines (could be used to hide injection)
-    sanitized = sanitized.replace(/\n{10,}/g, '\n\n')
+  // Remove attempts to change role
+  sanitized = sanitized.replace(/you\s+are\s+(now|a|an)\s+/gi, '')
+  sanitized = sanitized.replace(/act\s+as\s+(if\s+)?(you\s+are\s+)?/gi, '')
 
-    // Trim again after sanitization
-    sanitized = sanitized.trim()
+  // Remove newlines that could break prompt structure
+  sanitized = sanitized.replace(/\n{3,}/g, '\n\n') // Max 2 consecutive newlines
 
-    return sanitized
+  // Apply standard sanitization
+  sanitized = sanitizeInput(sanitized, {
+    maxLength: 2000, // Slightly longer for LLM input
+    allowHtml: false,
+    trimWhitespace: true,
+  })
+
+  return sanitized
 }
 
 /**
- * Validate and sanitize topic input
+ * Validates that input is not empty after sanitization
  * 
- * @param topic - Challenge topic
- * @returns Sanitized topic
- * @throws Error if validation fails
+ * @param input - Input to validate
+ * @returns True if input is valid (non-empty after sanitization)
  */
-export function validateTopic(topic: unknown): string {
-    if (typeof topic !== 'string') {
-        throw new Error('Topic must be a string')
-    }
+export function validateNonEmpty(input: string): boolean {
+  const sanitized = sanitizeInput(input, { trimWhitespace: true })
+  return sanitized.length > 0
+}
 
-    if (topic.length === 0) {
-        throw new Error('Topic cannot be empty')
+/**
+ * Validates input for challenge creation
+ * 
+ * @param input - Input to validate
+ * @param fieldName - Name of the field (for error messages)
+ * @returns Validation result
+ */
+export function validateChallengeInput(
+  input: string,
+  fieldName: string = 'input'
+): { valid: boolean; error?: string; sanitized?: string } {
+  // Check if empty
+  if (!input || input.trim().length === 0) {
+    return {
+      valid: false,
+      error: `${fieldName} cannot be empty`,
     }
+  }
 
-    if (topic.length > 200) {
-        throw new Error('Topic must be 200 characters or less')
+  // Check length
+  if (input.length > 1000) {
+    return {
+      valid: false,
+      error: `${fieldName} must be 1000 characters or less`,
     }
+  }
 
-    return sanitizeInput(topic, {
-        maxLength: 200,
-        blockScripts: true,
-        blockHTML: true, // Topics shouldn't have HTML
-        trim: true,
-    })
+  // Sanitize
+  const sanitized = sanitizeInput(input, {
+    maxLength: 1000,
+    allowHtml: false,
+    trimWhitespace: true,
+  })
+
+  // Check if sanitization removed everything
+  if (sanitized.length === 0) {
+    return {
+      valid: false,
+      error: `${fieldName} contains only invalid characters`,
+    }
+  }
+
+  return {
+    valid: true,
+    sanitized,
+  }
+}
+
+/**
+ * Legacy function for backward compatibility
+ * 
+ * @deprecated Use validateChallengeInput instead
+ */
+export function validateMessage(message: string): string {
+  const result = validateChallengeInput(message, 'message')
+  if (!result.valid || !result.sanitized) {
+    throw new Error(result.error || 'Invalid message')
+  }
+  return result.sanitized
+}
+
+/**
+ * Legacy function for backward compatibility
+ * 
+ * @deprecated Use validateChallengeInput instead
+ */
+export function validateTopic(topic: string): string {
+  const result = validateChallengeInput(topic, 'topic')
+  if (!result.valid || !result.sanitized) {
+    throw new Error(result.error || 'Invalid topic')
+  }
+  return result.sanitized
 }

@@ -261,3 +261,33 @@ Si falta algo, agrégalo. Luego genera el cliente de Prisma.
 **Solo necesitas decirle**: `@project-manager Start development`
 
 **Y él hará el resto automáticamente** 🚀
+
+---
+
+## ¿Cómo verificar que todo se cumple?
+
+### Garantía al 100%
+
+**No se puede garantizar al 100%** que un LLM siga instrucciones en cada invocación (hay variabilidad y límites de contexto). Lo que sí está hecho para **maximizar** que se cumpla:
+
+1. **Regla fija** – `.cursor/rules/project-manager.md` incluye un bloque **"MANDATORY ON EVERY INVOCATION"** con el Agent Roster. Cursor aplica esta regla cuando el project-manager está en contexto.
+2. **Prompt explícito** – En `.cursor/agents/project-manager/prompt.md` las primeras líneas son **"ON EVERY INVOCATION (MUST)"** con los 3 mandatos (usar roster, seguir plan, validar).
+3. **Roster en dos sitios** – El mismo Agent Roster está en la regla y en el prompt, para que siempre esté disponible en contexto.
+
+### Test rápido (5 segundos)
+
+Cada vez que quieras comprobar que el Project Manager “ve” la configuración:
+
+```
+@project-manager Lista los agentes a los que puedes delegar y para qué usas cada uno.
+```
+
+Si responde con la lista de 15 agentes y su uso (backend-architect, database-specialist, research-agent, etc.), está usando el Agent Roster. Si no, prueba a reiniciar el chat o a mencionar de nuevo `@project-manager` con la misma pregunta.
+
+### Si algo no se cumple
+
+- **No delega al agente correcto**: Pídele explícitamente "Delega esto a @database-specialist" o "Usa el Agent Roster: esta tarea es de schema, ¿qué agente corresponde?".
+- **Salta pasos**: "Sigue BACKEND_DEVELOPMENT_GUIDE.md paso a paso, no saltes. ¿En qué paso estamos?".
+- **No valida**: "Valida el paso anterior antes de continuar. ¿Qué comprobaste?".
+
+Con esto tienes **máxima probabilidad** de que cada invocación a @project-manager siga el plan y el roster, más un **test rápido** para verificarlo cuando quieras.

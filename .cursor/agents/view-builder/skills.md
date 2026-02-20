@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: component-patterns: Next.js App Router, rutas dinámicas, Server/Client components, metadata, loading/error states y composición de vistas.
+---
+
 # View Builder - Skills
 
 ## Technical Skills

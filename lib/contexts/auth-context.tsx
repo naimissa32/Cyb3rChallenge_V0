@@ -37,12 +37,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // This ensures we get the session even if cookies were just set
       const { data: { session }, error: sessionError } = await supabase.auth.getSession()
 
+      // Handle refresh token errors gracefully - these are common when tokens expire
+      if (sessionError) {
+        // If it's a refresh token error, clear the session and continue
+        if (sessionError.message?.includes('refresh_token') || sessionError.message?.includes('Refresh Token')) {
+          // Silently clear invalid session - this is expected behavior
+          try {
+            await supabase.auth.signOut({ scope: 'local' })
+          } catch {
+            // Ignore errors during cleanup
+          }
+          setUser(null)
+          setLoading(false)
+          return
+        }
+      }
+
       if (sessionError || !session) {
         // If no session, try getUser() as fallback
         const { data: { user: currentUser }, error } = await supabase.auth.getUser()
 
         if (error) {
-          console.warn('Error getting user:', error)
+          // Only log non-refresh-token errors
+          if (!error.message?.includes('refresh_token') && !error.message?.includes('Refresh Token')) {
+            console.warn('Error getting user:', error)
+          }
           setUser(null)
         } else {
           setUser(currentUser)
@@ -86,7 +105,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       // First, try to get session from cookies (faster)
-      const { data: { session } } = await supabase.auth.getSession()
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+      
+      // Handle refresh token errors gracefully
+      if (sessionError && (sessionError.message?.includes('refresh_token') || sessionError.message?.includes('Refresh Token'))) {
+        // Silently clear invalid session
+        try {
+          await supabase.auth.signOut({ scope: 'local' })
+        } catch {
+          // Ignore errors during cleanup
+        }
+        if (mounted) {
+          setUser(null)
+          setLoading(false)
+        }
+        return false
+      }
+
       if (mounted && session?.user) {
         setUser(session.user)
         setLoading(false)
@@ -109,12 +144,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return
 
+      // Handle SIGNED_OUT event to clear invalid tokens
+      if (event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED') {
+        // If token refresh failed, clear the session
+        if (event === 'TOKEN_REFRESHED' && !session) {
+          try {
+            await supabase.auth.signOut({ scope: 'local' })
+          } catch {
+            // Ignore errors during cleanup
+          }
+        }
+      }
+
       // Update user immediately when auth state changes
       setUser(session?.user ?? null)
       setLoading(false)
 
       // For SIGNED_IN event, also refresh to ensure we have latest user data
-      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+      if (event === 'SIGNED_IN' || (event === 'TOKEN_REFRESHED' && session)) {
         // Small delay to ensure cookies are set
         setTimeout(() => {
           if (mounted) {
@@ -135,6 +182,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const { data: { session }, error } = await supabase.auth.getSession()
 
+        // Handle refresh token errors gracefully
+        if (error && (error.message?.includes('refresh_token') || error.message?.includes('Refresh Token'))) {
+          // Silently clear invalid session
+          try {
+            await supabase.auth.signOut({ scope: 'local' })
+          } catch {
+            // Ignore errors during cleanup
+          }
+          if (mounted) {
+            setUser(null)
+            setLoading(false)
+          }
+          return false
+        }
+
         if (mounted && session?.user) {
           // Session found - update user state immediately
           setUser(session.user)
@@ -142,7 +204,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return true // Session found, stop polling
         }
       } catch (error) {
-        console.warn('Error polling for session:', error)
+        // Only log non-refresh-token errors
+        const errorMessage = error instanceof Error ? error.message : String(error)
+        if (!errorMessage.includes('refresh_token') && !errorMessage.includes('Refresh Token')) {
+          console.warn('Error polling for session:', error)
+        }
       }
 
       return false // No session found yet

@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: vulnerability-research, data-aggregation y caching-strategy; sin dependencias; provee datos a ai-llm-specialist.
+---
+
 # Research Agent - Skills
 
 ## Core Skills

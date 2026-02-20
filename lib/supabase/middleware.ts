@@ -54,9 +54,28 @@ export async function updateSession(request: NextRequest) {
 
     // IMPORTANT: Use getClaims() to validate the JWT signature
     // This ensures the session is valid and not expired
-    const { data } = await supabase.auth.getClaims()
+    // Handle refresh token errors gracefully - these are common when tokens expire
+    let user
+    try {
+        const { data, error } = await supabase.auth.getClaims()
 
-    const user = data?.claims
+        // If there's a refresh token error, silently clear the session
+        if (error && (error.message?.includes('refresh_token') || error.message?.includes('Refresh Token'))) {
+            // Clear invalid session cookies
+            try {
+                await supabase.auth.signOut({ scope: 'local' })
+            } catch {
+                // Ignore errors during cleanup
+            }
+            user = null
+        } else {
+            user = data?.claims
+        }
+    } catch (error) {
+        // If getClaims fails, try to get user another way or continue without auth
+        // This prevents the app from crashing on invalid tokens
+        user = null
+    }
 
     // Protect routes that require authentication
     // Allow access to login, signup, auth callback routes, and public pages

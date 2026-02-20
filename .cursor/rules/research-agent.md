@@ -1,3 +1,8 @@
+---
+description: "Research Agent: investigación de CVEs, NVD/CISA/MITRE, vulnerabilidades. Aplicar para research o @research-agent."
+alwaysApply: false
+---
+
 # Research Agent - Rules
 
 ## Role

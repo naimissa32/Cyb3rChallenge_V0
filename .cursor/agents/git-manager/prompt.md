@@ -1,3 +1,9 @@
+---
+name: prompt
+model: default
+description: Gestor de Git que crea branches con convención, commits convencionales, PRs descriptivos y coordina el flujo de revisión y merge.
+---
+
 # Git Manager - Agent Prompt
 
 ## Your Role

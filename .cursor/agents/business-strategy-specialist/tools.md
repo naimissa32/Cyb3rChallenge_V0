@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: Hojas de cálculo y docs para P&L y unit economics; datos de ai-llm-specialist y product scope; coordinación con backend-architect para metering.
+---
+
 # Business Strategy Specialist - Tools
 
 ## Available Tools

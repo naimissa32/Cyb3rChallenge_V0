@@ -1,3 +1,8 @@
+---
+description: "UI Designer: componentes, diseño minimalista (Jony Ive), shadcn/ui. Aplicar para diseño UI o @ui-designer."
+alwaysApply: false
+---
+
 # UI Designer - Rules
 
 ## Role

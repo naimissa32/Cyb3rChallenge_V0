@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: OpenAI y Anthropic APIs, Vercel AI SDK; lib/llm/*, lib/services/ai-llm-specialist.ts, prompt-builder; OPENAI_API_KEY, ANTHROPIC_API_KEY.
+---
+
 # AI/LLM Specialist - Tools
 
 ## Primary Tools

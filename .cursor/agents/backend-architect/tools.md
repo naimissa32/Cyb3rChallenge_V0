@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: TypeScript, Next.js API Routes, Prisma/Zod, Vitest; Prisma Studio y migraciones; Postman/OpenAPI; ESLint/Prettier para calidad.
+---
+
 # Backend Architect - Tools
 
 ## Development Tools

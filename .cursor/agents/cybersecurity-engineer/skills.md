@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: security-review para código, autenticación, APIs, LLM y datos; sin dependencias; revisa salidas de todos los agentes.
+---
+
 # Cybersecurity Engineer - Skills
 
 ## Core Skills

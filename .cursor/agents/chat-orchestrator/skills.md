@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: conversational-ui para flujos de chat, recolección progresiva de parámetros y coordinación con research-agent y ai-llm-specialist.
+---
+
 # Chat Orchestrator - Skills
 
 ## Core Skills

@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createConversationSession, processUserMessage, getConversationState } from '@/lib/services/chat-orchestrator'
 import type { ChatResponse } from '@/types/conversation'
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/types/api'
-import { rateLimit, DEFAULT_RATE_LIMIT } from '@/lib/middleware/rate-limit'
+import { checkRateLimit, DEFAULT_RATE_LIMITS } from '@/lib/middleware/rate-limit'
 import { validateMessage, sanitizeForLLM } from '@/lib/utils/input-sanitizer'
 import { logger, LogCategory } from '@/lib/utils/logger'
 import { getCurrentUser } from '@/lib/middleware/auth'
@@ -27,26 +27,24 @@ import { getCurrentUser } from '@/lib/middleware/auth'
  */
 export async function POST(request: NextRequest) {
     try {
-        // Rate limiting: Only apply to messages that start generation
-        // We'll check rate limit when user confirms generation (stage === 'confirm')
-        // For now, apply a more lenient limit for conversation messages
-        const rateLimitResult = rateLimit(request, {
-            max: 20, // 20 messages per hour for conversation
-            window: 60 * 60 * 1000, // 1 hour
-        })
+        // Rate limiting: 10 messages per minute
+        const rateLimitResult = await checkRateLimit(
+            request,
+            '/api/conversation',
+            DEFAULT_RATE_LIMITS['/api/conversation']
+        )
 
-        if (rateLimitResult?.rateLimited) {
+        if (!rateLimitResult.allowed) {
             return NextResponse.json(
                 createErrorResponse(
                     ApiErrorCode.RATE_LIMIT_EXCEEDED,
-                    `Rate limit exceeded. Maximum 20 messages per hour. Try again after ${new Date(rateLimitResult.resetAt).toLocaleTimeString()}.`
+                    `Rate limit exceeded. Maximum ${DEFAULT_RATE_LIMITS['/api/conversation'].maxRequests} messages per minute. Please try again in ${rateLimitResult.retryAfter} seconds.`
                 ),
                 {
                     status: 429,
                     headers: {
-                        'X-RateLimit-Limit': '20',
-                        'X-RateLimit-Remaining': rateLimitResult.remaining.toString(),
-                        'X-RateLimit-Reset': rateLimitResult.resetAt.toString(),
+                        'Retry-After': String(rateLimitResult.retryAfter),
+                        'X-RateLimit-Remaining': String(rateLimitResult.remaining || 0),
                     },
                 }
             )
@@ -81,6 +79,9 @@ export async function POST(request: NextRequest) {
             currentSessionId = newSession.sessionId
         }
 
+        // Sanitize message for LLM (prevent prompt injection)
+        const sanitizedForLLM = sanitizeForLLM(sanitizedMessage)
+
         // Get current state to check if we're about to start generation
         const currentState = await getConversationState(currentSessionId)
         const isAboutToGenerate = currentState?.stage === 'confirm' &&
@@ -91,30 +92,30 @@ export async function POST(request: NextRequest) {
 
         // Apply stricter rate limiting when starting generation
         if (isAboutToGenerate) {
-            const generationRateLimit = rateLimit(request, DEFAULT_RATE_LIMIT)
-            if (generationRateLimit?.rateLimited) {
+            const generationRateLimit = await checkRateLimit(
+                request,
+                '/api/challenges/generate',
+                DEFAULT_RATE_LIMITS['/api/challenges/generate']
+            )
+            if (!generationRateLimit.allowed) {
                 return NextResponse.json(
                     createErrorResponse(
                         ApiErrorCode.RATE_LIMIT_EXCEEDED,
-                        `Rate limit exceeded. Maximum ${DEFAULT_RATE_LIMIT.max} challenges per hour. Try again after ${new Date(generationRateLimit.resetAt).toLocaleTimeString()}.`
+                        `Rate limit exceeded. Maximum ${DEFAULT_RATE_LIMITS['/api/challenges/generate'].maxRequests} challenges per hour. Please try again in ${generationRateLimit.retryAfter} seconds.`
                     ),
                     {
                         status: 429,
                         headers: {
-                            'X-RateLimit-Limit': DEFAULT_RATE_LIMIT.max.toString(),
-                            'X-RateLimit-Remaining': generationRateLimit.remaining.toString(),
-                            'X-RateLimit-Reset': generationRateLimit.resetAt.toString(),
+                            'Retry-After': String(generationRateLimit.retryAfter),
+                            'X-RateLimit-Remaining': String(generationRateLimit.remaining || 0),
                         },
                     }
                 )
             }
         }
 
-        // Sanitize for LLM (prevent prompt injection)
-        const llmSafeMessage = sanitizeForLLM(sanitizedMessage)
-
         // Process user message
-        const response: ChatResponse = await processUserMessage(currentSessionId, llmSafeMessage, userId)
+        const response: ChatResponse = await processUserMessage(currentSessionId, sanitizedForLLM, userId)
 
         return NextResponse.json(
             createSuccessResponse({

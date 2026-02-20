@@ -308,12 +308,47 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
                   <Trash2 className="w-4 h-4 mr-2" />
                   Delete
                 </Button>
-                <Link href={`/game/lobby/${challenge.id}`}>
-                  <Button>
-                    <Play className="w-4 h-4 mr-2" />
-                    Play
-                  </Button>
-                </Link>
+                <Button
+                  onClick={async () => {
+                    try {
+                      // Create game session
+                      const response = await fetch('/api/game/sessions', {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                          challengeId: challenge.id,
+                        }),
+                      })
+
+                      if (!response.ok) {
+                        const errorData = await response.json()
+                        throw new Error(errorData.error?.message || 'Failed to create game session')
+                      }
+
+                      const data: ApiResponse<any> = await response.json()
+
+                      if (data.success && data.data) {
+                        const sessionId = data.data.session?.id
+                        if (!sessionId) {
+                          throw new Error('Session ID not returned from server')
+                        }
+                        router.push(`/game/lobby/${sessionId}`)
+                      } else {
+                        throw new Error('Failed to create game session')
+                      }
+                    } catch (error) {
+                      console.error('Error creating game session:', error)
+                      toast.error('Failed to start game', {
+                        description: error instanceof Error ? error.message : 'An unexpected error occurred',
+                      })
+                    }
+                  }}
+                >
+                  <Play className="w-4 h-4 mr-2" />
+                  Play
+                </Button>
               </>
             )}
           </div>

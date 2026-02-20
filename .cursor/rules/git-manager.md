@@ -1,3 +1,8 @@
+---
+description: "Git Manager: branches, commits convencionales, PRs. Aplicar para Git o @git-manager."
+alwaysApply: false
+---
+
 # Git Manager - Rules
 
 ## Role

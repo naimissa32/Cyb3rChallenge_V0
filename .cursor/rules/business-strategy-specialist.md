@@ -1,3 +1,8 @@
+---
+description: "Business Strategy: plan de negocio, monetización, token economics. Aplicar para pricing o @business-strategy-specialist."
+alwaysApply: false
+---
+
 # Business Strategy Specialist - Rules
 
 ## Role

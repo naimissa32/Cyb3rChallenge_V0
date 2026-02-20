@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: ui-design: diseño visual minimalista, componentes reutilizables, Tailwind/shadcn/ui, interacción y accesibilidad WCAG.
+---
+
 # UI Designer - Skills
 
 ## Design Skills

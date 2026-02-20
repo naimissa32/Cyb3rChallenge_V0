@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: Supabase Realtime (subscriptions), WebSocket fallback; lib/realtime/; NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY.
+---
+
 # WebSocket Specialist - Tools
 
 ## Primary Tools

@@ -450,7 +450,7 @@ Before delegating, project-manager verifies agent has required skill by checking
    - **Rules**: `.cursor/rules/project-manager.md`
    - **Prompt**: `.cursor/agents/project-manager/prompt.md`
    - **Usage**: `@project-manager start development` or `@project-manager execute plan`
-   - **Documentation**: `PROJECT_MANAGER_USAGE.md`
+   - **Documentation**: `Documentación/PROJECT_MANAGER_USAGE.md`
 
 #### Frontend Team
 
@@ -511,20 +511,25 @@ Before delegating, project-manager verifies agent has required skill by checking
     - **Rules**: `.cursor/rules/integration-specialist.md`
     - **Prompt**: `.cursor/agents/integration-specialist/prompt.md`
 
-12. **Git Manager** (`git-manager`)
-    - **Role**: Manages Git workflow, PRs, branches
-    - **Rules**: `.cursor/rules/git-manager.md`
-    - **Prompt**: `.cursor/agents/git-manager/prompt.md`
+12. **Cybersecurity Engineer** (`cybersecurity-engineer`)
+    - **Role**: Reviews code and architecture for security vulnerabilities
+    - **Rules**: `.cursor/rules/cybersecurity-engineer.md`
+    - **Prompt**: `.cursor/agents/cybersecurity-engineer/prompt.md`
 
-13. **Code Reviewer** (`code-reviewer`) ⭐ NEW
+13. **Code Reviewer** (`code-reviewer`) ⭐
     - **Role**: Reviews code quality, best practices, consistency, and optimization after phases
     - **Rules**: `.cursor/rules/code-reviewer.md`
     - **Prompt**: `.cursor/agents/code-reviewer/prompt.md`
     - **Skills**: @code-review, @best-practices, @consistency-check, @code-optimization, @security-review (collaborative)
 
+14. **Git Manager** (`git-manager`)
+    - **Role**: Manages Git workflow, PRs, branches
+    - **Rules**: `.cursor/rules/git-manager.md`
+    - **Prompt**: `.cursor/agents/git-manager/prompt.md`
+
 #### Business / Strategy
 
-14. **Business Strategy Specialist** (`business-strategy-specialist`)
+15. **Business Strategy Specialist** (`business-strategy-specialist`)
     - **Role**: Business plan, token/API billing, monetization, profit model
     - **Rules**: `.cursor/rules/business-strategy-specialist.md`
     - **Prompt**: `.cursor/agents/business-strategy-specialist/prompt.md`
@@ -580,8 +585,14 @@ El project-manager ahora verifica skills automáticamente. Para invocaciones man
 2. Verifica que el agente tiene la skill necesaria
 3. Usa templates de `.cursor/shared/invocation-templates.md`
 
-Para workflows detallados y ejemplos de delegación, ver `AGENTS_WORKFLOWS.md`.
+Para workflows detallados y ejemplos de delegación, ver `Documentación/AGENTS_WORKFLOWS.md`.
 Para templates de invocación, ver `.cursor/shared/invocation-templates.md`.
 Para protocolo de coordinación, ver `.cursor/shared/agent-coordination-protocol.md`.
+
+### Configuración Cursor
+
+La estructura del proyecto sigue las prácticas sugeridas por Cursor: **Rules** (`.cursor/rules/` con frontmatter `description` y `alwaysApply`), **Skills** (`.cursor/skills/<nombre>/SKILL.md`) y este **AGENTS.md**. Detalle en `.cursor/ESTRUCTURA_CURSOR.md`.
+
+---
 
 Tenemos que lograr que los usuarios después de cada challenge se sientan más preparados para cualquier tipo de incidente que pueda surgir.

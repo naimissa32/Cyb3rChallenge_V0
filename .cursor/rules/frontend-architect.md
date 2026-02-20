@@ -1,3 +1,8 @@
+---
+description: "Frontend Architect: coordinación frontend, diseño consistente, Next.js/React. Aplicar para UI/frontend o @frontend-architect."
+alwaysApply: false
+---
+
 # Frontend Architect - Rules
 
 ## Role

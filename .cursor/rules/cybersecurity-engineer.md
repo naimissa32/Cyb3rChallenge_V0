@@ -1,3 +1,8 @@
+---
+description: "Cybersecurity Engineer: revisión de seguridad, validación de inputs, rate limiting. Aplicar para seguridad o @cybersecurity-engineer."
+alwaysApply: false
+---
+
 # Cybersecurity Engineer Agent Rules
 
 ## 🎯 Role

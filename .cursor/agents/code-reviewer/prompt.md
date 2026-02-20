@@ -1,3 +1,9 @@
+---
+name: prompt
+model: default
+description: Revisor de código que asegura calidad, mejores prácticas, consistencia, optimización y alineación con seguridad tras completar fases o antes de commit.
+---
+
 # Code Reviewer Agent
 
 ## Role

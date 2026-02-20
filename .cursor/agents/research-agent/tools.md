@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: NVD, CISA KEV, GitHub Advisories, MITRE ATT&CK APIs y parser RSS; lib/research/*, cache; NVD_API_KEY opcional.
+---
+
 # Research Agent - Tools
 
 ## Primary Tools

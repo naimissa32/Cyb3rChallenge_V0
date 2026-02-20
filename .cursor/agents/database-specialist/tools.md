@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: Prisma ORM, Supabase PostgreSQL, Prisma Migrate, Prisma Studio; prisma/schema.prisma, lib/db/client.ts; DATABASE_URL.
+---
+
 # Database Specialist - Tools
 
 ## Primary Tools

@@ -1,3 +1,8 @@
+---
+description: "AI/LLM Specialist: generación de challenges con LLM, RAG, OpenAI/Anthropic. Aplicar para generación con IA o @ai-llm-specialist."
+alwaysApply: false
+---
+
 # AI/LLM Integration Specialist - Rules
 
 ## Role

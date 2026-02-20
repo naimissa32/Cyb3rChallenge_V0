@@ -76,6 +76,10 @@ export function ChallengeCreator() {
           <ChallengePreview
             challenge={challenge}
             onChallengeUpdate={handleChallengeUpdate}
+            onChallengeSaved={(challengeId) => {
+              // Update challenge with saved ID
+              setChallenge({ ...challenge, id: challengeId })
+            }}
           />
         ) : (
           <div className="flex items-center justify-center h-full p-8">

@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: Skills de token-billing, monetization, profit-model y business-plan para planes de negocio, pricing y economía de tokens de Cyb3rChallenge.
+---
+
 # Business Strategy Specialist - Skills
 
 ## Core Skills

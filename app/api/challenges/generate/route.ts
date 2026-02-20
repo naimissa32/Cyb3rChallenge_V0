@@ -10,8 +10,9 @@ import { createConversationSessionWithParams, updateConversationStage, startChal
 import type { ChallengeGenerationRequest, ChallengeGenerationResponse } from '@/types/api'
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/types/api'
 import type { FocusArea, AudienceLevel } from '@/types/conversation'
-import { rateLimit, DEFAULT_RATE_LIMIT } from '@/lib/middleware/rate-limit'
+import { checkRateLimit, DEFAULT_RATE_LIMITS } from '@/lib/middleware/rate-limit'
 import { validateTopic } from '@/lib/utils/input-sanitizer'
+import { logger, LogCategory } from '@/lib/utils/logger'
 
 /**
  * POST /api/challenges/generate
@@ -31,19 +32,23 @@ import { validateTopic } from '@/lib/utils/input-sanitizer'
 export async function POST(request: NextRequest) {
     try {
         // Rate limiting: 5 challenges per hour
-        const rateLimitResult = rateLimit(request, DEFAULT_RATE_LIMIT)
-        if (rateLimitResult?.rateLimited) {
+        const rateLimitResult = await checkRateLimit(
+            request,
+            '/api/challenges/generate',
+            DEFAULT_RATE_LIMITS['/api/challenges/generate']
+        )
+
+        if (!rateLimitResult.allowed) {
             return NextResponse.json(
                 createErrorResponse(
                     ApiErrorCode.RATE_LIMIT_EXCEEDED,
-                    `Rate limit exceeded. Maximum ${DEFAULT_RATE_LIMIT.max} challenges per hour. Try again after ${new Date(rateLimitResult.resetAt).toLocaleTimeString()}.`
+                    `Rate limit exceeded. Maximum ${DEFAULT_RATE_LIMITS['/api/challenges/generate'].maxRequests} challenges per hour. Please try again in ${rateLimitResult.retryAfter} seconds.`
                 ),
                 {
                     status: 429,
                     headers: {
-                        'X-RateLimit-Limit': DEFAULT_RATE_LIMIT.max.toString(),
-                        'X-RateLimit-Remaining': rateLimitResult.remaining.toString(),
-                        'X-RateLimit-Reset': rateLimitResult.resetAt.toString(),
+                        'Retry-After': String(rateLimitResult.retryAfter),
+                        'X-RateLimit-Remaining': String(rateLimitResult.remaining || 0),
                     },
                 }
             )

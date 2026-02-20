@@ -1,3 +1,9 @@
+---
+name: prompt
+model: default
+description: Constructor de vistas que arma páginas completas con App Router, rutas dinámicas, composición de componentes y estado a nivel de página.
+---
+
 # View Builder - Agent Prompt
 
 ## Your Role

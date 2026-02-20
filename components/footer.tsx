@@ -4,7 +4,11 @@ const footerLinks = {
   Product: ["Features", "Pricing", "Enterprise", "Changelog"],
   Resources: ["Documentation", "Guides", "API Reference", "Community"],
   Company: ["About", "Blog", "Careers", "Contact"],
-  Legal: ["Privacy", "Terms", "Security"],
+  Legal: [
+    { label: "Privacy", href: "/legal/privacy" },
+    { label: "Terms", href: "/legal/terms" },
+    { label: "Security", href: "#" },
+  ],
 }
 
 export function Footer() {
@@ -28,13 +32,17 @@ export function Footer() {
             <div key={title}>
               <h3 className="text-sm font-semibold">{title}</h3>
               <ul className="mt-4 space-y-2">
-                {links.map((link) => (
-                  <li key={link}>
-                    <Link href="#" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-                      {link}
-                    </Link>
-                  </li>
-                ))}
+                {links.map((link) => {
+                  const href = typeof link === 'string' ? '#' : link.href
+                  const label = typeof link === 'string' ? link : link.label
+                  return (
+                    <li key={label}>
+                      <Link href={href} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+                        {label}
+                      </Link>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           ))}

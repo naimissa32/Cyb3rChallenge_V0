@@ -37,10 +37,45 @@ export function ChallengePlayView({ challengeId, challenge }: ChallengePlayViewP
   const router = useRouter()
   const [loading, setLoading] = useState(false)
 
-  const handleStartGame = () => {
-    // For MVP, redirect to game lobby
-    // In the future, this could create a game session and redirect to it
-    router.push(`/game/lobby/${challengeId}`)
+  const handleStartGame = async () => {
+    try {
+      setLoading(true)
+
+      // Create game session
+      const response = await fetch('/api/game/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          challengeId: challengeId,
+        }),
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error?.message || 'Failed to create game session')
+      }
+
+      const data = await response.json()
+
+      if (data.success && data.data) {
+        const sessionId = data.data.session?.id
+        if (!sessionId) {
+          throw new Error('Session ID not returned from server')
+        }
+        // Redirect to game lobby
+        router.push(`/game/lobby/${sessionId}`)
+      } else {
+        throw new Error('Failed to create game session')
+      }
+    } catch (error) {
+      console.error('Error creating game session:', error)
+      toast.error('Failed to start game', {
+        description: error instanceof Error ? error.message : 'An unexpected error occurred',
+      })
+      setLoading(false)
+    }
   }
 
   const questionCount = challenge.questions?.length || 0

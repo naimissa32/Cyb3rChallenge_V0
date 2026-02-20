@@ -1,3 +1,8 @@
+---
+description: "View Builder: páginas, rutas App Router, composición de vistas. Aplicar para páginas/vistas o @view-builder."
+alwaysApply: false
+---
+
 # View Builder - Rules
 
 ## Role

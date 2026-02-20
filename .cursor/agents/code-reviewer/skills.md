@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: code-review, best-practices, consistency-check, code-optimization y security-review (colaborativo). Para revisión general tras fases o antes de commit.
+---
+
 # Code Reviewer Skills
 
 This agent has the following skills:

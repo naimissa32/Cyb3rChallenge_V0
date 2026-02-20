@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: read_file para planes y docs, codebase_search para estado actual, todo_write para progreso, e invocación @agent-name para delegar tareas a agentes especializados.
+---
+
 # Project Manager - Tools
 
 ## Available Tools

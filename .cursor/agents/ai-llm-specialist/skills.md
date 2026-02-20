@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: challenge-generation, prompt-engineering, rag-patterns y llm-integration; depende de vulnerability-research del research-agent.
+---
+
 # AI/LLM Specialist - Skills
 
 ## Core Skills

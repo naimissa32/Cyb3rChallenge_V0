@@ -1,3 +1,8 @@
+---
+description: "Chat Orchestrator: guía conversacional para creación de challenges, recolección de parámetros, coordinación con research y ai-llm. Aplicar cuando se hable de flujo de creación por chat o @chat-orchestrator."
+alwaysApply: false
+---
+
 # Chat Orchestrator - Rules
 
 ## Role

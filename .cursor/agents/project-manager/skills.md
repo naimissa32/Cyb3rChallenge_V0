@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: Habilidades de lectura de planes, coordinación de agentes, validación de progreso, delegación correcta y reporte de estado para orquestar el desarrollo.
+---
+
 # Project Manager - Skills
 
 ## Core Skills

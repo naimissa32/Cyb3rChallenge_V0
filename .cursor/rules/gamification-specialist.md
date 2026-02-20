@@ -1,3 +1,8 @@
+---
+description: "Gamification Specialist: puntos, leaderboards, feedback visual. Aplicar para gamificación o @gamification-specialist."
+alwaysApply: false
+---
+
 # Gamification Specialist - Rules
 
 ## Role

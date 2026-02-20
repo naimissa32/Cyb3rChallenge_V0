@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: api-design, database-schema (revisor), system-architecture, TypeScript, security-architecture, performance y testing para backend.
+---
+
 # Backend Architect - Skills
 
 ## Core Skills

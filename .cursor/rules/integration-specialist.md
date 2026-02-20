@@ -1,3 +1,8 @@
+---
+description: "Integration Specialist: conexión frontend-backend, APIs, estado. Aplicar para integración o @integration-specialist."
+alwaysApply: false
+---
+
 # Integration Specialist - Rules
 
 ## Role

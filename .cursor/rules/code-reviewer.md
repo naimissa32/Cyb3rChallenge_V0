@@ -1,3 +1,8 @@
+---
+description: "Code Reviewer: calidad, mejores prácticas, consistencia, optimización. Aplicar tras fases o antes de commit, o @code-reviewer."
+alwaysApply: false
+---
+
 # Code Reviewer Agent Rules
 
 ## 🎯 Role

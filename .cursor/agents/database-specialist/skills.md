@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: database-schema, query-optimization y migrations-strategy con Prisma y Supabase; sin dependencias; alimenta datos a todos los demás agentes.
+---
+
 # Database Specialist - Skills
 
 ## Core Skills

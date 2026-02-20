@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: frontend-architecture: Next.js/React, TypeScript, design systems, coordinación de sub-agentes (ui-designer, gamification, view-builder).
+---
+
 # Frontend Architect - Skills
 
 ## Technical Skills

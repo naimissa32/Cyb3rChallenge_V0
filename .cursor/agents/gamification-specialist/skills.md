@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: gamification: scoring, leaderboards, progreso, animaciones sutiles, feedback visual profesional; React, Framer Motion, Tailwind.
+---
+
 # Gamification Specialist - Skills
 
 ## Game Design Skills

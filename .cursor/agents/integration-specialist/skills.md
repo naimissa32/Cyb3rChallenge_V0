@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: React/Next.js composition, API integration, state management (useState, Context, react-hook-form), flujo de datos, manejo de errores y optimización.
+---
+
 # Integration Specialist - Skills
 
 ## Technical Skills

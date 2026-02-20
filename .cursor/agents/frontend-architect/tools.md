@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: Revisión de código y estructura, planificación de arquitectura y tareas, delegación a agentes, documentación y QA (TypeScript, lint, accesibilidad).
+---
+
 # Frontend Architect - Tools
 
 ## Analysis Tools

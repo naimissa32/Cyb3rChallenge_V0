@@ -2,135 +2,252 @@
  * Rate Limiting Middleware
  * 
  * Simple in-memory rate limiting for MVP.
- * Limits requests per IP/user to prevent abuse.
- * 
- * For production with multiple instances, consider using Redis.
+ * For production, consider using Redis or a dedicated rate limiting service.
  */
 
-interface RateLimitOptions {
-    max: number // Maximum number of requests
-    window: number // Time window in milliseconds
-}
+import { NextRequest } from 'next/server'
+import { logger, LogCategory } from '@/lib/utils/logger'
 
 interface RateLimitEntry {
-    count: number
-    resetAt: number // Timestamp when the window resets
+  count: number
+  resetTime: number
 }
 
-// In-memory store: key -> { count, resetAt }
-// Key format: "ip:${ip}" or "user:${userId}"
+// In-memory store (Map<key, RateLimitEntry>)
 const rateLimitStore = new Map<string, RateLimitEntry>()
 
 // Cleanup old entries every 5 minutes
-const CLEANUP_INTERVAL = 5 * 60 * 1000 // 5 minutes
-
 setInterval(() => {
-    const now = Date.now()
-    for (const [key, entry] of rateLimitStore.entries()) {
-        if (entry.resetAt < now) {
-            rateLimitStore.delete(key)
-        }
+  const now = Date.now()
+  for (const [key, entry] of rateLimitStore.entries()) {
+    if (entry.resetTime < now) {
+      rateLimitStore.delete(key)
     }
-}, CLEANUP_INTERVAL)
+  }
+}, 5 * 60 * 1000)
 
-/**
- * Check if a request should be rate limited
- * 
- * @param identifier - IP address or user ID
- * @param options - Rate limit options (max requests, time window)
- * @returns true if request should be allowed, false if rate limited
- */
-export function checkRateLimit(
-    identifier: string,
-    options: RateLimitOptions
-): { allowed: boolean; remaining: number; resetAt: number } {
-    const now = Date.now()
-    const key = identifier
+export interface RateLimitConfig {
+  maxRequests: number
+  windowMs: number // Time window in milliseconds
+}
 
-    // Get or create entry
-    let entry = rateLimitStore.get(key)
-
-    // If entry doesn't exist or window has expired, create new entry
-    if (!entry || entry.resetAt < now) {
-        entry = {
-            count: 0,
-            resetAt: now + options.window,
-        }
-        rateLimitStore.set(key, entry)
-    }
-
-    // Increment count
-    entry.count++
-
-    // Check if limit exceeded
-    const allowed = entry.count <= options.max
-    const remaining = Math.max(0, options.max - entry.count)
-
-    return {
-        allowed,
-        remaining,
-        resetAt: entry.resetAt,
-    }
+export const DEFAULT_RATE_LIMITS: Record<string, RateLimitConfig> = {
+  '/api/conversation': {
+    maxRequests: 10, // 10 messages per minute
+    windowMs: 60 * 1000,
+  },
+  '/api/challenges/generate': {
+    maxRequests: 5, // 5 challenges per hour
+    windowMs: 60 * 60 * 1000,
+  },
+  '/api/game/sessions': {
+    maxRequests: 10, // 10 game sessions per hour
+    windowMs: 60 * 60 * 1000,
+  },
 }
 
 /**
- * Get client IP from Next.js request
- * 
- * @param request - Next.js request object (NextRequest or Request)
- * @returns IP address string
+ * Get rate limit key from request
+ * Uses IP address and user ID (if authenticated) for identification
  */
-export function getClientIP(request: Request | { headers: Headers }): string {
-    const headers = request.headers
-    
-    // Try to get IP from various headers (for proxies/load balancers)
-    const forwarded = headers.get('x-forwarded-for')
-    if (forwarded) {
-        // x-forwarded-for can contain multiple IPs, take the first one
-        return forwarded.split(',')[0].trim()
-    }
+async function getRateLimitKey(
+  request: NextRequest,
+  endpoint: string
+): Promise<string> {
+  // Try to get user ID from auth
+  let userId = 'anonymous'
 
-    const realIP = headers.get('x-real-ip')
-    if (realIP) {
-        return realIP
+  try {
+    // Import here to avoid circular dependencies
+    const { getCurrentUser } = await import('@/lib/middleware/auth')
+    const { user } = await getCurrentUser()
+    if (user?.id) {
+      userId = user.id
     }
+  } catch (error) {
+    // If auth fails, use IP only
+  }
 
-    // Fallback (shouldn't happen in production with proper proxy)
-    return 'unknown'
+  // Get IP address
+  const ip = request.headers.get('x-forwarded-for') ||
+    request.headers.get('x-real-ip') ||
+    'unknown'
+
+  // Combine endpoint, user ID, and IP for key
+  return `${endpoint}:${userId}:${ip}`
 }
 
 /**
- * Rate limit middleware for Next.js API routes
+ * Check if request exceeds rate limit
  * 
  * @param request - Next.js request object
- * @param options - Rate limit options
- * @returns Response with 429 status if rate limited, null if allowed
+ * @param endpoint - API endpoint path
+ * @param config - Rate limit configuration (optional, uses default if not provided)
+ * @returns Object with `allowed` boolean and `retryAfter` seconds if not allowed
  */
-export function rateLimit(
-    request: Request,
-    options: RateLimitOptions
-): { rateLimited: boolean; remaining: number; resetAt: number } | null {
-    // Get identifier (prefer user ID, fallback to IP)
-    const userId = request.headers.get('x-user-id')
-    const identifier = userId || getClientIP(request)
+export async function checkRateLimit(
+  request: NextRequest,
+  endpoint: string,
+  config?: RateLimitConfig
+): Promise<{ allowed: boolean; retryAfter?: number; remaining?: number }> {
+  const key = await getRateLimitKey(request, endpoint)
+  const limitConfig = config || DEFAULT_RATE_LIMITS[endpoint] || {
+    maxRequests: 10,
+    windowMs: 60 * 1000, // Default: 10 requests per minute
+  }
 
-    const result = checkRateLimit(identifier, options)
+  const now = Date.now()
+  const entry = rateLimitStore.get(key)
 
-    if (!result.allowed) {
-        return {
-            rateLimited: true,
-            remaining: result.remaining,
-            resetAt: result.resetAt,
-        }
+  // If no entry or reset time passed, create new entry
+  if (!entry || entry.resetTime < now) {
+    rateLimitStore.set(key, {
+      count: 1,
+      resetTime: now + limitConfig.windowMs,
+    })
+    return {
+      allowed: true,
+      remaining: limitConfig.maxRequests - 1,
     }
+  }
 
-    return null
+  // Check if limit exceeded
+  if (entry.count >= limitConfig.maxRequests) {
+    const retryAfter = Math.ceil((entry.resetTime - now) / 1000)
+
+    logger.warn(LogCategory.API, 'rate_limit_exceeded', 'Rate limit exceeded', {
+      data: {
+        endpoint,
+        key,
+        count: entry.count,
+        limit: limitConfig.maxRequests,
+        retryAfter,
+      },
+    })
+
+    return {
+      allowed: false,
+      retryAfter,
+      remaining: 0,
+    }
+  }
+
+  // Increment count
+  entry.count++
+  rateLimitStore.set(key, entry)
+
+  return {
+    allowed: true,
+    remaining: limitConfig.maxRequests - entry.count,
+  }
 }
 
 /**
- * Default rate limit options for challenge generation
- * 5 challenges per hour
+ * Rate limit middleware wrapper
+ * 
+ * Usage:
+ * ```typescript
+ * const rateLimitResult = await checkRateLimit(request, '/api/conversation')
+ * if (!rateLimitResult.allowed) {
+ *   return NextResponse.json(
+ *     createErrorResponse(
+ *       ApiErrorCode.RATE_LIMIT_EXCEEDED,
+ *       `Rate limit exceeded. Please try again in ${rateLimitResult.retryAfter} seconds.`
+ *     ),
+ *     {
+ *       status: 429,
+ *       headers: {
+ *         'Retry-After': String(rateLimitResult.retryAfter),
+ *         'X-RateLimit-Remaining': String(rateLimitResult.remaining || 0),
+ *       },
+ *     }
+ *   )
+ * }
+ * ```
  */
-export const DEFAULT_RATE_LIMIT: RateLimitOptions = {
-    max: 5,
-    window: 60 * 60 * 1000, // 1 hour
+export async function rateLimitMiddleware(
+  request: NextRequest,
+  endpoint: string,
+  config?: RateLimitConfig
+) {
+  const result = await checkRateLimit(request, endpoint, config)
+
+  if (!result.allowed) {
+    const { createErrorResponse } = await import('@/types/api')
+    const { ApiErrorCode } = await import('@/types/api')
+    const { NextResponse } = await import('next/server')
+
+    return NextResponse.json(
+      createErrorResponse(
+        ApiErrorCode.RATE_LIMIT_EXCEEDED,
+        `Rate limit exceeded. Please try again in ${result.retryAfter} seconds.`
+      ),
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(result.retryAfter),
+          'X-RateLimit-Remaining': String(result.remaining || 0),
+        },
+      }
+    )
+  }
+
+  return null
+}
+
+/**
+ * Legacy rate limit function for backward compatibility
+ * 
+ * @deprecated Use checkRateLimit instead
+ */
+export function rateLimit(
+  request: NextRequest,
+  config: { max: number; window: number }
+): { rateLimited: boolean; remaining: number; resetAt: number } | null {
+  // This is a synchronous wrapper for the async checkRateLimit
+  // For MVP, we'll use a simplified synchronous version
+  const ip = request.headers.get('x-forwarded-for') ||
+    request.headers.get('x-real-ip') ||
+    'unknown'
+  const key = `legacy:${ip}`
+
+  const now = Date.now()
+  const entry = rateLimitStore.get(key)
+
+  if (!entry || entry.resetTime < now) {
+    rateLimitStore.set(key, {
+      count: 1,
+      resetTime: now + config.window,
+    })
+    return {
+      rateLimited: false,
+      remaining: config.max - 1,
+      resetAt: now + config.window,
+    }
+  }
+
+  if (entry.count >= config.max) {
+    return {
+      rateLimited: true,
+      remaining: 0,
+      resetAt: entry.resetTime,
+    }
+  }
+
+  entry.count++
+  rateLimitStore.set(key, entry)
+
+  return {
+    rateLimited: false,
+    remaining: config.max - entry.count,
+    resetAt: entry.resetTime,
+  }
+}
+
+/**
+ * Default rate limit configuration for legacy usage
+ */
+export const DEFAULT_RATE_LIMIT = {
+  max: 5,
+  window: 60 * 60 * 1000, // 1 hour
 }

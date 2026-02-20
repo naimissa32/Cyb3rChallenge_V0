@@ -1,3 +1,9 @@
+---
+name: prompt
+model: default
+description: Guía conversacional que lleva al usuario por la creación del challenge (tema, audiencia, formato, War Room), recoge parámetros y orquesta research + ai-llm para generar.
+---
+
 # Chat Orchestrator Agent
 
 ## 🎯 Role & Identity

@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: git-workflow para branches, merges, conventional commits; GitHub/GitLab PRs y revisión; documentación y colaboración.
+---
+
 # Git Manager - Skills
 
 ## Technical Skills

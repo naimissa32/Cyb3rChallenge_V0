@@ -1,3 +1,8 @@
+---
+description: "WebSocket Specialist: tiempo real, Supabase Realtime, multijugador. Aplicar para real-time o @websocket-specialist."
+alwaysApply: false
+---
+
 # WebSocket Specialist - Rules
 
 ## Role

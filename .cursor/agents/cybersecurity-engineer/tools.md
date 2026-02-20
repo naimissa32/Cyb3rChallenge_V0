@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: Checklists .cursor/rules/cybersecurity-engineer.md, revisión de app/api/**, lib/middleware/**, input-sanitizer; OWASP, CWE, MVP_LAUNCH_CHECKLIST.
+---
+
 # Cybersecurity Engineer - Tools
 
 ## Primary Tools

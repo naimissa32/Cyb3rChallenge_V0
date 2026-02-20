@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: LLM API para respuestas, estado ConversationSession en BD, progreso en tiempo real; lib/services/chat-orchestrator.ts y app/api/conversation/route.ts.
+---
+
 # Chat Orchestrator - Tools
 
 ## Primary Tools

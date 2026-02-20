@@ -18,6 +18,10 @@ export enum LogCategory {
   GENERATION = 'GENERATION',
   DATABASE = 'DATABASE',
   API = 'API',
+  SCORING = 'SCORING',
+  VALIDATION = 'VALIDATION',
+  REALTIME = 'REALTIME',
+  GAMEPLAY = 'GAMEPLAY',
 }
 
 export interface LogEntry {
@@ -244,6 +248,9 @@ class ChallengeLogger {
       [LogCategory.GENERATION]: 0,
       [LogCategory.DATABASE]: 0,
       [LogCategory.API]: 0,
+      [LogCategory.SCORING]: 0,
+      [LogCategory.VALIDATION]: 0,
+      [LogCategory.REALTIME]: 0,
     }
 
     const errors: LogEntry[] = []

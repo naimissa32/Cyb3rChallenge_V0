@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: TypeScript compiler, ESLint, checklists de .cursor/rules y skills, comparación con fases anteriores y documentación de arquitectura.
+---
+
 # Code Reviewer Tools
 
 ## Code Analysis Tools

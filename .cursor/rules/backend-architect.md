@@ -1,3 +1,8 @@
+---
+description: "Backend Architect: diseño de APIs, coordinación backend, revisión de arquitectura. Aplicar para APIs, schema o @backend-architect."
+alwaysApply: false
+---
+
 # Backend Architect - Rules
 
 ## Role

@@ -1,3 +1,9 @@
+---
+name: skills
+model: inherit
+description: realtime-communication con Supabase Realtime; depende de database-schema para modelos de sesión; coordina con frontend para cliente.
+---
+
 # WebSocket Specialist - Skills
 
 ## Core Skills

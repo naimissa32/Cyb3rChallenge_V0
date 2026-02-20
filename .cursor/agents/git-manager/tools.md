@@ -1,3 +1,9 @@
+---
+name: tools
+model: inherit
+description: Git (branches, merge, rebase, squash), GitHub/GitLab PRs, conventional commits, hooks y CI/CD para validación.
+---
+
 # Git Manager - Tools
 
 ## Branch Management Tools

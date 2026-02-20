@@ -1,3 +1,9 @@
+---
+name: prompt
+model: default
+description: Especialista en gamificación que implementa puntuación, leaderboards, feedback visual y animaciones premium (no infantiles) para la experiencia de juego.
+---
+
 # Gamification Specialist - Agent Prompt
 
 ## Your Role
