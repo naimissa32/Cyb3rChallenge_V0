@@ -35,7 +35,7 @@
       "args": [
         "-y",
         "@modelcontextprotocol/server-filesystem",
-        "/home/user/Cyb3rChallenge_V0"
+        "/Users/nissa/Desktop/Nano/Cyb3rChallenge_V0"
       ]
     }
   }
