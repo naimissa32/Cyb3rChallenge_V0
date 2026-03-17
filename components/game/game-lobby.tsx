@@ -534,7 +534,7 @@ export function GameLobby({ sessionId }: GameLobbyProps) {
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Questions:</span>
-                  <span className="font-mono">{session.challenge.questionCount}</span>
+                  <span className="font-mono">{session.challenge.questions?.length ?? 0}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Session ID:</span>

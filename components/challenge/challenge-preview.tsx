@@ -282,8 +282,29 @@ export function ChallengePreview({ challenge, onChallengeUpdate, onChallengeSave
         if (!sessionId) {
           throw new Error('Session ID not returned from server')
         }
-        // Redirect to game lobby
-        router.push(`/game/lobby/${sessionId}`)
+
+        // Start the session immediately (solo play — skip lobby)
+        const startResponse = await fetch(`/api/game/sessions/${sessionId}/start`, {
+          method: 'POST',
+        })
+
+        if (!startResponse.ok) {
+          const errorData = await startResponse.json()
+          throw new Error(errorData.error?.message || 'Failed to start game session')
+        }
+
+        const startData: ApiResponse<{ hostPlayer: { id: string; name: string } | null }> = await startResponse.json()
+
+        if (!startData.success || !startData.data) {
+          throw new Error('Failed to start game session')
+        }
+
+        if (startData.data.hostPlayer) {
+          localStorage.setItem(`player_${sessionId}`, startData.data.hostPlayer.id)
+        }
+
+        // Go directly to gameplay (no lobby)
+        router.push(`/game/play/${sessionId}`)
       } else {
         throw new Error('Failed to create game session')
       }

@@ -1,0 +1,5 @@
+[    1888ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15185:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15057:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15173:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15157:20 @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:2297

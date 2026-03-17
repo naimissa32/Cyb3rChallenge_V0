@@ -1,3 +1,8 @@
+---
+name: db
+description: Database management helper for Cyb3rChallenge (Prisma + Supabase PostgreSQL).
+---
+
 Database management helper for Cyb3rChallenge (Prisma + Supabase PostgreSQL).
 
 Action requested: $ARGUMENTS

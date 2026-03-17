@@ -43,7 +43,7 @@ export default async function GameEndedPage({ searchParams }: GameEndedPageProps
             </Button>
           ) : null}
           <Button asChild variant="ghost" className="w-full">
-            <Link href="/">Volver al inicio</Link>
+            <Link href="/challenges">Volver a Challenges</Link>
           </Button>
         </CardContent>
       </Card>

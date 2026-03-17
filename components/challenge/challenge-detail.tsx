@@ -5,7 +5,17 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
-import { ArrowLeft, Save, Edit2, Play, Trash2, Loader2 } from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { ArrowLeft, Save, Edit2, Play, Users, Trash2, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -69,6 +79,8 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
   const [saving, setSaving] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [editedChallenge, setEditedChallenge] = useState<ChallengeData | null>(null)
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [startingSolo, setStartingSolo] = useState(false)
   const router = useRouter()
 
   useEffect(() => {
@@ -179,12 +191,12 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
     }
   }
 
-  const handleDelete = async () => {
-    if (!challenge?.id) return
+  const handleDelete = () => {
+    setIsDeleteDialogOpen(true)
+  }
 
-    if (!confirm('Are you sure you want to delete this challenge? This action cannot be undone.')) {
-      return
-    }
+  const confirmDelete = async () => {
+    if (!challenge?.id) return
 
     try {
       const response = await fetch(`/api/challenges/${challenge.id}`, {
@@ -211,6 +223,98 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
     setIsEditing(false)
   }
 
+  const handlePlaySolo = async () => {
+    if (!challenge?.id) return
+
+    try {
+      setStartingSolo(true)
+
+      // 1. Create game session
+      const createResponse = await fetch('/api/game/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ challengeId: challenge.id }),
+      })
+
+      if (!createResponse.ok) {
+        const errorData = await createResponse.json()
+        throw new Error(errorData.error?.message || 'Failed to create game session')
+      }
+
+      const createData: ApiResponse<{ session: { id: string } }> = await createResponse.json()
+
+      if (!createData.success || !createData.data) {
+        throw new Error('Failed to create game session')
+      }
+
+      const sessionId = createData.data.session.id
+
+      // 2. Immediately start the session
+      const startResponse = await fetch(`/api/game/sessions/${sessionId}/start`, {
+        method: 'POST',
+      })
+
+      if (!startResponse.ok) {
+        const errorData = await startResponse.json()
+        throw new Error(errorData.error?.message || 'Failed to start game session')
+      }
+
+      const startData: ApiResponse<{ hostPlayer: { id: string; name: string } | null }> = await startResponse.json()
+
+      if (!startData.success || !startData.data) {
+        throw new Error('Failed to start game session')
+      }
+
+      // 3. Save hostPlayer.id to localStorage
+      if (startData.data.hostPlayer) {
+        localStorage.setItem(`player_${sessionId}`, startData.data.hostPlayer.id)
+      }
+
+      // 4. Go directly to gameplay (no lobby)
+      router.push(`/game/play/${sessionId}`)
+    } catch (error) {
+      console.error('Error starting solo game:', error)
+      toast.error('Failed to start game', {
+        description: error instanceof Error ? error.message : 'An unexpected error occurred',
+      })
+    } finally {
+      setStartingSolo(false)
+    }
+  }
+
+  const handlePlayMultiplayer = async () => {
+    if (!challenge?.id) return
+
+    try {
+      const response = await fetch('/api/game/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ challengeId: challenge.id }),
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error?.message || 'Failed to create game session')
+      }
+
+      const data: ApiResponse<{ session: { id: string } }> = await response.json()
+
+      if (data.success && data.data) {
+        const sessionId = data.data.session.id
+        if (!sessionId) {
+          throw new Error('Session ID not returned from server')
+        }
+        router.push(`/game/lobby/${sessionId}`)
+      } else {
+        throw new Error('Failed to create game session')
+      }
+    } catch (error) {
+      console.error('Error creating game session:', error)
+      toast.error('Failed to start game', {
+        description: error instanceof Error ? error.message : 'An unexpected error occurred',
+      })
+    }
+  }
 
   if (loading) {
     return (
@@ -241,6 +345,27 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl">
+      {/* Delete confirmation dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Challenge</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this challenge? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={confirmDelete}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Header */}
       <div className="mb-8">
         <Link href="/challenges">
@@ -309,45 +434,27 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
                   Delete
                 </Button>
                 <Button
-                  onClick={async () => {
-                    try {
-                      // Create game session
-                      const response = await fetch('/api/game/sessions', {
-                        method: 'POST',
-                        headers: {
-                          'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify({
-                          challengeId: challenge.id,
-                        }),
-                      })
-
-                      if (!response.ok) {
-                        const errorData = await response.json()
-                        throw new Error(errorData.error?.message || 'Failed to create game session')
-                      }
-
-                      const data: ApiResponse<any> = await response.json()
-
-                      if (data.success && data.data) {
-                        const sessionId = data.data.session?.id
-                        if (!sessionId) {
-                          throw new Error('Session ID not returned from server')
-                        }
-                        router.push(`/game/lobby/${sessionId}`)
-                      } else {
-                        throw new Error('Failed to create game session')
-                      }
-                    } catch (error) {
-                      console.error('Error creating game session:', error)
-                      toast.error('Failed to start game', {
-                        description: error instanceof Error ? error.message : 'An unexpected error occurred',
-                      })
-                    }
-                  }}
+                  variant="outline"
+                  onClick={handlePlayMultiplayer}
                 >
-                  <Play className="w-4 h-4 mr-2" />
-                  Play
+                  <Users className="w-4 h-4 mr-2" />
+                  Multiplayer
+                </Button>
+                <Button
+                  onClick={handlePlaySolo}
+                  disabled={startingSolo}
+                >
+                  {startingSolo ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Starting...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-4 h-4 mr-2" />
+                      Play Solo
+                    </>
+                  )}
                 </Button>
               </>
             )}

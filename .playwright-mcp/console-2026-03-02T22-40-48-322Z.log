@@ -1,0 +1,3 @@
+[     989ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/api/challenges/id-que-no-existe-12345:0
+[     989ms] [ERROR] Error fetching challenge: Error: Challenge not found
+    at fetchChallenge (http://localhost:3000/_next/static/chunks/_31d2994b._.js:565:27) @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:3127

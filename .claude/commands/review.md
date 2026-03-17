@@ -1,3 +1,8 @@
+---
+name: review
+description: Run a thorough code review of the changes in this session or the specified files.
+---
+
 Run a thorough code review of the changes in this session or the specified files.
 
 If $ARGUMENTS is provided, review those specific files. Otherwise, review all files modified in the current session by running:

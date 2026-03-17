@@ -1,3 +1,8 @@
+---
+name: commit
+description: Create a well-formed git commit following Conventional Commits format for Cyb3rChallenge.
+---
+
 Create a well-formed git commit following Conventional Commits format for Cyb3rChallenge.
 
 Steps:

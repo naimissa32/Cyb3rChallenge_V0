@@ -4,6 +4,16 @@ import { useState, useEffect, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Plus, Search, Play, Edit2, Trash2, MoreVertical, Loader2 } from "lucide-react"
 import {
   DropdownMenu,
@@ -22,6 +32,7 @@ export function ChallengesLibrary() {
   const [challenges, setChallenges] = useState<Challenge[]>([])
   const [loading, setLoading] = useState(true)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [challengeToDelete, setChallengeToDelete] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
   const router = useRouter()
 
@@ -55,14 +66,16 @@ export function ChallengesLibrary() {
     }
   }
 
-  const handleDelete = async (challengeId: string) => {
-    if (!confirm('Are you sure you want to delete this challenge? This action cannot be undone.')) {
-      return
-    }
+  const handleDelete = (challengeId: string) => {
+    setChallengeToDelete(challengeId)
+  }
+
+  const confirmDelete = async () => {
+    if (!challengeToDelete) return
 
     try {
-      setDeletingId(challengeId)
-      const response = await fetch(`/api/challenges/${challengeId}`, {
+      setDeletingId(challengeToDelete)
+      const response = await fetch(`/api/challenges/${challengeToDelete}`, {
         method: 'DELETE',
       })
 
@@ -72,7 +85,6 @@ export function ChallengesLibrary() {
       }
 
       toast.success('Challenge deleted successfully')
-      // Refresh the list
       fetchChallenges()
     } catch (error) {
       console.error('Error deleting challenge:', error)
@@ -81,6 +93,7 @@ export function ChallengesLibrary() {
       })
     } finally {
       setDeletingId(null)
+      setChallengeToDelete(null)
     }
   }
 
@@ -107,6 +120,27 @@ export function ChallengesLibrary() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl">
+      {/* Delete confirmation dialog */}
+      <AlertDialog open={challengeToDelete !== null} onOpenChange={(open) => { if (!open) setChallengeToDelete(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Challenge</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this challenge? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={confirmDelete}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div>
@@ -178,8 +212,62 @@ interface ChallengeCardProps {
 
 function ChallengeCard({ challenge, onDelete, isDeleting = false }: ChallengeCardProps) {
   const router = useRouter()
+  const [startingSolo, setStartingSolo] = useState(false)
   const questionCount = challenge.questions?.length || 0
   const createdAt = new Date(challenge.createdAt)
+
+  const handlePlaySolo = async () => {
+    try {
+      setStartingSolo(true)
+
+      const createResponse = await fetch('/api/game/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ challengeId: challenge.id }),
+      })
+
+      if (!createResponse.ok) {
+        const errorData = await createResponse.json()
+        throw new Error(errorData.error?.message || 'Failed to create game session')
+      }
+
+      const createData: ApiResponse<{ session: { id: string } }> = await createResponse.json()
+
+      if (!createData.success || !createData.data) {
+        throw new Error('Failed to create game session')
+      }
+
+      const sessionId = createData.data.session.id
+
+      const startResponse = await fetch(`/api/game/sessions/${sessionId}/start`, {
+        method: 'POST',
+      })
+
+      if (!startResponse.ok) {
+        const errorData = await startResponse.json()
+        throw new Error(errorData.error?.message || 'Failed to start game session')
+      }
+
+      const startData: ApiResponse<{ hostPlayer: { id: string; name: string } | null }> = await startResponse.json()
+
+      if (!startData.success || !startData.data) {
+        throw new Error('Failed to start game session')
+      }
+
+      if (startData.data.hostPlayer) {
+        localStorage.setItem(`player_${sessionId}`, startData.data.hostPlayer.id)
+      }
+
+      router.push(`/game/play/${sessionId}`)
+    } catch (error) {
+      console.error('Error starting solo game:', error)
+      toast.error('Failed to start game', {
+        description: error instanceof Error ? error.message : 'An unexpected error occurred',
+      })
+    } finally {
+      setStartingSolo(false)
+    }
+  }
 
   return (
     <Card className="hover:border-accent/25 transition-colors">
@@ -240,12 +328,19 @@ function ChallengeCard({ challenge, onDelete, isDeleting = false }: ChallengeCar
             <span className="mx-2">•</span>
             {createdAt.toLocaleDateString()}
           </div>
-          <Link href={`/game/lobby/${challenge.id}`}>
-            <Button size="sm">
-              <Play className="w-4 h-4 mr-2" />
-              Play
-            </Button>
-          </Link>
+          <Button size="sm" onClick={handlePlaySolo} disabled={startingSolo}>
+            {startingSolo ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Starting...
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 mr-2" />
+                Play
+              </>
+            )}
+          </Button>
         </div>
       </CardContent>
     </Card>

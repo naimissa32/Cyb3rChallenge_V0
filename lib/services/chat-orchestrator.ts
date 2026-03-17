@@ -1048,8 +1048,8 @@ function parseQuestionCount(text: string): number | null {
 }
 
 function parseYesNo(text: string): boolean {
-    const lower = text.toLowerCase().trim()
-    return lower.startsWith('sí') || lower.startsWith('si') || lower.startsWith('yes') || lower.startsWith('y')
+    const normalized = text.toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    return normalized.startsWith('si') || normalized.startsWith('yes') || normalized.startsWith('y')
 }
 
 function getFocusLabel(focus: FocusArea): string {

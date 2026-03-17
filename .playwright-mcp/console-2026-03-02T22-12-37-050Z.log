@@ -1,0 +1,126 @@
+[    2499ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15185:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15057:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15173:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15157:20 @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:2297
+[  248859ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15185:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15057:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15173:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15157:20 @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:2297
+[  290739ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15185:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15057:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15173:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15157:20 @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:2297
+[  292342ms] [ERROR] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+%s%s https://react.dev/link/hydration-mismatch 
+
+  ...
+    <div className="space-y-6">
+      <FormProvider control={{...}} subscribe={function subscribe} trigger={function trigger} ...>
+        <form onSubmit={function} className="space-y-4">
+          <FormField control={{...}} name="email" render={function render}>
+            <Controller control={{...}} name="email" render={function render}>
+              <FormItem>
+                <div data-slot="form-item" className="grid gap-2">
+                  <FormLabel>
+                    <Label data-slot="form-label" data-error={false} className="data-[erro..." htmlFor="_R_n9bn5rl...">
+                      <Label data-slot="form-label" className="flex items..." data-error={false} htmlFor="_R_n9bn5rl...">
+                        <Primitive.label data-slot="form-label" className="flex items..." data-error={false} ...>
+                          <label
+                            data-slot="form-label"
+                            className="flex items-center gap-2 text-sm leading-none font-medium select-none group-data..."
+                            data-error={false}
++                           htmlFor="_R_n9bn5rlb_-form-item"
+-                           htmlFor="_R_2t5esndlb_-form-item"
+                            onMouseDown={function onMouseDown}
+                            ref={null}
+                          >
++                           Email
+                  <FormControl>
+                    <Slot data-slot="form-control" id="_R_n9bn5rl..." aria-describedby="_R_n9bn5rl..." ...>
+                      <SlotClone data-slot="form-control" id="_R_n9bn5rl..." aria-describedby="_R_n9bn5rl..." ...>
+                        <Input type="email" placeholder="you@exampl..." autoComplete="email" name="email" value="" ...>
+                          <input
+                            type="email"
+                            data-slot="form-control"
+                            className="file:text-foreground placeholder:text-muted-foreground selection:bg-primary sel..."
+                            placeholder="you@example.com"
+                            autoComplete="email"
+                            name="email"
+                            value=""
+                            onChange={function useController.useCallback[onChange]}
+                            onBlur={function useController.useCallback[onBlur]}
+                            ref={function useController.useCallback[ref]}
++                           id="_R_n9bn5rlb_-form-item"
+-                           id="_R_2t5esndlb_-form-item"
++                           aria-describedby="_R_n9bn5rlb_-form-item-description"
+-                           aria-describedby="_R_2t5esndlb_-form-item-description"
+                            aria-invalid={false}
+                          >
+                  ...
+          <FormField control={{...}} name="password" render={function render}>
+            <Controller control={{...}} name="password" render={function render}>
+              <FormItem>
+                <div data-slot="form-item" className="grid gap-2">
+                  <div className="flex items...">
+                    <FormLabel>
+                      <Label data-slot="form-label" data-error={false} className="data-[erro..." htmlFor="_R_179bn5r...">
+                        <Label data-slot="form-label" className="flex items..." data-error={false} ...>
+                          <Primitive.label data-slot="form-label" className="flex items..." data-error={false} ...>
+                            <label
+                              data-slot="form-label"
+                              className="flex items-center gap-2 text-sm leading-none font-medium select-none group-da..."
+                              data-error={false}
++                             htmlFor="_R_179bn5rlb_-form-item"
+-                             htmlFor="_R_4t5esndlb_-form-item"
+                              onMouseDown={function onMouseDown}
+                              ref={null}
+                            >
++                             Password
+                    ...
+                  <FormControl>
+                    <Slot data-slot="form-control" id="_R_179bn5r..." aria-describedby="_R_179bn5r..." ...>
+                      <SlotClone data-slot="form-control" id="_R_179bn5r..." aria-describedby="_R_179bn5r..." ...>
+                        <Input type="password" placeholder="••••••••" autoComplete="current-pa..." name="password" ...>
+                          <input
+                            type="password"
+                            data-slot="form-control"
+                            className="file:text-foreground placeholder:text-muted-foreground selection:bg-primary sel..."
+                            placeholder="••••••••"
+                            autoComplete="current-password"
+                            name="password"
+                            value=""
+                            onChange={function useController.useCallback[onChange]}
+                            onBlur={function useController.useCallback[onBlur]}
+                            ref={function useController.useCallback[ref]}
++                           id="_R_179bn5rlb_-form-item"
+-                           id="_R_4t5esndlb_-form-item"
++                           aria-describedby="_R_179bn5rlb_-form-item-description"
+-                           aria-describedby="_R_4t5esndlb_-form-item-description"
+                            aria-invalid={false}
+                          >
+                  ...
+          ...
+      ...
+ @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:3127
+[  292381ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15185:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15057:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15173:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15157:20 @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:2297
+[  293851ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15185:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15057:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15173:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15157:20 @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:2297

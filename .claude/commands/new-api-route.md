@@ -1,3 +1,8 @@
+---
+name: new-api-route
+description: Scaffold a new Next.js API route for Cyb3rChallenge following the ApiResponse<T> standard.
+---
+
 Scaffold a new Next.js API route for Cyb3rChallenge following the ApiResponse<T> standard.
 
 Route description: $ARGUMENTS

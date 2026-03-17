@@ -55,9 +55,10 @@ export function LoginForm({ login }: LoginFormProps) {
             // Force full page reload to ensure cookies are available in browser
             if (error && typeof error === 'object' && 'digest' in error &&
                 typeof error.digest === 'string' && error.digest.includes('NEXT_REDIRECT')) {
-                // This is the expected redirect - force full page reload
-                // This ensures cookies set by server are immediately available
-                window.location.href = '/'
+                // El digest tiene formato: "NEXT_REDIRECT;push;/path;..."
+                const parts = (error.digest as string).split(';')
+                const destination = parts.find((p) => p.startsWith('/')) ?? '/'
+                window.location.href = destination
                 return // Don't set loading to false as page will reload
             }
             // Only handle non-redirect errors

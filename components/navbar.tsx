@@ -35,48 +35,67 @@ export function Navbar() {
             <span className="text-lg font-semibold tracking-tight font-mono">Cyb3rChallenge</span>
           </Link>
           <nav className="hidden items-center gap-6 md:flex">
-            <a
-              href="#problems"
-              onClick={(e) => handleSmoothScroll(e, "#problems")}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-            >
-              Problems
-            </a>
-            <a
-              href="#solution"
-              onClick={(e) => handleSmoothScroll(e, "#solution")}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-            >
-              Solution
-            </a>
-            <a
-              href="#how-it-works"
-              onClick={(e) => handleSmoothScroll(e, "#how-it-works")}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-            >
-              How It Works
-            </a>
-            <a
-              href="#features"
-              onClick={(e) => handleSmoothScroll(e, "#features")}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-            >
-              Features
-            </a>
-            <a
-              href="#pricing"
-              onClick={(e) => handleSmoothScroll(e, "#pricing")}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-            >
-              Pricing
-            </a>
-            <a
-              href="#enterprise"
-              onClick={(e) => handleSmoothScroll(e, "#enterprise")}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-            >
-              Enterprise
-            </a>
+            {user ? (
+              <>
+                <Link
+                  href="/challenges"
+                  className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Challenges
+                </Link>
+                <Link
+                  href="/create-challenge"
+                  className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Create
+                </Link>
+              </>
+            ) : (
+              <>
+                <a
+                  href="#problems"
+                  onClick={(e) => handleSmoothScroll(e, "#problems")}
+                  className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                >
+                  Problems
+                </a>
+                <a
+                  href="#solution"
+                  onClick={(e) => handleSmoothScroll(e, "#solution")}
+                  className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                >
+                  Solution
+                </a>
+                <a
+                  href="#how-it-works"
+                  onClick={(e) => handleSmoothScroll(e, "#how-it-works")}
+                  className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                >
+                  How It Works
+                </a>
+                <a
+                  href="#features"
+                  onClick={(e) => handleSmoothScroll(e, "#features")}
+                  className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                >
+                  Features
+                </a>
+                <a
+                  href="#pricing"
+                  onClick={(e) => handleSmoothScroll(e, "#pricing")}
+                  className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                >
+                  Pricing
+                </a>
+                <a
+                  href="#enterprise"
+                  onClick={(e) => handleSmoothScroll(e, "#enterprise")}
+                  className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                >
+                  Enterprise
+                </a>
+              </>
+            )}
           </nav>
         </div>
         <div className="hidden items-center gap-4 md:flex">
@@ -102,53 +121,71 @@ export function Navbar() {
       {isOpen && (
         <div className="border-t border-border/40 bg-background md:hidden">
           <nav className="flex flex-col gap-4 px-4 py-6">
-            <a
-              href="#problems"
-              onClick={(e) => handleSmoothScroll(e, "#problems")}
-              className="text-sm text-muted-foreground cursor-pointer"
-            >
-              Problems
-            </a>
-            <a
-              href="#solution"
-              onClick={(e) => handleSmoothScroll(e, "#solution")}
-              className="text-sm text-muted-foreground cursor-pointer"
-            >
-              Solution
-            </a>
-            <a
-              href="#how-it-works"
-              onClick={(e) => handleSmoothScroll(e, "#how-it-works")}
-              className="text-sm text-muted-foreground cursor-pointer"
-            >
-              How It Works
-            </a>
-            <a
-              href="#features"
-              onClick={(e) => handleSmoothScroll(e, "#features")}
-              className="text-sm text-muted-foreground cursor-pointer"
-            >
-              Features
-            </a>
-            <a
-              href="#pricing"
-              onClick={(e) => handleSmoothScroll(e, "#pricing")}
-              className="text-sm text-muted-foreground cursor-pointer"
-            >
-              Pricing
-            </a>
-            <a
-              href="#enterprise"
-              onClick={(e) => handleSmoothScroll(e, "#enterprise")}
-              className="text-sm text-muted-foreground cursor-pointer"
-            >
-              Enterprise
-            </a>
+            {!user && (
+              <>
+                <a
+                  href="#problems"
+                  onClick={(e) => handleSmoothScroll(e, "#problems")}
+                  className="text-sm text-muted-foreground cursor-pointer"
+                >
+                  Problems
+                </a>
+                <a
+                  href="#solution"
+                  onClick={(e) => handleSmoothScroll(e, "#solution")}
+                  className="text-sm text-muted-foreground cursor-pointer"
+                >
+                  Solution
+                </a>
+                <a
+                  href="#how-it-works"
+                  onClick={(e) => handleSmoothScroll(e, "#how-it-works")}
+                  className="text-sm text-muted-foreground cursor-pointer"
+                >
+                  How It Works
+                </a>
+                <a
+                  href="#features"
+                  onClick={(e) => handleSmoothScroll(e, "#features")}
+                  className="text-sm text-muted-foreground cursor-pointer"
+                >
+                  Features
+                </a>
+                <a
+                  href="#pricing"
+                  onClick={(e) => handleSmoothScroll(e, "#pricing")}
+                  className="text-sm text-muted-foreground cursor-pointer"
+                >
+                  Pricing
+                </a>
+                <a
+                  href="#enterprise"
+                  onClick={(e) => handleSmoothScroll(e, "#enterprise")}
+                  className="text-sm text-muted-foreground cursor-pointer"
+                >
+                  Enterprise
+                </a>
+              </>
+            )}
             <div className="flex flex-col gap-2 pt-4">
               {loading ? (
                 <div className="h-8 w-8 animate-pulse rounded-full bg-muted" />
               ) : user ? (
                 <>
+                  <Link
+                    href="/challenges"
+                    className="text-sm text-muted-foreground py-1"
+                    onClick={() => setIsOpen(false)}
+                  >
+                    Challenges
+                  </Link>
+                  <Link
+                    href="/create-challenge"
+                    className="text-sm text-muted-foreground py-1"
+                    onClick={() => setIsOpen(false)}
+                  >
+                    Create
+                  </Link>
                   <Button variant="ghost" size="sm" asChild>
                     <Link href="/profile">Profile</Link>
                   </Button>

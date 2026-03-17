@@ -1,3 +1,8 @@
+---
+name: check
+description: Run TypeScript type checking and linting for Cyb3rChallenge.
+---
+
 Run TypeScript type checking and linting for Cyb3rChallenge.
 
 Execute these checks in order:

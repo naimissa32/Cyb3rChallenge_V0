@@ -1,3 +1,8 @@
+---
+name: new-component
+description: Scaffold a new React component for Cyb3rChallenge following project conventions.
+---
+
 Scaffold a new React component for Cyb3rChallenge following project conventions.
 
 Component name/description: $ARGUMENTS
