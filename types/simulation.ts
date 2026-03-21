@@ -197,10 +197,15 @@ export interface SimulationState {
   // Terminal
   terminalHistory: TerminalEntry[]
 
+  // Terminal focus signal — increments when action panel sends a hint
+  // WorkspaceTabs subscribes to auto-switch to the terminal tab
+  terminalFocusTick: number
+
   // Actions store methods
   startScenario: (scenario: Scenario) => void
   executeAction: (actionId: ActionId) => void
   executeCommand: (command: string) => void
+  hintAction: (actionId: ActionId) => void
   applyEffects: (effects: Effect[]) => void
   tick: () => void
   resetSimulation: () => void

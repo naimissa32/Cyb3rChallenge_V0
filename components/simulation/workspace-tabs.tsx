@@ -252,6 +252,12 @@ function TimelineTab() {
 
 export function WorkspaceTabs() {
   const [activeTab, setActiveTab] = useState<TabId>("logs")
+  const terminalFocusTick = useSimulationStore((s) => s.terminalFocusTick)
+
+  // Auto-switch to terminal when action panel sends a hint
+  useEffect(() => {
+    if (terminalFocusTick > 0) setActiveTab("terminal")
+  }, [terminalFocusTick])
 
   return (
     <div className="h-full w-full flex flex-col border-t border-white/5 bg-[#080810]">

@@ -6,7 +6,7 @@ import { enableMapSet } from "immer"
 
 enableMapSet()
 import { ACTION_EFFECTS, PREMATURE_ACTION_PENALTIES } from "@/lib/simulation/action-effects"
-import { parseCommand } from "@/lib/simulation/command-parser"
+import { parseCommand, ACTION_HINT_COMMANDS } from "@/lib/simulation/command-parser"
 import type {
   SimulationState,
   Scenario,
@@ -57,6 +57,7 @@ const initialState = {
   chatMessages: [] as ChatMessage[],
   visibleArtifactIds: new Set<string>(),
   terminalHistory: [] as TerminalEntry[],
+  terminalFocusTick: 0,
 }
 
 export const useSimulationStore = create<State>()(
@@ -156,10 +157,12 @@ export const useSimulationStore = create<State>()(
       const { actionId, output } = parseCommand(input)
 
       // Append command + output to terminal history
+      // For action commands: check lock state BEFORE showing output to avoid
+      // displaying success messages for actions that won't actually execute.
       set((s) => {
         s.terminalHistory.push({ kind: "command", text: input })
+
         if (actionId === "status") {
-          // Dynamic status output
           const stage = s.scenario?.stages[s.currentStageIndex]
           s.terminalHistory.push({ kind: "output", text: `Stage:       ${stage?.label ?? "—"}` })
           s.terminalHistory.push({ kind: "output", text: `Threat:      ${s.threatLevel.toUpperCase()}` })
@@ -169,6 +172,21 @@ export const useSimulationStore = create<State>()(
           const total = s.scenario?.nodes.length ?? 0
           s.terminalHistory.push({ kind: "output", text: `Nodes found: ${found} / ${total}` })
           s.terminalHistory.push({ kind: "blank", text: "" })
+        } else if (actionId) {
+          const action = s.actions.find((a: GameAction) => a.id === actionId)
+          if (action?.state === "locked") {
+            s.terminalHistory.push({ kind: "warn", text: "⚠ Acción no disponible aún. Necesitás más contexto antes de intentar esto." })
+            s.terminalHistory.push({ kind: "output", text: "Continuá investigando con los comandos disponibles. Escribí 'help' para ver opciones." })
+            s.terminalHistory.push({ kind: "blank", text: "" })
+          } else if (action?.state === "executed") {
+            s.terminalHistory.push({ kind: "output", text: "✓ Esta acción ya fue ejecutada anteriormente." })
+            s.terminalHistory.push({ kind: "blank", text: "" })
+          } else {
+            for (const line of output) {
+              s.terminalHistory.push(line)
+            }
+            s.terminalHistory.push({ kind: "blank", text: "" })
+          }
         } else {
           for (const line of output) {
             s.terminalHistory.push(line)
@@ -177,16 +195,29 @@ export const useSimulationStore = create<State>()(
         }
       })
 
-      // Apply the corresponding action (if any) but skip if already executed
+      // Execute the action only if unlocked and not yet executed
       if (actionId && actionId !== "status") {
-        const currentActions = get().actions
-        const action = currentActions.find((a) => a.id === actionId)
-        if (action && action.state !== "executed") {
+        const action = get().actions.find((a) => a.id === actionId)
+        if (action && action.state !== "locked" && action.state !== "executed") {
           get().executeAction(actionId)
         }
       } else if (actionId === "status") {
         get().applyEffects(ACTION_EFFECTS["status"] ?? [])
       }
+    },
+
+    // ─── Hint action (from action panel click) ────────────────────────────────
+    // Shows the associated terminal command without executing the action.
+    // Increments terminalFocusTick so WorkspaceTabs auto-switches to terminal.
+
+    hintAction: (actionId: ActionId) => {
+      const command = ACTION_HINT_COMMANDS[actionId]
+      set((s) => {
+        s.terminalHistory.push({ kind: "output", text: "→ Para ejecutar esta acción, ingresá en el terminal:" })
+        s.terminalHistory.push({ kind: "highlight", text: `   ${command ?? actionId}` })
+        s.terminalHistory.push({ kind: "blank", text: "" })
+        s.terminalFocusTick += 1
+      })
     },
 
     // ─── Apply effects ────────────────────────────────────────────────────────

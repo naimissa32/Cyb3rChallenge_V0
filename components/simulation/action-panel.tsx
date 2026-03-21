@@ -51,14 +51,14 @@ const STATE_CONFIG: Record<ActionState, StateConfig> = {
 
 interface ActionCardProps {
   action: GameAction
-  onExecute: (id: ActionId) => void
+  onHint: (id: ActionId) => void
 }
 
-function ActionCard({ action, onExecute }: ActionCardProps) {
+function ActionCard({ action, onHint }: ActionCardProps) {
   const config = STATE_CONFIG[action.state]
 
   function handleClick() {
-    if (config.clickable) onExecute(action.id)
+    if (config.clickable) onHint(action.id)
   }
 
   return (
@@ -108,7 +108,7 @@ export function ActionPanel() {
   const actions = useSimulationStore((s) => s.actions)
   const scenario = useSimulationStore((s) => s.scenario)
   const currentStageIndex = useSimulationStore((s) => s.currentStageIndex)
-  const executeAction = useSimulationStore((s) => s.executeAction)
+  const hintAction = useSimulationStore((s) => s.hintAction)
 
   const currentStage = scenario?.stages[currentStageIndex]
 
@@ -143,6 +143,9 @@ export function ActionPanel() {
           <p className="font-mono text-[9px] text-zinc-500 tracking-[2px] uppercase mb-2">
             Acciones
           </p>
+          <p className="font-sans text-[10px] text-zinc-600 mb-3 leading-relaxed">
+            Hacé clic para ver el comando. Ejecutalo en el terminal para avanzar.
+          </p>
           {actions.length === 0 ? (
             <p className="font-mono text-[10px] text-white/10 text-center mt-4">
               — Sin acciones disponibles —
@@ -150,7 +153,7 @@ export function ActionPanel() {
           ) : (
             <div className="flex flex-col gap-2">
               {actions.map((action) => (
-                <ActionCard key={action.id} action={action} onExecute={executeAction} />
+                <ActionCard key={action.id} action={action} onHint={hintAction} />
               ))}
             </div>
           )}

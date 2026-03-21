@@ -188,4 +188,20 @@ export function parseCommand(input: string): ParsedCommand {
   }
 }
 
+// Canonical command string for each action — used by the action panel
+// to show the user exactly what to type in the terminal.
+export const ACTION_HINT_COMMANDS: Partial<Record<ActionId, string>> = {
+  "inspect-identity":    "inspect identity iam-service-account",
+  "show-cloudtrail":     "show cloudtrail",
+  "trace-attack-path":   "trace attack-path",
+  "inspect-node-ec2":    "inspect node ec2-instance",
+  "review-trust-policy": "review trust-policy app-server-role",
+  "show-blast-radius":   "show blast-radius",
+  "disable-access-key":  "disable access-key AKIA4EXAMPLE3KEY7",
+  "revoke-session":      "revoke session iam-service-account",
+  "isolate-node-ec2":    "isolate node ec2-instance",
+  "restrict-trust-policy": "restrict trust-policy app-server-role",
+  "status":              "status",
+}
+
 export type { ParsedCommand }
