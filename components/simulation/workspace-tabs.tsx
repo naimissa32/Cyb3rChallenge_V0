@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, type KeyboardEvent } from "react"
 
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
+import { useUISounds } from "@/hooks/use-ui-sounds"
 import type { Artifact, ChatRole, TerminalEntry } from "@/types/simulation"
 
 // ─── Tab types ────────────────────────────────────────────────────────────────
@@ -82,6 +83,7 @@ function terminalEntryClass(entry: TerminalEntry): string {
 function TerminalTab() {
   const terminalHistory = useSimulationStore((s) => s.terminalHistory)
   const executeCommand = useSimulationStore((s) => s.executeCommand)
+  const { play } = useUISounds()
 
   const [inputValue, setInputValue] = useState("")
   const outputRef = useRef<HTMLDivElement>(null)
@@ -97,9 +99,13 @@ function TerminalTab() {
     if (e.key === "Enter") {
       const trimmed = inputValue.trim()
       if (trimmed) {
+        play("execute")
         executeCommand(trimmed)
         setInputValue("")
       }
+    } else if (e.key.length === 1) {
+      // Only play for printable characters, not modifier keys
+      play("keystroke")
     }
   }
 

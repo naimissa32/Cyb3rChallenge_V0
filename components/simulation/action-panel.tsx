@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
+import { useUISounds } from "@/hooks/use-ui-sounds"
 import type { ActionId, ActionState, GameAction } from "@/types/simulation"
 
 // ─── State config ─────────────────────────────────────────────────────────────
@@ -52,13 +53,20 @@ const STATE_CONFIG: Record<ActionState, StateConfig> = {
 interface ActionCardProps {
   action: GameAction
   onHint: (id: ActionId) => void
+  onSoundClick: () => void
+  onSoundLocked: () => void
 }
 
-function ActionCard({ action, onHint }: ActionCardProps) {
+function ActionCard({ action, onHint, onSoundClick, onSoundLocked }: ActionCardProps) {
   const config = STATE_CONFIG[action.state]
 
   function handleClick() {
-    if (config.clickable) onHint(action.id)
+    if (config.clickable) {
+      onSoundClick()
+      onHint(action.id)
+    } else {
+      onSoundLocked()
+    }
   }
 
   return (
@@ -67,7 +75,7 @@ function ActionCard({ action, onHint }: ActionCardProps) {
       tabIndex={config.clickable ? 0 : undefined}
       onClick={handleClick}
       onKeyDown={(e) => {
-        if (config.clickable && (e.key === "Enter" || e.key === " ")) {
+        if (e.key === "Enter" || e.key === " ") {
           e.preventDefault()
           handleClick()
         }
@@ -109,6 +117,7 @@ export function ActionPanel() {
   const scenario = useSimulationStore((s) => s.scenario)
   const currentStageIndex = useSimulationStore((s) => s.currentStageIndex)
   const hintAction = useSimulationStore((s) => s.hintAction)
+  const { play } = useUISounds()
 
   const currentStage = scenario?.stages[currentStageIndex]
 
@@ -153,7 +162,13 @@ export function ActionPanel() {
           ) : (
             <div className="flex flex-col gap-2">
               {actions.map((action) => (
-                <ActionCard key={action.id} action={action} onHint={hintAction} />
+                <ActionCard
+                  key={action.id}
+                  action={action}
+                  onHint={hintAction}
+                  onSoundClick={() => play("click")}
+                  onSoundLocked={() => play("locked")}
+                />
               ))}
             </div>
           )}

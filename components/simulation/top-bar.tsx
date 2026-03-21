@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
+import { useGameAudio } from "@/hooks/use-game-audio"
 import type { ThreatLevel, StageId } from "@/types/simulation"
 
 function formatElapsed(seconds: number): string {
@@ -54,6 +55,9 @@ export function TopBar() {
   const score = useSimulationStore((s) => s.score)
   const threatLevel = useSimulationStore((s) => s.threatLevel)
   const elapsedSeconds = useSimulationStore((s) => s.elapsedSeconds)
+  const screen = useSimulationStore((s) => s.screen)
+
+  const { isMuted, toggleMute } = useGameAudio(screen)
 
   const currentStage = scenario?.stages[currentStageIndex]
   const threat = THREAT_CONFIG[threatLevel]
@@ -128,9 +132,20 @@ export function TopBar() {
       </div>
 
       {/* Score */}
-      <div className="flex items-center gap-1.5 px-4 h-full flex-shrink-0">
+      <div className="flex items-center gap-1.5 px-4 h-full border-r border-white/5 flex-shrink-0">
         <span className="text-white/25">◆</span>
         <span className="text-green-400 font-bold tabular-nums">{score} pts</span>
+      </div>
+
+      {/* Mute toggle */}
+      <div className="flex items-center px-3 h-full flex-shrink-0 ml-auto">
+        <button
+          onClick={toggleMute}
+          className="font-mono text-[10px] text-white/30 hover:text-white/60 transition-colors duration-200 tracking-widest"
+          aria-label={isMuted ? "Activar música" : "Silenciar música"}
+        >
+          {isMuted ? "♪ OFF" : "♪ ON"}
+        </button>
       </div>
     </header>
   )
