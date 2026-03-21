@@ -40,6 +40,25 @@ El Attack Path actual muestra el estado técnico final de cada nodo (compromised
 
 ---
 
+## Audio
+
+### Archivos de sonido pendientes
+El sistema de audio está implementado (hooks + Howler.js) pero los archivos no están incluidos en el repo aún.
+
+**Música de fondo:**
+- `public/audio/challenge-theme.mp3` — track ambient/cyberpunk para gameplay
+
+**Sonidos de UI** (pack "Interface Sounds" de kenney.nl, CC0):
+- `public/audio/ui/click.mp3` — clic en acción del panel
+- `public/audio/ui/locked.mp3` — intento de acción bloqueada
+- `public/audio/ui/keystroke.mp3` — tecla en terminal
+- `public/audio/ui/execute.mp3` — Enter para ejecutar comando
+- `public/audio/ui/success.mp3` — comando ejecutado correctamente
+
+Fuente recomendada: `kenney.nl` → "Interface Sounds" (CC0, sin atribución requerida).
+
+---
+
 ## Escenarios
 
 ### Variedad de challenges
