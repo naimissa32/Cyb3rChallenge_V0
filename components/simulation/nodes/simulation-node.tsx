@@ -69,12 +69,13 @@ function getNodeStyle(state: NodeState, kind: NodeKind): React.CSSProperties {
 
     case "compromised":
       return {
-        border: isAttacker ? "1px solid rgb(239,68,68)" : "1px solid rgb(239,68,68)",
+        border: "1px solid rgb(239,68,68)",
         background: "rgba(239,68,68,0.1)",
         boxShadow: isAttacker
           ? "0 0 15px rgba(239,68,68,0.8), 0 0 35px rgba(239,68,68,0.4), 0 0 70px rgba(239,68,68,0.15), inset 0 0 20px rgba(239,68,68,0.05)"
           : "0 0 10px rgba(239,68,68,0.6), 0 0 25px rgba(239,68,68,0.25), 0 0 50px rgba(239,68,68,0.1)",
         transition: "all 0.4s ease",
+        animation: isAttacker ? "attackerPulse 2s ease-in-out infinite" : "nodePulse 2.5s ease-in-out infinite",
       }
 
     case "contained":
@@ -108,6 +109,22 @@ export const SimulationNode = memo(function SimulationNode({
   const badgeStyle = BADGE_STYLE[currentState as keyof typeof BADGE_STYLE]
 
   return (
+    <>
+      <style>{`
+        @keyframes attackerPulse {
+          0%,100% { box-shadow: 0 0 15px rgba(239,68,68,0.8), 0 0 35px rgba(239,68,68,0.4), 0 0 70px rgba(239,68,68,0.15); }
+          50%      { box-shadow: 0 0 25px rgba(239,68,68,1),   0 0 55px rgba(239,68,68,0.6), 0 0 100px rgba(239,68,68,0.25); }
+        }
+        @keyframes nodePulse {
+          0%,100% { box-shadow: 0 0 10px rgba(239,68,68,0.6), 0 0 25px rgba(239,68,68,0.25), 0 0 50px rgba(239,68,68,0.1); }
+          50%      { box-shadow: 0 0 16px rgba(239,68,68,0.8), 0 0 38px rgba(239,68,68,0.4), 0 0 70px rgba(239,68,68,0.18); }
+        }
+        @keyframes nodeReveal {
+          from { opacity: 0; transform: scale(0.85); filter: brightness(2); }
+          to   { opacity: 1; transform: scale(1);    filter: brightness(1); }
+        }
+        .node-reveal { animation: nodeReveal 0.45s cubic-bezier(0.34,1.56,0.64,1) both; }
+      `}</style>
     <div
       className="relative rounded-lg min-w-[120px] max-w-[160px]"
       style={{
@@ -177,5 +194,6 @@ export const SimulationNode = memo(function SimulationNode({
         )}
       </div>
     </div>
+    </>
   )
 })

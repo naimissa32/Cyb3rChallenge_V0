@@ -78,6 +78,29 @@ export function ParticleEdge({
 
   return (
     <>
+      {/* SVG glow filter */}
+      <defs>
+        <filter id={`${uid}-glow`} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation={edgeState === "active" ? "3" : "2"} result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      {/* Glow trail path (active only) */}
+      {edgeState === "active" && (
+        <path
+          d={edgePath}
+          fill="none"
+          stroke="rgba(239,68,68,0.15)"
+          strokeWidth={6}
+          opacity={0.6}
+        />
+      )}
+
       {/* Base path */}
       <path
         id={`${uid}-path`}
@@ -94,7 +117,12 @@ export function ParticleEdge({
       {/* Particles via animateMotion */}
       {edgeState !== "blocked" &&
         Array.from({ length: config.count }).map((_, i) => (
-          <circle key={`${uid}-particle-${i}`} r={edgeState === "active" ? 3.5 : 2.5} fill={config.color}>
+          <circle
+            key={`${uid}-particle-${i}`}
+            r={edgeState === "active" ? 4 : 3}
+            fill={config.color}
+            filter={`url(#${uid}-glow)`}
+          >
             <animateMotion
               dur={config.dur}
               repeatCount="indefinite"

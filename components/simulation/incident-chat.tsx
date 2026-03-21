@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
@@ -42,12 +42,23 @@ const ROLE_CONFIG: Record<ChatRole, RoleConfig> = {
   },
 }
 
-// ─── Highlight parser ─────────────────────────────────────────────────────────
+// ─── Typed message registry (module-level — persists across re-renders) ───────
+// Tracks which message IDs have already completed typewriter animation.
 
-function renderTextWithHighlights(text: string, highlight: string[] | undefined): React.ReactNode {
+const typedMessageIds = new Set<string>()
+
+// ─── Highlight renderer ───────────────────────────────────────────────────────
+
+function renderTextWithHighlights(
+  text: string,
+  highlight: string[] | undefined
+): React.ReactNode {
   if (!highlight || highlight.length === 0) return text
 
-  const pattern = new RegExp(`(${highlight.map((h) => h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi")
+  const pattern = new RegExp(
+    `(${highlight.map((h) => h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
+    "gi"
+  )
   const parts = text.split(pattern)
 
   return parts.map((part, i) => {
@@ -63,6 +74,56 @@ function renderTextWithHighlights(text: string, highlight: string[] | undefined)
   })
 }
 
+// ─── Typewriter text ──────────────────────────────────────────────────────────
+
+const CHARS_PER_TICK = 2   // chars revealed per tick
+const TICK_MS        = 16  // ~60fps feel, fast enough to not be slow
+
+interface TypewriterTextProps {
+  text: string
+  highlight?: string[]
+  isNew: boolean
+  onComplete: () => void
+}
+
+function TypewriterText({ text, highlight, isNew, onComplete }: TypewriterTextProps) {
+  const [length, setLength] = useState(isNew ? 0 : text.length)
+  const [done, setDone]     = useState(!isNew)
+  const onCompleteRef        = useRef(onComplete)
+  onCompleteRef.current      = onComplete
+
+  useEffect(() => {
+    if (!isNew || done) return
+
+    const id = setInterval(() => {
+      setLength((prev) => {
+        const next = Math.min(prev + CHARS_PER_TICK, text.length)
+        if (next >= text.length) {
+          clearInterval(id)
+          setDone(true)
+          onCompleteRef.current()
+        }
+        return next
+      })
+    }, TICK_MS)
+
+    return () => clearInterval(id)
+  }, [isNew, text, done])
+
+  if (done) {
+    // Render with highlighted terms once typewriter is complete
+    return <>{renderTextWithHighlights(text, highlight)}</>
+  }
+
+  // During typing: plain sliced text + blinking cursor
+  return (
+    <>
+      {text.slice(0, length)}
+      <span className="inline-block w-[2px] h-[11px] bg-green-400 ml-[1px] align-middle animate-blink" />
+    </>
+  )
+}
+
 // ─── Message item ─────────────────────────────────────────────────────────────
 
 interface MessageItemProps {
@@ -72,15 +133,18 @@ interface MessageItemProps {
 
 function MessageItem({ message, isFirst }: MessageItemProps) {
   const config = ROLE_CONFIG[message.role]
+  const isNew  = !typedMessageIds.has(message.id)
 
   return (
     <div
       className={cn(
         "pb-3 mb-3",
         !isFirst && "border-t border-white/[0.03] pt-3",
-        "animate-slide-in"
+        // Container fades in immediately — text types within it
+        isNew ? "animate-msg-in" : "opacity-100"
       )}
     >
+      {/* Badge + timestamp */}
       <div className="flex items-center gap-2 mb-1">
         <span
           className={cn(
@@ -92,9 +156,18 @@ function MessageItem({ message, isFirst }: MessageItemProps) {
         </span>
         <span className="font-mono text-[10px] text-zinc-600">{message.timestamp}</span>
       </div>
-      <p className={cn("font-mono text-[10px] mb-1", config.textClass)}>{config.label}</p>
+
+      {/* Role name */}
+      <p className={cn("font-mono text-[10px] mb-1.5", config.textClass)}>{config.label}</p>
+
+      {/* Body — typewriter for new messages */}
       <p className="font-sans text-xs text-zinc-300 leading-relaxed">
-        {renderTextWithHighlights(message.text, message.highlight)}
+        <TypewriterText
+          text={message.text}
+          highlight={message.highlight}
+          isNew={isNew}
+          onComplete={() => typedMessageIds.add(message.id)}
+        />
       </p>
     </div>
   )
@@ -104,8 +177,9 @@ function MessageItem({ message, isFirst }: MessageItemProps) {
 
 export function IncidentChat() {
   const chatMessages = useSimulationStore((s) => s.chatMessages)
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const scrollRef    = useRef<HTMLDivElement>(null)
 
+  // Auto-scroll on new messages
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
@@ -139,12 +213,20 @@ export function IncidentChat() {
       </div>
 
       <style>{`
-        @keyframes slideIn {
-          from { opacity: 0; transform: translateY(8px); }
+        @keyframes msgIn {
+          from { opacity: 0; transform: translateY(6px); }
           to   { opacity: 1; transform: translateY(0); }
         }
-        .animate-slide-in {
-          animation: slideIn 220ms ease-out both;
+        .animate-msg-in {
+          animation: msgIn 200ms ease-out both;
+        }
+
+        @keyframes blink {
+          0%, 100% { opacity: 1; }
+          50%       { opacity: 0; }
+        }
+        .animate-blink {
+          animation: blink 600ms step-end infinite;
         }
       `}</style>
     </div>
