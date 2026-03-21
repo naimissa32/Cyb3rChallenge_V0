@@ -1,0 +1,285 @@
+"use client"
+
+import { useState, useRef, useEffect, type KeyboardEvent } from "react"
+
+import { cn } from "@/lib/utils"
+import { useSimulationStore } from "@/store/simulation-store"
+import type { Artifact, ChatRole, TerminalEntry } from "@/types/simulation"
+
+// ─── Tab types ────────────────────────────────────────────────────────────────
+
+type TabId = "logs" | "terminal" | "policies" | "timeline"
+
+interface Tab {
+  id: TabId
+  label: string
+}
+
+const TABS: Tab[] = [
+  { id: "logs", label: "Logs" },
+  { id: "terminal", label: "Terminal" },
+  { id: "policies", label: "Policies" },
+  { id: "timeline", label: "Timeline" },
+]
+
+// ─── Logs tab ─────────────────────────────────────────────────────────────────
+
+function colorForLogLine(line: string): string {
+  if (/🔴|CRIT/i.test(line)) return "text-red-400"
+  if (/ANOMALY|WARN|⚠/i.test(line)) return "text-amber-400"
+  return "text-zinc-500"
+}
+
+function LogsTab() {
+  const scenario = useSimulationStore((s) => s.scenario)
+  const visibleArtifactIds = useSimulationStore((s) => s.visibleArtifactIds)
+
+  const artifacts: Artifact[] = scenario?.artifacts ?? []
+  const visible = artifacts.filter(
+    (a) => a.kind === "cloudtrail" && visibleArtifactIds.has(a.id)
+  )
+
+  if (visible.length === 0) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <p className="font-mono text-[10px] text-zinc-600">
+          — Investigá el incidente para revelar logs —
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex-1 overflow-y-auto px-4 py-3 min-h-0">
+      {visible.map((artifact) => (
+        <div key={artifact.id} className="mb-4">
+          {artifact.content.split("\n").map((line, i) => (
+            <div key={i} className={cn("font-mono text-xs leading-5", colorForLogLine(line))}>
+              {line || "\u00A0"}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ─── Terminal tab ─────────────────────────────────────────────────────────────
+
+function terminalEntryClass(entry: TerminalEntry): string {
+  switch (entry.kind) {
+    case "command":   return "text-green-400"
+    case "output":    return "text-zinc-400"
+    case "warn":      return "text-amber-400"
+    case "error":     return "text-red-400"
+    case "system":    return "text-zinc-600 italic text-[10px]"
+    case "highlight": return "text-green-300"
+    case "blank":     return ""
+    default:          return "text-zinc-400"
+  }
+}
+
+function TerminalTab() {
+  const terminalHistory = useSimulationStore((s) => s.terminalHistory)
+  const executeCommand = useSimulationStore((s) => s.executeCommand)
+
+  const [inputValue, setInputValue] = useState("")
+  const outputRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (outputRef.current) {
+      outputRef.current.scrollTop = outputRef.current.scrollHeight
+    }
+  }, [terminalHistory])
+
+  function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
+      const trimmed = inputValue.trim()
+      if (trimmed) {
+        executeCommand(trimmed)
+        setInputValue("")
+      }
+    }
+  }
+
+  return (
+    <div className="flex-1 flex flex-col min-h-0 bg-[#040406]">
+      {/* Output */}
+      <div ref={outputRef} className="flex-1 overflow-y-auto px-4 py-3 min-h-0">
+        {terminalHistory.map((entry, i) => {
+          if (entry.kind === "blank") {
+            return <div key={i} className="h-2" />
+          }
+          return (
+            <div key={i} className={cn("font-mono text-xs leading-5", terminalEntryClass(entry))}>
+              {entry.kind === "command" ? (
+                <>
+                  <span className="text-green-500 select-none">cyb3r@incident:~$ </span>
+                  {entry.text}
+                </>
+              ) : (
+                entry.text
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Input row */}
+      <div
+        className="flex items-center gap-0 px-4 py-2 border-t border-white/5 flex-shrink-0"
+        onClick={() => inputRef.current?.focus()}
+      >
+        <span className="font-mono text-xs text-green-500 select-none flex-shrink-0">
+          cyb3r@incident:~$&nbsp;
+        </span>
+        <input
+          ref={inputRef}
+          type="text"
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          className="flex-1 bg-transparent font-mono text-xs text-zinc-200 outline-none caret-green-400"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-label="Terminal input"
+        />
+      </div>
+    </div>
+  )
+}
+
+// ─── Policies tab ─────────────────────────────────────────────────────────────
+
+function colorForPolicyLine(line: string): string {
+  if (/MISCONFIGURATION/i.test(line)) return "text-red-400"
+  if (/⚠/.test(line)) return "text-amber-400"
+  return "text-zinc-400"
+}
+
+function PoliciesTab() {
+  const scenario = useSimulationStore((s) => s.scenario)
+  const visibleArtifactIds = useSimulationStore((s) => s.visibleArtifactIds)
+
+  const artifacts: Artifact[] = scenario?.artifacts ?? []
+  const visible = artifacts.filter(
+    (a) => a.kind === "trust-policy" && visibleArtifactIds.has(a.id)
+  )
+
+  if (visible.length === 0) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <p className="font-mono text-[10px] text-zinc-600">
+          — Sin policies visibles aún —
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex-1 overflow-y-auto px-4 py-3 min-h-0 flex flex-col gap-4">
+      {visible.map((artifact) => (
+        <div key={artifact.id} className="rounded border border-white/5 bg-[#0a0a0c] p-3">
+          <p className="font-mono text-[10px] text-zinc-400 mb-2 pb-2 border-b border-white/5">
+            {artifact.title}
+          </p>
+          <div>
+            {artifact.content.split("\n").map((line, i) => (
+              <div
+                key={i}
+                className={cn("font-mono text-[11px] leading-5", colorForPolicyLine(line))}
+              >
+                {line || "\u00A0"}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ─── Timeline tab ─────────────────────────────────────────────────────────────
+
+const ROLE_DOT_CLASS: Record<ChatRole, string> = {
+  "security-lead": "bg-green-500",
+  "iam-team":      "bg-blue-400",
+  "cloud-ops":     "bg-amber-400",
+  "threat-intel":  "bg-red-400",
+}
+
+function TimelineTab() {
+  const chatMessages = useSimulationStore((s) => s.chatMessages)
+
+  if (chatMessages.length === 0) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <p className="font-mono text-[10px] text-zinc-600">— Sin eventos aún —</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex-1 overflow-y-auto px-4 py-3 min-h-0">
+      <div className="relative border-l border-white/5 ml-3 flex flex-col gap-3">
+        {chatMessages.map((msg) => (
+          <div key={msg.id} className="relative pl-5">
+            {/* Dot on the timeline line */}
+            <span
+              className={cn(
+                "absolute -left-[5px] top-1 w-2.5 h-2.5 rounded-full border border-[#060608]",
+                ROLE_DOT_CLASS[msg.role]
+              )}
+            />
+            <div className="flex items-baseline gap-2">
+              <span className="font-mono text-[10px] text-zinc-600 flex-shrink-0">
+                {msg.timestamp}
+              </span>
+              <span className="font-mono text-[11px] text-zinc-300 leading-relaxed">
+                {msg.text}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ─── Main component ───────────────────────────────────────────────────────────
+
+export function WorkspaceTabs() {
+  const [activeTab, setActiveTab] = useState<TabId>("logs")
+
+  return (
+    <div className="h-full w-full flex flex-col border-t border-white/5 bg-[#080810]">
+      {/* Tab bar */}
+      <div className="flex items-center border-b border-white/5 flex-shrink-0 px-2">
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              "px-4 py-2 font-mono text-[10px] tracking-wider transition-colors duration-200",
+              activeTab === tab.id
+                ? "text-green-400 border-b-2 border-green-500 bg-white/[0.02]"
+                : "text-zinc-500 hover:text-zinc-300 border-b-2 border-transparent"
+            )}
+          >
+            {tab.label.toUpperCase()}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      <div className="flex-1 flex flex-col min-h-0">
+        {activeTab === "logs"      && <LogsTab />}
+        {activeTab === "terminal"  && <TerminalTab />}
+        {activeTab === "policies"  && <PoliciesTab />}
+        {activeTab === "timeline"  && <TimelineTab />}
+      </div>
+    </div>
+  )
+}

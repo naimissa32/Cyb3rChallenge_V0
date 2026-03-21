@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberChallenge B1 — Prototype</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #080808;
+    --bg2: #0d0d0d;
+    --bg3: #111111;
+    --border: #1f1f1f;
+    --border2: #2a2a2a;
+    --green: #22c55e;
+    --green-dim: rgba(34,197,94,0.12);
+    --green-glow: rgba(34,197,94,0.25);
+    --red: #ef4444;
+    --red-dim: rgba(239,68,68,0.12);
+    --amber: #f59e0b;
+    --amber-dim: rgba(245,158,11,0.12);
+    --blue: #3b82f6;
+    --blue-dim: rgba(59,130,246,0.12);
+    --zinc: #52525b;
+    --zinc-light: #71717a;
+    --text: #f4f4f5;
+    --text-dim: #71717a;
+    --text-muted: #3f3f46;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13px; overflow: hidden; height: 100vh; }
+
+  /* ===================== NAVIGATION ===================== */
+  .nav-demo {
+    position: fixed; top: 0; right: 0; z-index: 9999;
+    display: flex; gap: 2px; padding: 8px;
+    background: rgba(0,0,0,0.8); border-bottom-left-radius: 8px;
+    border: 1px solid var(--border); border-top: none; border-right: none;
+  }
+  .nav-demo button {
+    padding: 4px 10px; border-radius: 4px; font-size: 10px; font-family: var(--mono);
+    cursor: pointer; border: 1px solid var(--border); background: var(--bg2);
+    color: var(--text-dim); transition: all 0.15s;
+  }
+  .nav-demo button.active { background: var(--green-dim); color: var(--green); border-color: var(--green); }
+  .nav-demo button:hover { color: var(--text); border-color: var(--border2); }
+
+  /* ===================== SCREENS ===================== */
+  .screen { display: none; height: 100vh; width: 100vw; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* ===================== BRIEF SCREEN ===================== */
+  #screen-brief {
+    align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, #0d1a0d 0%, #080808 70%);
+  }
+  .brief-container {
+    width: 580px; border: 1px solid var(--border2);
+    background: var(--bg2); border-radius: 2px;
+    overflow: hidden; box-shadow: 0 0 60px rgba(34,197,94,0.05);
+  }
+  .brief-header {
+    padding: 12px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+    background: var(--bg3);
+  }
+  .brief-header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+  .brief-header .dot:nth-child(2) { background: var(--amber); }
+  .brief-header .dot:nth-child(3) { background: var(--green); }
+  .brief-header span { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin-left: 8px; }
+  .brief-body { padding: 36px 40px; }
+  .brief-tag {
+    display: inline-block; font-family: var(--mono); font-size: 10px;
+    color: var(--red); border: 1px solid var(--red); padding: 2px 8px;
+    border-radius: 2px; margin-bottom: 20px; letter-spacing: 2px;
+    background: var(--red-dim);
+  }
+  .brief-id { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin-bottom: 8px; letter-spacing: 1px; }
+  .brief-title { font-family: var(--mono); font-size: 22px; color: var(--text); font-weight: 700; margin-bottom: 4px; line-height: 1.3; }
+  .brief-subtitle { font-family: var(--mono); font-size: 13px; color: var(--green); margin-bottom: 28px; }
+  .brief-stats { display: flex; gap: 24px; margin-bottom: 28px; }
+  .brief-stat { display: flex; flex-direction: column; gap: 4px; }
+  .brief-stat-label { font-family: var(--mono); font-size: 9px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
+  .brief-stat-value { font-family: var(--mono); font-size: 12px; color: var(--text); }
+  .brief-stat-bar { display: flex; gap: 3px; margin-top: 2px; }
+  .brief-stat-bar .seg { width: 14px; height: 4px; border-radius: 1px; background: var(--border2); }
+  .brief-stat-bar .seg.fill { background: var(--amber); }
+  .brief-stat-bar .seg.fill.red { background: var(--red); }
+  .brief-divider { border: none; border-top: 1px solid var(--border); margin-bottom: 24px; }
+  .brief-narrative {
+    font-size: 13px; color: #a1a1aa; line-height: 1.7;
+    border-left: 2px solid var(--border2); padding-left: 16px;
+    margin-bottom: 32px; font-style: italic;
+  }
+  .brief-objective-label { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px; }
+  .brief-objectives { list-style: none; margin-bottom: 32px; }
+  .brief-objectives li {
+    font-family: var(--mono); font-size: 12px; color: var(--text-dim);
+    padding: 5px 0; display: flex; align-items: flex-start; gap: 8px;
+  }
+  .brief-objectives li::before { content: '›'; color: var(--green); flex-shrink: 0; }
+  .btn-start {
+    width: 100%; padding: 14px; background: transparent;
+    border: 1px solid var(--green); border-radius: 2px;
+    font-family: var(--mono); font-size: 13px; color: var(--green);
+    cursor: pointer; letter-spacing: 2px; transition: all 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .btn-start:hover { background: var(--green-dim); box-shadow: 0 0 20px var(--green-glow); }
+  .brief-footer { padding: 12px 20px; border-top: 1px solid var(--border); background: var(--bg3); display: flex; justify-content: space-between; align-items: center; }
+  .brief-footer span { font-family: var(--mono); font-size: 10px; color: var(--text-muted); }
+
+  /* ===================== GAME SCREEN ===================== */
+  #screen-game { flex-direction: column; }
+
+  /* TOP BAR */
+  .topbar {
+    height: 48px; min-height: 48px;
+    background: var(--bg2); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 16px; gap: 0;
+    flex-shrink: 0;
+  }
+  .topbar-brand { display: flex; align-items: center; gap: 8px; padding-right: 16px; border-right: 1px solid var(--border); }
+  .topbar-brand span { font-family: var(--mono); font-size: 11px; color: var(--green); letter-spacing: 1px; }
+  .topbar-title { padding: 0 16px; border-right: 1px solid var(--border); }
+  .topbar-title span { font-family: var(--mono); font-size: 11px; color: var(--text); }
+  .topbar-stage { padding: 0 16px; display: flex; align-items: center; gap: 8px; border-right: 1px solid var(--border); }
+  .stage-badge {
+    padding: 2px 8px; border-radius: 2px; font-family: var(--mono);
+    font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
+  }
+  .stage-badge.alert { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }
+  .stage-badge.investigation { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(59,130,246,0.3); }
+  .stage-badge.containment { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
+  .topbar-timer { padding: 0 16px; border-right: 1px solid var(--border); display: flex; align-items: center; gap: 6px; }
+  .topbar-timer span { font-family: var(--mono); font-size: 12px; color: var(--amber); }
+  .topbar-threat { padding: 0 16px; border-right: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .threat-label { font-family: var(--mono); font-size: 9px; color: var(--text-dim); letter-spacing: 1px; }
+  .threat-value { font-family: var(--mono); font-size: 11px; }
+  .threat-value.critical { color: var(--red); }
+  .threat-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .topbar-score { padding: 0 16px; display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .score-label { font-family: var(--mono); font-size: 9px; color: var(--text-dim); letter-spacing: 1px; }
+  .score-value { font-family: var(--mono); font-size: 13px; color: var(--green); font-weight: 700; }
+
+  /* MAIN AREA */
+  .game-main {
+    flex: 1; display: flex; overflow: hidden; min-height: 0;
+  }
+
+  /* PANELS */
+  .panel-left {
+    width: 260px; min-width: 260px; border-right: 1px solid var(--border);
+    background: var(--bg2); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .panel-center {
+    flex: 1; background: var(--bg); display: flex; flex-direction: column;
+    position: relative; overflow: hidden;
+  }
+  .panel-right {
+    width: 260px; min-width: 260px; border-left: 1px solid var(--border);
+    background: var(--bg2); display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg3); flex-shrink: 0;
+  }
+  .panel-header h3 { font-family: var(--mono); font-size: 9px; color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase; }
+  .panel-header .badge-live {
+    font-family: var(--mono); font-size: 9px; color: var(--green);
+    display: flex; align-items: center; gap: 4px;
+  }
+  .panel-header .badge-live::before { content: ''; display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; }
+  .panel-scroll { flex: 1; overflow-y: auto; padding: 12px; }
+  .panel-scroll::-webkit-scrollbar { width: 3px; }
+  .panel-scroll::-webkit-scrollbar-track { background: transparent; }
+  .panel-scroll::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* CHAT */
+  .chat-message { margin-bottom: 14px; }
+  .chat-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .chat-role {
+    font-family: var(--mono); font-size: 9px; padding: 1px 6px;
+    border-radius: 2px; letter-spacing: 0.5px; font-weight: 700;
+  }
+  .role-sl { background: var(--green-dim); color: var(--green); }
+  .role-iam { background: var(--blue-dim); color: var(--blue); }
+  .role-co { background: var(--amber-dim); color: var(--amber); }
+  .role-ti { background: var(--red-dim); color: var(--red); }
+  .chat-time { font-family: var(--mono); font-size: 9px; color: var(--text-muted); }
+  .chat-text { font-size: 12px; color: #a1a1aa; line-height: 1.55; }
+  .chat-text .highlight { color: var(--amber); font-family: var(--mono); font-size: 11px; }
+  .chat-new { animation: fadeInUp 0.3s ease; }
+  @keyframes fadeInUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+  /* GRAPH */
+  .graph-area { flex: 1; position: relative; overflow: hidden; }
+  .graph-bg {
+    position: absolute; inset: 0;
+    background-image: radial-gradient(circle, #1c1c1c 1px, transparent 1px);
+    background-size: 28px 28px;
+    opacity: 0.5;
+  }
+  .graph-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+  }
+  .node-group { cursor: pointer; }
+  .node-rect { rx: 4; transition: all 0.3s; }
+  .node-rect.compromised { fill: rgba(239,68,68,0.1); stroke: #ef4444; stroke-width: 1.5; }
+  .node-rect.suspicious { fill: rgba(245,158,11,0.1); stroke: #f59e0b; stroke-width: 1.5; }
+  .node-rect.hidden { fill: rgba(24,24,27,0.8); stroke: #27272a; stroke-width: 1; }
+  .node-rect.contained { fill: rgba(34,197,94,0.1); stroke: #22c55e; stroke-width: 1.5; }
+  .node-rect.discovered { fill: rgba(59,130,246,0.1); stroke: #3b82f6; stroke-width: 1.5; }
+  .node-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: #f4f4f5; }
+  .node-label.hidden-label { fill: #3f3f46; }
+  .node-icon { font-size: 12px; }
+  .node-state { font-family: monospace; font-size: 8px; letter-spacing: 1px; }
+  .state-compromised { fill: #ef4444; }
+  .state-suspicious { fill: #f59e0b; }
+  .state-hidden { fill: #3f3f46; }
+  .state-contained { fill: #22c55e; }
+  .state-discovered { fill: #3b82f6; }
+  .edge-path { fill: none; stroke-width: 1.5; }
+  .edge-active { stroke: #ef4444; stroke-dasharray: 6,3; animation: dash 1.5s linear infinite; }
+  .edge-normal { stroke: #3f3f46; stroke-dasharray: none; }
+  .edge-discovered { stroke: #f59e0b; }
+  @keyframes dash { to { stroke-dashoffset: -18; } }
+  .edge-label { font-family: monospace; font-size: 8px; fill: #52525b; }
+  .graph-legend {
+    position: absolute; bottom: 12px; left: 12px;
+    background: rgba(13,13,13,0.9); border: 1px solid var(--border);
+    border-radius: 4px; padding: 8px 12px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 9px; color: var(--text-dim); }
+  .legend-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .graph-hint {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(13,13,13,0.9); border: 1px solid var(--border);
+    border-radius: 4px; padding: 5px 12px;
+    font-family: var(--mono); font-size: 10px; color: var(--text-dim);
+  }
+
+  /* ACTIONS */
+  .objective-box { margin-bottom: 14px; }
+  .objective-label { font-family: var(--mono); font-size: 9px; color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+  .objective-text { font-size: 12px; color: var(--text); line-height: 1.55; }
+
+  .actions-label { font-family: var(--mono); font-size: 9px; color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 8px; }
+  .action-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 8px 10px; border-radius: 3px; margin-bottom: 4px;
+    border: 1px solid transparent; cursor: pointer; transition: all 0.15s;
+  }
+  .action-item.available { border-color: rgba(34,197,94,0.2); }
+  .action-item.available:hover { background: var(--green-dim); border-color: rgba(34,197,94,0.4); }
+  .action-item.recommended { border-color: rgba(34,197,94,0.5); background: var(--green-dim); }
+  .action-item.locked { border-color: var(--border); opacity: 0.4; cursor: not-allowed; }
+  .action-item.executed { border-color: var(--border); opacity: 0.35; }
+  .action-icon { font-size: 10px; margin-top: 1px; flex-shrink: 0; }
+  .action-icon.green { color: var(--green); }
+  .action-icon.zinc { color: var(--zinc); }
+  .action-icon.gold { color: var(--amber); }
+  .action-name { font-family: var(--mono); font-size: 11px; color: var(--text); }
+  .action-name.executed { text-decoration: line-through; color: var(--text-dim); }
+  .action-desc { font-size: 10px; color: var(--text-dim); line-height: 1.4; margin-top: 2px; }
+  .action-badge {
+    font-family: var(--mono); font-size: 8px; padding: 1px 5px;
+    border-radius: 2px; margin-top: 3px; display: inline-block;
+  }
+  .badge-rec { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
+  .badge-lock { background: var(--bg3); color: var(--text-muted); border: 1px solid var(--border); }
+
+  /* WORKSPACE */
+  .workspace {
+    height: 200px; min-height: 200px; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0; background: var(--bg2);
+  }
+  .workspace-tabs {
+    display: flex; border-bottom: 1px solid var(--border); background: var(--bg3);
+  }
+  .ws-tab {
+    padding: 8px 16px; font-family: var(--mono); font-size: 10px;
+    color: var(--text-dim); cursor: pointer; border-right: 1px solid var(--border);
+    border-bottom: 2px solid transparent; transition: all 0.15s; letter-spacing: 0.5px;
+  }
+  .ws-tab:hover { color: var(--text); }
+  .ws-tab.active { color: var(--green); border-bottom-color: var(--green); background: var(--bg2); }
+  .ws-content { flex: 1; overflow: hidden; }
+  .ws-panel { display: none; height: 100%; overflow-y: auto; padding: 10px 14px; }
+  .ws-panel.active { display: block; }
+  .ws-panel::-webkit-scrollbar { width: 3px; }
+  .ws-panel::-webkit-scrollbar-thumb { background: var(--border2); }
+
+  /* LOGS */
+  .log-entry { font-family: var(--mono); font-size: 11px; margin-bottom: 8px; line-height: 1.6; }
+  .log-ts { color: var(--text-muted); }
+  .log-event { color: var(--text-dim); }
+  .log-value { color: var(--text); }
+  .log-warn { color: var(--amber); }
+  .log-critical { color: var(--red); }
+  .log-tag {
+    display: inline-block; font-size: 9px; padding: 0 5px;
+    border-radius: 2px; margin-left: 4px; vertical-align: middle;
+  }
+  .tag-warn { background: var(--amber-dim); color: var(--amber); }
+  .tag-critical { background: var(--red-dim); color: var(--red); }
+  .tag-ok { background: var(--green-dim); color: var(--green); }
+
+  /* TERMINAL */
+  .terminal-body { font-family: var(--mono); font-size: 11px; background: #040404; height: 100%; display: flex; flex-direction: column; }
+  .terminal-output { flex: 1; overflow-y: auto; padding: 10px 14px; color: #a1a1aa; }
+  .terminal-output::-webkit-scrollbar { width: 3px; }
+  .terminal-output::-webkit-scrollbar-thumb { background: var(--border2); }
+  .term-line { line-height: 1.7; }
+  .term-cmd { color: var(--green); }
+  .term-prompt { color: var(--green); }
+  .term-output { color: #a1a1aa; padding-left: 2px; }
+  .term-warn { color: var(--amber); }
+  .term-error { color: var(--red); }
+  .term-key { color: var(--blue); }
+  .term-blank { height: 6px; }
+  .terminal-input-row {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 14px; border-top: 1px solid var(--border);
+    background: #040404;
+  }
+  .terminal-prompt { font-family: var(--mono); font-size: 11px; color: var(--green); white-space: nowrap; }
+  .terminal-input {
+    flex: 1; background: transparent; border: none; outline: none;
+    font-family: var(--mono); font-size: 11px; color: var(--green); caret-color: var(--green);
+  }
+
+  /* ===================== DEBRIEF SCREEN ===================== */
+  #screen-debrief {
+    background: radial-gradient(ellipse at top, #0a1a0a 0%, #080808 60%);
+    overflow-y: auto;
+  }
+  .debrief-wrap { max-width: 900px; margin: 0 auto; padding: 40px 24px; }
+  .debrief-topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 32px;
+  }
+  .debrief-topbar-left { display: flex; align-items: center; gap: 12px; }
+  .debrief-id { font-family: var(--mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
+  .debrief-result-badge {
+    font-family: var(--mono); font-size: 12px; padding: 4px 12px;
+    border-radius: 2px; letter-spacing: 1px;
+  }
+  .result-contained { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34,197,94,0.4); }
+  .result-failed { background: var(--red-dim); color: var(--red); border: 1px solid rgba(239,68,68,0.4); }
+  .debrief-score-block { text-align: right; }
+  .debrief-score-label { font-family: var(--mono); font-size: 9px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
+  .debrief-score-value { font-family: var(--mono); font-size: 28px; color: var(--green); font-weight: 700; }
+  .debrief-score-max { font-family: var(--mono); font-size: 14px; color: var(--text-dim); }
+
+  .debrief-section { margin-bottom: 28px; }
+  .debrief-section-title {
+    font-family: var(--mono); font-size: 10px; color: var(--text-dim);
+    letter-spacing: 2px; text-transform: uppercase;
+    margin-bottom: 14px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* ATTACK PATH */
+  .attack-path-svg { width: 100%; height: 80px; }
+  .path-node rect { rx: 4; }
+  .path-node.attacker rect { fill: rgba(239,68,68,0.15); stroke: #ef4444; stroke-width: 1.5; }
+  .path-node.compromised rect { fill: rgba(239,68,68,0.1); stroke: #ef4444; stroke-width: 1; }
+  .path-node.contained rect { fill: rgba(34,197,94,0.1); stroke: #22c55e; stroke-width: 1; }
+  .path-node.blocked rect { fill: rgba(24,24,27,0.8); stroke: #27272a; stroke-width: 1; }
+  .path-node text { font-family: monospace; font-size: 9px; fill: #a1a1aa; }
+  .path-arrow { stroke: #ef4444; stroke-width: 1.5; fill: none; stroke-dasharray: 5,3; }
+  .path-arrow-blocked { stroke: #3f3f46; stroke-width: 1.5; fill: none; stroke-dasharray: 3,3; }
+
+  /* SCORE GRID */
+  .score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .score-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 4px; padding: 14px 16px;
+  }
+  .score-card-label { font-family: var(--mono); font-size: 9px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+  .score-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .score-item:last-child { border-bottom: none; }
+  .score-item-name { font-size: 12px; color: var(--text-dim); }
+  .score-item-pts { font-family: var(--mono); font-size: 12px; font-weight: 700; }
+  .pts-pos { color: var(--green); }
+  .pts-neg { color: var(--red); }
+
+  /* WELLS/MISTAKES */
+  .review-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .review-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 4px; padding: 14px 16px;
+  }
+  .review-card-title { font-family: var(--mono); font-size: 10px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .review-card-title.good { color: var(--green); }
+  .review-card-title.bad { color: var(--red); }
+  .review-item { display: flex; gap: 8px; align-items: flex-start; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .review-item:last-child { border-bottom: none; }
+  .review-item-icon { font-size: 11px; margin-top: 1px; flex-shrink: 0; }
+  .review-item-text { font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+
+  /* LEARNING */
+  .learning-items { display: flex; flex-direction: column; gap: 10px; }
+  .learning-item {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-left: 3px solid var(--green); border-radius: 4px; padding: 12px 16px;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .learning-num { font-family: var(--mono); font-size: 11px; color: var(--green); flex-shrink: 0; margin-top: 1px; }
+  .learning-text strong { display: block; font-family: var(--mono); font-size: 11px; color: var(--text); margin-bottom: 4px; }
+  .learning-text p { font-size: 12px; color: var(--text-dim); line-height: 1.55; }
+
+  /* DEBRIEF ACTIONS */
+  .debrief-actions { display: flex; gap: 12px; margin-top: 8px; }
+  .btn-replay {
+    flex: 1; padding: 12px; background: transparent;
+    border: 1px solid var(--green); border-radius: 2px;
+    font-family: var(--mono); font-size: 12px; color: var(--green);
+    cursor: pointer; letter-spacing: 1px; transition: all 0.2s;
+  }
+  .btn-replay:hover { background: var(--green-dim); }
+  .btn-next {
+    flex: 1; padding: 12px; background: var(--green-dim);
+    border: 1px solid rgba(34,197,94,0.4); border-radius: 2px;
+    font-family: var(--mono); font-size: 12px; color: var(--green);
+    cursor: pointer; letter-spacing: 1px; transition: all 0.2s;
+  }
+  .btn-next:hover { background: rgba(34,197,94,0.2); }
+
+  /* TIMELINE */
+  .timeline-item { display: flex; gap: 10px; margin-bottom: 10px; align-items: flex-start; }
+  .timeline-ts { font-family: var(--mono); font-size: 10px; color: var(--text-muted); flex-shrink: 0; width: 60px; }
+  .timeline-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+  .timeline-text { font-size: 11px; color: var(--text-dim); line-height: 1.5; }
+  .timeline-text .action { color: var(--green); font-family: var(--mono); font-size: 10px; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<div class="nav-demo">
+  <button class="active" onclick="showScreen('brief')">① Brief</button>
+  <button onclick="showScreen('game')">② Gameplay</button>
+  <button onclick="showScreen('debrief')">③ Debrief</button>
+</div>
+
+<!-- ====================================================== -->
+<!--  SCREEN 1: BRIEF                                       -->
+<!-- ====================================================== -->
+<div id="screen-brief" class="screen active">
+  <div class="brief-container">
+    <div class="brief-header">
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      <span>incident-report-viewer — IR-2024-0147.md</span>
+    </div>
+    <div class="brief-body">
+      <div class="brief-tag">⚠ INCIDENT ACTIVE</div>
+      <div class="brief-id">IR-2024-0147 · AWS · IAM · LATERAL MOVEMENT</div>
+      <div class="brief-title">AWS IAM Compromise</div>
+      <div class="brief-subtitle">— Lateral Movement &amp; Privilege Escalation</div>
+
+      <div class="brief-stats">
+        <div class="brief-stat">
+          <span class="brief-stat-label">Difficulty</span>
+          <span class="brief-stat-value">MEDIUM</span>
+          <div class="brief-stat-bar">
+            <div class="seg fill red"></div><div class="seg fill red"></div><div class="seg fill red"></div>
+            <div class="seg"></div><div class="seg"></div>
+          </div>
+        </div>
+        <div class="brief-stat">
+          <span class="brief-stat-label">Est. Duration</span>
+          <span class="brief-stat-value">15–20 min</span>
+        </div>
+        <div class="brief-stat">
+          <span class="brief-stat-label">Threat Level</span>
+          <span class="brief-stat-value" style="color:var(--red)">CRITICAL</span>
+        </div>
+        <div class="brief-stat">
+          <span class="brief-stat-label">Category</span>
+          <span class="brief-stat-value">IAM · Cloud</span>
+        </div>
+      </div>
+
+      <hr class="brief-divider">
+
+      <div class="brief-narrative">
+        "Se detectó actividad sospechosa en una service account de AWS.
+        Secuencias anómalas de AssumeRole desde una IP externa sugieren
+        compromiso activo. El atacante está moviéndose lateralmente.
+        Contené el acceso antes de que alcance los buckets de producción."
+      </div>
+
+      <div class="brief-objective-label">Tus objetivos</div>
+      <ul class="brief-objectives">
+        <li>Identificar la identidad comprometida y el vector de acceso</li>
+        <li>Trazar el camino lateral del atacante en el entorno AWS</li>
+        <li>Detectar la escalada de privilegios vía trust policy</li>
+        <li>Contener el acceso antes de que el atacante llegue a S3</li>
+        <li>Preservar evidencia para análisis forense</li>
+      </ul>
+
+      <button class="btn-start" onclick="showScreen('game')">
+        [ INICIAR SIMULACIÓN ]
+      </button>
+    </div>
+    <div class="brief-footer">
+      <span>Pattern: iam_lateral_movement · v1.0</span>
+      <span>CyberChallenge B1</span>
+    </div>
+  </div>
+</div>
+
+<!-- ====================================================== -->
+<!--  SCREEN 2: GAMEPLAY                                    -->
+<!-- ====================================================== -->
+<div id="screen-game" class="screen">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-brand">
+      <span>◈ CYB3R</span>
+    </div>
+    <div class="topbar-title">
+      <span>AWS IAM Compromise — Lateral Movement</span>
+    </div>
+    <div class="topbar-stage">
+      <span style="font-family:var(--mono);font-size:9px;color:var(--text-dim);letter-spacing:1px">STAGE</span>
+      <span class="stage-badge alert">Alert</span>
+    </div>
+    <div class="topbar-timer">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="5" stroke="#f59e0b" stroke-width="1"/><path d="M6 3v3.5l2 1.5" stroke="#f59e0b" stroke-width="1" stroke-linecap="round"/></svg>
+      <span>14:32</span>
+    </div>
+    <div class="topbar-threat">
+      <div class="threat-dot"></div>
+      <span class="threat-label">THREAT</span>
+      <span class="threat-value critical">CRITICAL</span>
+    </div>
+    <div class="topbar-score">
+      <span class="score-label">SCORE</span>
+      <span class="score-value">240 pts</span>
+    </div>
+  </div>
+
+  <!-- MAIN 3-PANEL AREA -->
+  <div class="game-main">
+
+    <!-- LEFT: INCIDENT CHAT -->
+    <div class="panel-left">
+      <div class="panel-header">
+        <h3>Incident Feed</h3>
+        <span class="badge-live">live</span>
+      </div>
+      <div class="panel-scroll">
+        <div class="chat-message">
+          <div class="chat-meta">
+            <span class="chat-role role-sl">Security Lead</span>
+            <span class="chat-time">03:47 UTC</span>
+          </div>
+          <div class="chat-text">
+            Actividad anómala detectada en
+            <span class="highlight">AKIA4EXAMPLE3KEY7</span>.
+            Múltiples llamadas AssumeRole desde
+            <span class="highlight">172.16.0.1</span>
+            — IP fuera de baseline.
+          </div>
+        </div>
+
+        <div class="chat-message">
+          <div class="chat-meta">
+            <span class="chat-role role-iam">IAM Team</span>
+            <span class="chat-time">03:48 UTC</span>
+          </div>
+          <div class="chat-text">
+            Confirmado. El patrón de requests no coincide
+            con el comportamiento histórico de la service account.
+            La key fue usada para asumir
+            <span class="highlight">app-server-role</span>.
+          </div>
+        </div>
+
+        <div class="chat-message">
+          <div class="chat-meta">
+            <span class="chat-role role-co">Cloud Ops</span>
+            <span class="chat-time">03:49 UTC</span>
+          </div>
+          <div class="chat-text">
+            Veo actividad en EC2 correlacionada con esa IP.
+            Puede haber un pivot a instancias de cómputo.
+            Recomienden acción.
+          </div>
+        </div>
+
+        <div class="chat-message chat-new">
+          <div class="chat-meta">
+            <span class="chat-role role-ti">Threat Intel</span>
+            <span class="chat-time">03:51 UTC</span>
+          </div>
+          <div class="chat-text">
+            La IP <span class="highlight">172.16.0.1</span>
+            no está en listas de bloqueo pero el patrón es
+            consistente con TTPs de grupos APT que explotan
+            credenciales expuestas en repos públicos.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER: ATTACK GRAPH -->
+    <div class="panel-center">
+      <div class="graph-area">
+        <div class="graph-bg"></div>
+        <div class="graph-hint">Hacé click en un nodo para inspeccionar · Usá el terminal para investigar</div>
+        <svg class="graph-svg" viewBox="0 0 700 340">
+          <!-- EDGES -->
+          <!-- attacker → iam -->
+          <path class="edge-path edge-active" d="M 195 80 L 300 80" marker-end="url(#arrow-red)"/>
+          <text class="edge-label" x="235" y="73">credential leak</text>
+          <!-- iam → ec2 (hidden) -->
+          <path class="edge-path edge-discovered" d="M 380 100 L 420 175" marker-end="url(#arrow-amber)"/>
+          <text class="edge-label" x="388" y="145">AssumeRole</text>
+          <!-- ec2 → role (hidden) -->
+          <path class="edge-path edge-normal" d="M 480 215 L 500 255" marker-end="url(#arrow-zinc)"/>
+          <!-- role → s3 (hidden) -->
+          <path class="edge-path edge-normal" d="M 530 290 L 580 290" marker-end="url(#arrow-zinc)"/>
+
+          <!-- ARROW DEFS -->
+          <defs>
+            <marker id="arrow-red" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L8,3 z" fill="#ef4444"/>
+            </marker>
+            <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L8,3 z" fill="#f59e0b"/>
+            </marker>
+            <marker id="arrow-zinc" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L8,3 z" fill="#3f3f46"/>
+            </marker>
+          </defs>
+
+          <!-- NODE: attacker -->
+          <g class="node-group" onclick="alert('Attacker\nIP: 172.16.0.1\nFirst seen: 2024-01-15 03:44 UTC\nTools: aws-cli/2.x')">
+            <rect class="node-rect compromised" x="90" y="55" width="110" height="52" rx="4"/>
+            <text class="node-label" x="100" y="75">☠ Attacker</text>
+            <text class="node-label" x="100" y="90" style="fill:#71717a;font-size:9px">172.16.0.1</text>
+            <text class="node-state state-compromised" x="100" y="102">ACTIVE</text>
+          </g>
+
+          <!-- NODE: iam-service-account -->
+          <g class="node-group" onclick="alert('IAM Service Account\nARN: arn:aws:iam::123456789:user/svc-app\nKey: AKIA4EXAMPLE3KEY7\nStatus: ACTIVE (COMPROMISED)\nLast used: 03:47 UTC')">
+            <rect class="node-rect suspicious" x="280" y="55" width="160" height="52" rx="4"/>
+            <text class="node-label" x="292" y="75">🔑 iam-service-account</text>
+            <text class="node-label" x="292" y="90" style="fill:#71717a;font-size:9px">AKIA4EXAMPLE3KEY7</text>
+            <text class="node-state state-suspicious" x="292" y="102">SUSPICIOUS</text>
+          </g>
+
+          <!-- NODE: ec2-instance (discovered) -->
+          <g class="node-group" onclick="alert('EC2 Instance\ni-0abc123def456\nRegion: us-east-1\nRole attached: app-server-role\nStatus: Running')">
+            <rect class="node-rect discovered" x="380" y="152" width="130" height="52" rx="4"/>
+            <text class="node-label" x="392" y="172">⚙ ec2-instance</text>
+            <text class="node-label" x="392" y="187" style="fill:#71717a;font-size:9px">i-0abc123def456</text>
+            <text class="node-state state-discovered" x="392" y="199">DISCOVERED</text>
+          </g>
+
+          <!-- NODE: app-server-role (hidden) -->
+          <g class="node-group" onclick="alert('Nodo no descubierto aún.\nUsá inspect node ec2-instance en el terminal.')">
+            <rect class="node-rect hidden" x="450" y="252" width="110" height="46" rx="4"/>
+            <text class="node-label hidden-label" x="468" y="270">⊘ ???</text>
+            <text class="node-label hidden-label" x="462" y="290" style="font-size:8px">not discovered</text>
+          </g>
+
+          <!-- NODE: s3-bucket (hidden) -->
+          <g class="node-group" onclick="alert('Nodo no descubierto.\nUsá show blast-radius para revelar.')">
+            <rect class="node-rect hidden" x="575" y="268" width="90" height="46" rx="4"/>
+            <text class="node-label hidden-label" x="590" y="286">⊘ ???</text>
+            <text class="node-label hidden-label" x="582" y="305" style="font-size:8px">not discovered</text>
+          </g>
+        </svg>
+
+        <!-- LEGEND -->
+        <div class="graph-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div> Comprometido</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div> Sospechoso</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div> Descubierto</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Contenido</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--zinc)"></div> Desconocido</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: OBJECTIVE + ACTIONS -->
+    <div class="panel-right">
+      <div class="panel-header">
+        <h3>Operations</h3>
+      </div>
+      <div class="panel-scroll">
+        <div class="objective-box">
+          <div class="objective-label">Objetivo actual</div>
+          <div class="objective-text">
+            Investigar la actividad sospechosa en
+            <strong style="color:var(--text);font-family:var(--mono);font-size:11px">iam-service-account</strong>.
+            Determinar el alcance del compromiso antes de contener.
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border);margin:14px 0"></div>
+
+        <div class="actions-label">Acciones disponibles</div>
+
+        <div class="action-item recommended">
+          <div class="action-icon gold">★</div>
+          <div>
+            <div class="action-name">inspect-identity</div>
+            <div class="action-desc">Analizar el IAM user comprometido, sus permisos y actividad reciente.</div>
+            <span class="action-badge badge-rec">RECOMENDADO</span>
+          </div>
+        </div>
+
+        <div class="action-item available">
+          <div class="action-icon green">▶</div>
+          <div>
+            <div class="action-name">show-cloudtrail</div>
+            <div class="action-desc">Ver los logs de CloudTrail de las últimas 2 horas.</div>
+          </div>
+        </div>
+
+        <div class="action-item available">
+          <div class="action-icon green">▶</div>
+          <div>
+            <div class="action-name">trace-attack-path</div>
+            <div class="action-desc">Trazar el camino de ataque visualizado en el grafo.</div>
+          </div>
+        </div>
+
+        <div class="action-item locked">
+          <div class="action-icon zinc">◈</div>
+          <div>
+            <div class="action-name">inspect-node-ec2</div>
+            <div class="action-desc">Requiere completar inspect-identity primero.</div>
+            <span class="action-badge badge-lock">LOCKED</span>
+          </div>
+        </div>
+
+        <div class="action-item locked">
+          <div class="action-icon zinc">◈</div>
+          <div>
+            <div class="action-name">disable-access-key</div>
+            <div class="action-desc">Requiere confirmar la identidad comprometida.</div>
+            <span class="action-badge badge-lock">LOCKED</span>
+          </div>
+        </div>
+
+        <div class="action-item executed" style="cursor:default">
+          <div class="action-icon zinc">✓</div>
+          <div>
+            <div class="action-name executed">status</div>
+            <div class="action-desc">Ejecutado — 03:51 UTC</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WORKSPACE -->
+  <div class="workspace">
+    <div class="workspace-tabs">
+      <div class="ws-tab active" onclick="switchTab('logs', this)">Logs</div>
+      <div class="ws-tab" onclick="switchTab('terminal', this)">Terminal</div>
+      <div class="ws-tab" onclick="switchTab('policies', this)">Policies</div>
+      <div class="ws-tab" onclick="switchTab('timeline', this)">Timeline</div>
+    </div>
+    <div class="ws-content">
+
+      <!-- LOGS -->
+      <div id="ws-logs" class="ws-panel active">
+        <div class="log-entry">
+          <span class="log-ts">[03:44:11]</span>
+          <span class="log-event"> GetCallerIdentity </span>
+          <span class="log-value">arn:aws:iam::123456789:user/svc-app</span>
+          <span class="log-tag tag-ok">OK</span>
+        </div>
+        <div class="log-entry">
+          <span class="log-ts">[03:47:22]</span>
+          <span class="log-warn"> AssumeRole </span>
+          <span class="log-value">arn:aws:iam::123456789:role/app-server-role</span>
+          <span class="log-tag tag-warn">⚠ ANOMALOUS IP</span>
+        </div>
+        <div class="log-entry">
+          <span class="log-ts">[03:47:45]</span>
+          <span class="log-warn"> ListBuckets </span>
+          <span class="log-value">s3.amazonaws.com · Principal: app-server-role</span>
+          <span class="log-tag tag-warn">⚠ FIRST TIME</span>
+        </div>
+        <div class="log-entry">
+          <span class="log-ts">[03:48:03]</span>
+          <span class="log-critical"> GetObject ATTEMPT </span>
+          <span class="log-value">s3://prod-data-bucket/config/db-credentials.json</span>
+          <span class="log-tag tag-critical">🔴 CRITICAL</span>
+        </div>
+        <div class="log-entry" style="color:var(--text-muted)">
+          <span>— más logs disponibles al avanzar la investigación —</span>
+        </div>
+      </div>
+
+      <!-- TERMINAL -->
+      <div id="ws-terminal" class="ws-panel">
+        <div class="terminal-body">
+          <div class="terminal-output" id="term-output">
+            <div class="term-line"><span style="color:var(--green-dim);font-size:10px">CyberChallenge Terminal v1.0 · IR-2024-0147 · Scope: AWS us-east-1</span></div>
+            <div class="term-line"><span style="color:var(--text-muted);font-size:10px">Comandos disponibles: help · show cloudtrail · inspect identity &lt;x&gt; · trace attack-path · status</span></div>
+            <div class="term-blank"></div>
+            <div class="term-line"><span class="term-prompt">cyb3r@incident:~$</span> <span class="term-cmd">status</span></div>
+            <div class="term-blank"></div>
+            <div class="term-line"><span class="term-output">Stage:       </span><span style="color:var(--amber)">ALERT</span></div>
+            <div class="term-line"><span class="term-output">Threat:      </span><span style="color:var(--red)">CRITICAL</span></div>
+            <div class="term-line"><span class="term-output">Score:       </span><span style="color:var(--green)">240 pts</span></div>
+            <div class="term-line"><span class="term-output">Objective:   </span><span>Investigate iam-service-account activity</span></div>
+            <div class="term-line"><span class="term-output">Nodes found: </span><span>2 / 5</span></div>
+            <div class="term-blank"></div>
+          </div>
+          <div class="terminal-input-row">
+            <span class="terminal-prompt">cyb3r@incident:~$</span>
+            <input class="terminal-input" id="term-input" type="text" placeholder="escribí un comando..." autocomplete="off" onkeydown="handleTerminal(event)"/>
+          </div>
+        </div>
+      </div>
+
+      <!-- POLICIES -->
+      <div id="ws-policies" class="ws-panel">
+        <div class="log-entry" style="color:var(--text-dim);font-style:italic">
+          — Inspecciona una IAM role para ver sus policies —
+        </div>
+        <div class="log-entry" style="margin-top:10px">
+          <span style="color:var(--text-dim);font-family:var(--mono);font-size:10px">HINT: usá <span style="color:var(--green)">review trust-policy app-server-role</span> en el terminal</span>
+        </div>
+      </div>
+
+      <!-- TIMELINE -->
+      <div id="ws-timeline" class="ws-panel">
+        <div class="timeline-item">
+          <span class="timeline-ts">03:44</span>
+          <div class="timeline-dot" style="background:var(--zinc-light)"></div>
+          <div class="timeline-text">GetCallerIdentity — autenticación normal</div>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-ts">03:47</span>
+          <div class="timeline-dot" style="background:var(--amber)"></div>
+          <div class="timeline-text"><span class="action">AssumeRole</span> → app-server-role desde IP externa ⚠</div>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-ts">03:47</span>
+          <div class="timeline-dot" style="background:var(--amber)"></div>
+          <div class="timeline-text">ListBuckets — primer acceso a S3 por esta role</div>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-ts">03:48</span>
+          <div class="timeline-dot" style="background:var(--red)"></div>
+          <div class="timeline-text"><span class="action" style="color:var(--red)">GetObject ATTEMPT</span> — s3://prod-data-bucket/config/ 🔴</div>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-ts">03:51</span>
+          <div class="timeline-dot" style="background:var(--green)"></div>
+          <div class="timeline-text"><span class="action">Player:</span> status — simulación iniciada</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ====================================================== -->
+<!--  SCREEN 3: DEBRIEF                                     -->
+<!-- ====================================================== -->
+<div id="screen-debrief" class="screen">
+  <div class="debrief-wrap">
+    <div class="debrief-topbar">
+      <div class="debrief-topbar-left">
+        <div class="debrief-id">IR-2024-0147 · AWS IAM COMPROMISE · DEBRIEF</div>
+        <span class="debrief-result-badge result-contained">✓ CONTENIDO</span>
+      </div>
+      <div class="debrief-score-block">
+        <div class="debrief-score-label">Score final</div>
+        <div><span class="debrief-score-value">640</span><span class="debrief-score-max"> / 800</span></div>
+      </div>
+    </div>
+
+    <!-- ATTACK PATH -->
+    <div class="debrief-section">
+      <div class="debrief-section-title">Attack Path — Reconstrucción completa</div>
+      <svg class="attack-path-svg" viewBox="0 0 860 80" style="height:90px">
+        <g class="path-node attacker">
+          <rect x="10" y="18" width="110" height="44" rx="3"/>
+          <text x="22" y="36" style="font-family:monospace;font-size:9px;fill:#ef4444">☠ Attacker</text>
+          <text x="22" y="50" style="font-family:monospace;font-size:8px;fill:#71717a">172.16.0.1</text>
+          <text x="22" y="62" style="font-family:monospace;font-size:8px;fill:#ef4444">ORIGIN</text>
+        </g>
+        <path class="path-arrow" d="M 122 40 L 162 40" marker-end="url(#d-arrow)"/>
+        <text style="font-family:monospace;font-size:8px;fill:#52525b" x="127" y="34">cred leak</text>
+
+        <g class="path-node compromised">
+          <rect x="164" y="18" width="145" height="44" rx="3"/>
+          <text x="175" y="36" style="font-family:monospace;font-size:9px;fill:#f4f4f5">🔑 iam-svc-account</text>
+          <text x="175" y="50" style="font-family:monospace;font-size:8px;fill:#71717a">AKIA4EXAMPLE3KEY7</text>
+          <text x="175" y="62" style="font-family:monospace;font-size:8px;fill:#ef4444">COMPROMISED</text>
+        </g>
+        <path class="path-arrow" d="M 311 40 L 351 40" marker-end="url(#d-arrow)"/>
+        <text style="font-family:monospace;font-size:8px;fill:#52525b" x="314" y="34">AssumeRole</text>
+
+        <g class="path-node compromised">
+          <rect x="353" y="18" width="120" height="44" rx="3"/>
+          <text x="363" y="36" style="font-family:monospace;font-size:9px;fill:#f4f4f5">⚙ ec2-instance</text>
+          <text x="363" y="50" style="font-family:monospace;font-size:8px;fill:#71717a">i-0abc123def456</text>
+          <text x="363" y="62" style="font-family:monospace;font-size:8px;fill:#ef4444">PIVOT</text>
+        </g>
+        <path class="path-arrow" d="M 475 40 L 515 40" marker-end="url(#d-arrow)"/>
+        <text style="font-family:monospace;font-size:8px;fill:#52525b" x="478" y="34">trust exploit</text>
+
+        <g class="path-node compromised">
+          <rect x="517" y="18" width="130" height="44" rx="3"/>
+          <text x="527" y="36" style="font-family:monospace;font-size:9px;fill:#f4f4f5">🎭 app-server-role</text>
+          <text x="527" y="50" style="font-family:monospace;font-size:8px;fill:#71717a">PrivEsc via trust</text>
+          <text x="527" y="62" style="font-family:monospace;font-size:8px;fill:#ef4444">ESCALATED</text>
+        </g>
+        <path class="path-arrow" d="M 649 40 L 689 40" marker-end="url(#d-arrow)"/>
+        <text style="font-family:monospace;font-size:8px;fill:#52525b" x="652" y="34">BLOCKED ✓</text>
+
+        <g class="path-node blocked">
+          <rect x="691" y="18" width="100" height="44" rx="3"/>
+          <text x="702" y="36" style="font-family:monospace;font-size:9px;fill:#3f3f46">🗄 s3-bucket</text>
+          <text x="702" y="50" style="font-family:monospace;font-size:8px;fill:#3f3f46">prod-data-bucket</text>
+          <text x="702" y="62" style="font-family:monospace;font-size:8px;fill:#22c55e">PROTECTED</text>
+        </g>
+
+        <defs>
+          <marker id="d-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ef4444"/>
+          </marker>
+        </defs>
+      </svg>
+    </div>
+
+    <!-- SCORE BREAKDOWN -->
+    <div class="debrief-section">
+      <div class="debrief-section-title">Score Breakdown</div>
+      <div class="score-grid">
+        <div class="score-card">
+          <div class="score-card-label">Acciones positivas</div>
+          <div class="score-item"><span class="score-item-name">Trazaste el attack-path</span><span class="score-item-pts pts-pos">+120</span></div>
+          <div class="score-item"><span class="score-item-name">Detectaste trust policy</span><span class="score-item-pts pts-pos">+150</span></div>
+          <div class="score-item"><span class="score-item-name">Contuviste antes de S3</span><span class="score-item-pts pts-pos">+200</span></div>
+          <div class="score-item"><span class="score-item-name">Velocidad de respuesta</span><span class="score-item-pts pts-pos">+80</span></div>
+        </div>
+        <div class="score-card">
+          <div class="score-card-label">Penalizaciones</div>
+          <div class="score-item"><span class="score-item-name">Key desactivada sin trace</span><span class="score-item-pts pts-neg">−30</span></div>
+          <div class="score-item"><span class="score-item-name">No preservaste evidencia</span><span class="score-item-pts pts-neg">−50</span></div>
+          <div class="score-item"><span class="score-item-name">Threat level llegó a MAX</span><span class="score-item-pts pts-neg">−30</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REVIEW -->
+    <div class="debrief-section">
+      <div class="debrief-section-title">Análisis de Desempeño</div>
+      <div class="review-grid">
+        <div class="review-card">
+          <div class="review-card-title good">✓ Bien ejecutado</div>
+          <div class="review-item">
+            <span class="review-item-icon" style="color:var(--green)">✓</span>
+            <span class="review-item-text">Trazaste el camino lateral completo antes de contener</span>
+          </div>
+          <div class="review-item">
+            <span class="review-item-icon" style="color:var(--green)">✓</span>
+            <span class="review-item-text">Detectaste el abuso de trust policy en app-server-role</span>
+          </div>
+          <div class="review-item">
+            <span class="review-item-icon" style="color:var(--green)">✓</span>
+            <span class="review-item-text">Contuviste el acceso antes de que el atacante llegara a S3</span>
+          </div>
+        </div>
+        <div class="review-card">
+          <div class="review-card-title bad">✗ Áreas de mejora</div>
+          <div class="review-item">
+            <span class="review-item-icon" style="color:var(--red)">✗</span>
+            <span class="review-item-text">Desactivaste el access key antes de preservar evidencia forense — orden incorrecto</span>
+          </div>
+          <div class="review-item">
+            <span class="review-item-icon" style="color:var(--red)">✗</span>
+            <span class="review-item-text">No ejecutaste <em style="color:var(--mono)">show blast-radius</em> — no conocías el scope completo del daño</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEARNING POINTS -->
+    <div class="debrief-section">
+      <div class="debrief-section-title">Learning Points</div>
+      <div class="learning-items">
+        <div class="learning-item">
+          <span class="learning-num">01</span>
+          <div class="learning-text">
+            <strong>AssumeRole abuse es el vector más común en AWS</strong>
+            <p>Las service accounts con access keys de larga duración son un objetivo de alto valor. Rotá las keys regularmente y usá roles temporales con STS cuando sea posible.</p>
+          </div>
+        </div>
+        <div class="learning-item">
+          <span class="learning-num">02</span>
+          <div class="learning-text">
+            <strong>Las trust policies definen quién puede asumir un rol</strong>
+            <p>Una trust policy mal configurada permite que cualquier principal con los permisos correctos escale privilegios lateralmente. Auditá regularmente qué entidades pueden asumir roles sensibles.</p>
+          </div>
+        </div>
+        <div class="learning-item">
+          <span class="learning-num">03</span>
+          <div class="learning-text">
+            <strong>El orden de contención importa para el análisis forense</strong>
+            <p>Deshabilitar un access key destruye el artefacto de sesión activa. El protocolo correcto es: capturar evidencia → aislar → revocar. No al revés.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CTA -->
+    <div class="debrief-actions">
+      <button class="btn-replay" onclick="showScreen('brief')">↺ Jugar de nuevo</button>
+      <button class="btn-next" onclick="alert('Próximo escenario: SQL Injection → Data Exfiltration\n(disponible en B2)')">Próximo escenario →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-demo button').forEach((b, i) => {
+      b.classList.remove('active');
+      if (['brief','game','debrief'][i] === id) b.classList.add('active');
+    });
+    document.getElementById('screen-' + id).classList.add('active');
+  }
+
+  function switchTab(tab, el) {
+    document.querySelectorAll('.ws-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.ws-panel').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('ws-' + tab).classList.add('active');
+  }
+
+  const COMMANDS = {
+    'help': () => `Comandos disponibles:\n  show cloudtrail\n  inspect identity iam-service-account\n  inspect node ec2-instance\n  trace attack-path\n  review trust-policy app-server-role\n  show blast-radius\n  disable access-key AKIA4EXAMPLE3KEY7\n  revoke session iam-service-account\n  isolate node ec2-instance\n  status`,
+    'status': () => `Stage:       ALERT\nThreat:      CRITICAL\nScore:       240 pts\nObjective:   Investigate iam-service-account activity\nNodes found: 2 / 5`,
+    'show cloudtrail': () => `Loading CloudTrail events (last 2h)...\n\n[03:44:11] GetCallerIdentity   OK        svc-app\n[03:47:22] AssumeRole          ⚠ ANOMALY iam-svc-account → app-server-role\n           Source IP: 172.16.0.1 (not in baseline)\n[03:47:45] ListBuckets         ⚠ FIRST   app-server-role → s3.amazonaws.com\n[03:48:03] GetObject ATTEMPT   🔴 CRIT   s3://prod-data-bucket/config/db-credentials.json`,
+    'inspect identity iam-service-account': () => `Inspecting: iam-service-account\n\nARN:        arn:aws:iam::123456789:user/svc-app\nKey:        AKIA4EXAMPLE3KEY7 (ACTIVE)\nCreated:    2023-06-01\nLast used:  2024-01-15 03:47 UTC — 172.16.0.1\nPermissions: AssumeRole (app-server-role)\n\n⚠ ANOMALY: Last-used IP not in historical baseline\n⚠ ANOMALY: First AssumeRole outside business hours\n\n[Graph updated — ec2-instance revealed]\n[Action unlocked: inspect-node-ec2]`,
+    'trace attack-path': () => `Tracing attack path...\n\nattacker (172.16.0.1)\n  → iam-service-account [credential leak]\n  → ec2-instance        [AssumeRole]\n  → app-server-role     [trust exploit] ← PIVOT DETECTED\n  → s3-bucket           [API call] ← TARGET\n\n⚠ Attacker is attempting to reach s3://prod-data-bucket\n\n[Graph updated — attack path highlighted]`,
+    'show blast-radius': () => `Calculating blast radius...\n\nCompromised assets:\n  iam-service-account   ACTIVE KEY\n  ec2-instance          ROLE ATTACHED\n  app-server-role       MISCONFIGURED TRUST\n\nAt risk:\n  s3://prod-data-bucket  CONTAINS: db credentials, PII\n  s3://backup-bucket     READ access via role\n\n⚠ CRITICAL: If attacker reaches S3, credential rotation required\n\n[Action unlocked: disable-access-key]`,
+    'review trust-policy app-server-role': () => `IAM Trust Policy — app-server-role\n\n{\n  "Version": "2012-10-17",\n  "Statement": [{\n    "Effect": "Allow",\n    "Principal": {\n      "AWS": "arn:aws:iam::123456789:root"  ← MISCONFIGURATION\n    },\n    "Action": "sts:AssumeRole"\n  }]\n}\n\n⚠ Principal :root allows ANY user in the account to assume this role\n   Correct: specify exact ARN of the service account only\n\n[Action unlocked: restrict-trust-policy]`,
+    'disable access-key AKIA4EXAMPLE3KEY7': () => `Disabling access key AKIA4EXAMPLE3KEY7...\nStatus: DISABLED ✓\n\n+80 pts — access key disabled\n\n⚠ WARNING: Active session may persist for up to 1 hour\n   Recommendation: also execute revoke session iam-service-account\n\n[Node iam-service-account → CONTAINED]\n[Action unlocked: revoke-session]`,
+    'revoke session iam-service-account': () => `Revoking active sessions for iam-service-account...\nSessions invalidated: 1\nStatus: REVOKED ✓\n\n+60 pts — session revoked\n\n[Threat level: CRITICAL → HIGH]`,
+    'isolate node ec2-instance': () => `Isolating ec2-instance (i-0abc123def456)...\nNetwork ACL updated — inbound/outbound blocked\nStatus: ISOLATED ✓\n\n+100 pts — lateral movement blocked\n\n[Node ec2-instance → CONTAINED]`,
+  };
+
+  function handleTerminal(e) {
+    if (e.key !== 'Enter') return;
+    const input = document.getElementById('term-input');
+    const output = document.getElementById('term-output');
+    const cmd = input.value.trim().toLowerCase();
+    if (!cmd) return;
+
+    const prompt = `<div class="term-line"><span class="term-prompt">cyb3r@incident:~$</span> <span class="term-cmd">${cmd}</span></div>`;
+    const result = COMMANDS[cmd] ? COMMANDS[cmd]() : `Command not found: ${cmd}\nType 'help' for available commands.`;
+    const lines = result.split('\n').map(l => {
+      if (l.startsWith('⚠')) return `<div class="term-line term-warn">${l}</div>`;
+      if (l.startsWith('🔴') || l.includes('CRIT')) return `<div class="term-line term-error">${l}</div>`;
+      if (l.startsWith('[') && l.includes('→')) return `<div class="term-line" style="color:var(--green);font-size:10px">${l}</div>`;
+      if (l.startsWith('[') && l.includes('+') || l.includes('unlocked')) return `<div class="term-line" style="color:var(--green);font-size:10px">${l}</div>`;
+      return `<div class="term-line term-output">${l}</div>`;
+    }).join('');
+
+    output.innerHTML += prompt + `<div class="term-blank"></div>` + lines + `<div class="term-blank"></div>`;
+    input.value = '';
+    output.scrollTop = output.scrollHeight;
+  }
+</script>
+</body>
+</html>
