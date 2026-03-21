@@ -289,7 +289,7 @@ export function DebriefScreen(): React.ReactElement {
   const gameOverReason = useSimulationStore((s) => s.gameOverReason)
   const resetSimulation = useSimulationStore((s) => s.resetSimulation)
 
-  const isFailed = isGameOver && gameOverReason !== null
+  const isFailed = isGameOver && gameOverReason !== null && gameOverReason !== "success"
   const title = scenario?.title ?? "AWS IAM Compromise"
 
   const handleReplay = useCallback(() => {

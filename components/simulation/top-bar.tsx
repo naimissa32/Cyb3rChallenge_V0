@@ -58,8 +58,12 @@ export function TopBar() {
   const currentStage = scenario?.stages[currentStageIndex]
   const threat = THREAT_CONFIG[threatLevel]
   const stageBadge = currentStage ? STAGE_BADGE_CONFIG[currentStage.id] : null
-  const countdown = currentStage
-    ? formatCountdown(elapsedSeconds, currentStage.durationSeconds)
+
+  const totalDuration = scenario?.stages
+    .filter((s) => s.id !== "debrief")
+    .reduce((sum, s) => sum + s.durationSeconds, 0) ?? 0
+  const countdown = totalDuration > 0
+    ? formatCountdown(elapsedSeconds, totalDuration)
     : formatElapsed(elapsedSeconds)
 
   return (

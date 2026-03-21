@@ -298,11 +298,20 @@ export const useSimulationStore = create<State>()(
         }
       }
 
-      // Check stage timeout → game over if attacker reached S3 on final stage
+      // Check total time exhausted → game over
       const { nodeStates, isGameOver } = get()
+      const totalDuration = scenario.stages
+        .filter((st) => st.id !== "debrief")
+        .reduce((sum, st) => sum + st.durationSeconds, 0)
+
+      if (!isGameOver && elapsedSeconds >= totalDuration) {
+        get().applyEffects([{ type: "game-over", reason: "Tiempo agotado. El incidente no fue contenido a tiempo." }])
+        return
+      }
+
+      // Check if attacker reached S3 and held it too long → accelerated game over
       if (!isGameOver && nodeStates["s3-bucket"] === "compromised") {
-        const stageTime = currentStage?.durationSeconds ?? 0
-        if (elapsedSeconds >= stageTime * 2) {
+        if (elapsedSeconds >= totalDuration * 0.75) {
           get().applyEffects([{ type: "game-over", reason: "El atacante exfiltró datos de S3. Incident failed." }])
         }
       }

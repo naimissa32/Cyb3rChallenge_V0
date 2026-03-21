@@ -172,7 +172,6 @@ export const ACTION_EFFECTS: Record<ActionId, Effect[]> = {
     { type: "edge-state", edgeId: "role-to-s3", state: "blocked" },
     { type: "score", delta: 200 },
     { type: "threat", delta: -2 },
-    { type: "advance-stage" },
     {
       type: "chat",
       message: {
@@ -181,6 +180,7 @@ export const ACTION_EFFECTS: Record<ActionId, Effect[]> = {
         timestamp: "now",
       },
     },
+    { type: "game-over", reason: "success" },
   ],
 }
 
