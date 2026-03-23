@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod"
-import type { Scenario } from "@/types/simulation"
+import type { Scenario, ActionId, Effect } from "@/types/simulation"
 
 // ─── Zod Schemas ──────────────────────────────────────────────────────────────
 
@@ -60,7 +60,7 @@ const simNodeSchema = z.object({
   sublabel: z.string().optional(),
   state: nodeStateSchema,
   icon: z.string().min(1),
-  metadata: z.record(z.string()).optional(),
+  metadata: z.record(z.coerce.string()).optional(),
 })
 
 const simEdgeSchema = z.object({
@@ -152,7 +152,9 @@ export async function parseScenarioResponse(response: string): Promise<Scenario>
     throw new Error(`Scenario validation failed: ${issues}`)
   }
 
-  return result.data as Scenario
+  const normalized = normalizeForProgressiveReveal(result.data as Scenario)
+  const patched = patchUnlockChain(patchGameOver(normalized))
+  return patched
 }
 
 /**
@@ -171,7 +173,188 @@ Please regenerate the scenario ensuring:
 4. "actionEffects" has an entry for every ActionId
 5. All nodeId and edgeId values inside actionEffects match the ids defined in "nodes" and "edges"
 6. All enum values match the allowed values exactly (no typos)
-7. The response is a single valid JSON object with no markdown or extra text`
+7. The response is a single valid JSON object with no markdown or extra text
+8. Progressive revelation rules: nodes start "hidden" (entry point only: "unknown"), edges start "hidden", max 2 actions "available", initialChat has at most 2 messages`
+}
+
+// ─── Progressive Revelation Normalization ────────────────────────────────────
+
+/**
+ * Enforce progressive revelation regardless of what the LLM generated.
+ * This is a safety net: even if the LLM ignores prompt instructions,
+ * the scenario will always start with a single visible entry point.
+ */
+function normalizeForProgressiveReveal(scenario: Scenario): Scenario {
+  // Find entry point: prefer "attacker" kind, otherwise first node with no incoming edges
+  const targetedNodeIds = new Set(scenario.edges.map((e) => e.target))
+  const entryNode =
+    scenario.nodes.find((n) => n.kind === "attacker") ??
+    scenario.nodes.find((n) => !targetedNodeIds.has(n.id)) ??
+    scenario.nodes[0]
+
+  // Normalize nodes: only entry point is visible ("unknown"), all others hidden
+  const nodes = scenario.nodes.map((n) => {
+    if (n.id === entryNode?.id) {
+      // Entry point should be unknown or suspicious (never already compromised at start)
+      const safeState = n.state === "hidden" ? "unknown" : n.state === "compromised" ? "suspicious" : n.state
+      return { ...n, state: safeState as typeof n.state }
+    }
+    return { ...n, state: "hidden" as const }
+  })
+
+  // Normalize edges: all start hidden
+  const edges = scenario.edges.map((e) => ({ ...e, state: "hidden" as const }))
+
+  // Normalize actions: cap "available" to first 2 (lock the rest)
+  let availableCount = 0
+  const MAX_AVAILABLE = 2
+  const actions = scenario.actions.map((a) => {
+    if (a.state === "executed" || a.state === "locked") return a
+    if (availableCount < MAX_AVAILABLE && (a.state === "available" || a.state === "recommended")) {
+      availableCount++
+      return a
+    }
+    return { ...a, state: "locked" as const }
+  })
+
+  // Normalize initialChat: max 2 messages
+  const initialChat = scenario.initialChat.slice(0, 2)
+
+  // Normalize artifacts: none visible on start (revealed via actions)
+  const artifacts = scenario.artifacts.map((a) => ({ ...a, visibleOnStart: false }))
+
+  return { ...scenario, nodes, edges, actions, initialChat, artifacts }
+}
+
+// ─── Gameplay correctness patches ────────────────────────────────────────────
+
+/**
+ * Standard unlock predecessors: for each ActionId, which actions should unlock it.
+ * Used to patch missing unlock-action effects when the LLM omits them.
+ */
+const STANDARD_UNLOCKERS: Partial<Record<ActionId, ActionId[]>> = {
+  "trace-attack-path":    ["inspect-identity", "show-cloudtrail"],
+  "inspect-node-ec2":     ["inspect-identity", "trace-attack-path"],
+  "review-trust-policy":  ["trace-attack-path", "inspect-node-ec2"],
+  "show-blast-radius":    ["inspect-node-ec2", "review-trust-policy"],
+  "revoke-session":       ["show-blast-radius"],
+  "disable-access-key":   ["show-blast-radius"],
+  "isolate-node-ec2":     ["show-blast-radius", "disable-access-key"],
+  "restrict-trust-policy":["revoke-session", "disable-access-key", "isolate-node-ec2"],
+}
+
+// Standard action order — used to process unreachable actions in topological order
+const ACTION_CHAIN_ORDER: ActionId[] = [
+  "inspect-identity",
+  "show-cloudtrail",
+  "trace-attack-path",
+  "inspect-node-ec2",
+  "review-trust-policy",
+  "show-blast-radius",
+  "revoke-session",
+  "disable-access-key",
+  "isolate-node-ec2",
+  "restrict-trust-policy",
+  "status",
+]
+
+/**
+ * Patch missing unlock-action effects so no locked action is permanently unreachable.
+ *
+ * When the LLM omits `unlock-action` effects for one or more locked actions,
+ * those actions can never be executed and the game gets stuck.
+ * This function detects unreachable locked actions and injects the missing
+ * unlock effects into the logical predecessor action's effect list.
+ * Actions are processed in chain order so that patching a predecessor
+ * immediately makes it available as a parent for subsequent actions.
+ */
+function patchUnlockChain(scenario: Scenario): Scenario {
+  // Build the set of action IDs that are currently reachable
+  const reachable = new Set<ActionId>()
+  const scenarioActionIds = new Set(scenario.actions.map((a) => a.id))
+
+  // Seed: actions that start as available or recommended
+  for (const action of scenario.actions) {
+    if (action.state === "available" || action.state === "recommended") {
+      reachable.add(action.id)
+    }
+  }
+
+  // Seed: actions that are unlocked by existing actionEffects
+  const patchedEffects: Record<string, Effect[]> = { ...scenario.actionEffects }
+  for (const effects of Object.values(patchedEffects)) {
+    for (const effect of effects) {
+      if (effect.type === "unlock-action") {
+        reachable.add(effect.actionId)
+      }
+    }
+  }
+
+  // Identify locked actions with no path to being unlocked, sorted by chain order
+  // (topological ordering ensures ancestors are patched before descendants)
+  const unreachable = ACTION_CHAIN_ORDER.filter(
+    (id) =>
+      scenarioActionIds.has(id) &&
+      !reachable.has(id) &&
+      scenario.actions.find((a) => a.id === id)?.state === "locked"
+  )
+
+  if (unreachable.length === 0) return scenario
+
+  for (const actionId of unreachable) {
+    const candidates = STANDARD_UNLOCKERS[actionId] ?? []
+
+    // Prefer a reachable candidate first (already has a path from start),
+    // then fall back to any candidate present in this scenario
+    const parent =
+      candidates.find((c) => reachable.has(c) && scenarioActionIds.has(c)) ??
+      candidates.find((c) => scenarioActionIds.has(c)) ??
+      (scenarioActionIds.size > 0 ? Array.from(scenarioActionIds)[0] : undefined)
+
+    if (!parent) continue
+
+    // Inject unlock-action effect into the parent's effect list
+    const parentEffects: Effect[] = [...(patchedEffects[parent] ?? [])]
+    const alreadyUnlocks = parentEffects.some(
+      (e) => e.type === "unlock-action" && e.actionId === actionId
+    )
+    if (!alreadyUnlocks) {
+      parentEffects.push({ type: "unlock-action", actionId })
+      patchedEffects[parent] = parentEffects
+    }
+
+    // Mark as reachable so subsequent iterations can use this as a parent
+    reachable.add(actionId)
+  }
+
+  return { ...scenario, actionEffects: patchedEffects as Scenario["actionEffects"] }
+}
+
+/**
+ * Ensure the scenario has at least one game-over: success condition.
+ *
+ * The LLM sometimes omits `{ type: "game-over", reason: "success" }` from the
+ * final containment action. Without it the player can execute every action but
+ * never reach the debrief screen (win state).
+ * This function checks for a success game-over and injects it into
+ * `restrict-trust-policy` if none exists.
+ */
+function patchGameOver(scenario: Scenario): Scenario {
+  const hasSuccessGameOver = Object.values(scenario.actionEffects).some((effects) =>
+    effects.some((e) => e.type === "game-over" && e.reason === "success")
+  )
+
+  if (hasSuccessGameOver) return scenario
+
+  // Inject into restrict-trust-policy (final containment action)
+  const target: ActionId = "restrict-trust-policy"
+  const existing: Effect[] = [...(scenario.actionEffects[target] ?? [])]
+  const patchedEffects = {
+    ...scenario.actionEffects,
+    [target]: [...existing, { type: "game-over" as const, reason: "success" }],
+  }
+
+  return { ...scenario, actionEffects: patchedEffects }
 }
 
 // ─── Private helpers ──────────────────────────────────────────────────────────

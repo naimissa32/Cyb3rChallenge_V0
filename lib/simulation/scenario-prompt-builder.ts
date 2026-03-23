@@ -131,7 +131,7 @@ function buildResearchSection(research: ValidatedInformation): string {
   if (research.context) {
     const ctx = research.context
     parts.push(
-      `## Context\n- Root Cause: ${ctx.rootCause.substring(0, 250)}\n- Attack Mechanism: ${ctx.attackMechanism.substring(0, 250)}\n- Business Impact: ${ctx.businessImpact.substring(0, 150)}`
+      `## Threat Intelligence Context\n### CVE / Vulnerability Research\n${ctx.rootCause.substring(0, 1200)}\n\n### Attack Techniques & Incidents\n${ctx.attackMechanism.substring(0, 1200)}\n\n### Business Impact\n${ctx.businessImpact.substring(0, 150)}`
     )
   }
 
@@ -164,6 +164,59 @@ The "actionEffects" field must cover every ActionId listed in the catalog above.
 For ActionIds not relevant to this scenario, provide a minimal effect array with at least a chat message.
 All nodeId and edgeId values inside actionEffects MUST match the ids you define in "nodes" and "edges".
 
+## ⚠ CRITICAL — Progressive Revelation Rules (mandatory)
+
+The simulation must feel like a LIVE investigation unfolding in real time. The player discovers the attack step by step.
+Violating these rules breaks the gameplay experience.
+
+### 1. Nodes — start hidden, reveal progressively
+- ALL nodes must start as "hidden" EXCEPT the initial entry point.
+- The initial entry point (first node the attacker used): state "unknown".
+- ALL other nodes: state "hidden".
+- Each investigation action (inspect-identity, trace-attack-path, inspect-node-ec2, etc.)
+  MUST include node-state effects that transition 1-2 hidden nodes to "suspicious" or "compromised".
+- Containment actions (revoke-session, disable-access-key, isolate-node-ec2, restrict-trust-policy)
+  MUST include node-state effects that transition nodes to "contained".
+
+### 2. Edges — start hidden, reveal progressively
+- ALL edges must start as "hidden".
+- Each investigation action that reveals connected nodes must also reveal their edges via edge-state effects.
+- Active/lateral-movement edges: transition to "active" when revealed.
+- Blocked edges: transition to "blocked" only after containment actions.
+
+### 3. Actions — start locked, unlock progressively
+- Only the FIRST 1-2 actions that make sense for the initial alert may start as "available".
+  Good candidates: "inspect-identity" or "show-cloudtrail" (first steps in any investigation).
+- ALL other actions must start as "locked".
+- Each actionEffect MUST include "unlock-action" effects to unlock the next logical step.
+
+MANDATORY unlock chain — every locked action must be reachable through this chain:
+  inspect-identity  → unlock: trace-attack-path, inspect-node-ec2
+  show-cloudtrail   → unlock: trace-attack-path (if not already unlocked)
+  trace-attack-path → unlock: inspect-node-ec2, review-trust-policy
+  inspect-node-ec2  → unlock: review-trust-policy, show-blast-radius
+  review-trust-policy → unlock: show-blast-radius, restrict-trust-policy
+  show-blast-radius → unlock: disable-access-key, revoke-session, isolate-node-ec2
+  revoke-session    → unlock: restrict-trust-policy (if not already unlocked)
+  disable-access-key → unlock: isolate-node-ec2 (if not already unlocked)
+  isolate-node-ec2  → unlock: restrict-trust-policy (if not already unlocked)
+  restrict-trust-policy → MUST include: { type: "game-over", reason: "success" }
+
+⚠ CRITICAL: If an action is "locked" in the "actions" array, there MUST be at least one
+other action whose actionEffects includes { type: "unlock-action", actionId: "<that-action>" }.
+An action that can never be unlocked makes the game unwinnable.
+
+### 4. initialChat — 1 or 2 messages only
+- Include EXACTLY 1 or 2 messages in initialChat.
+- These represent the initial alert: the first notification that something is wrong.
+- Do NOT include analysis, conclusions, or follow-ups in initialChat.
+- All other chat messages must live inside actionEffects, triggered by player actions.
+
+### 5. attackerEvents — pressure, not spoilers
+- Use attackerEvents to simulate the attacker progressing (e.g. escalating a node from "suspicious" to "compromised").
+- Do NOT use attackerEvents to reveal all nodes upfront.
+- Use them to create urgency after 60–120 seconds if the player hasn't acted.
+
 JSON Schema:
 {
   "id": "string (kebab-case, e.g. azure-vm-compromise)",
@@ -187,7 +240,7 @@ JSON Schema:
       "kind": NodeKind,
       "label": "string",
       "sublabel": "string (optional technical identifier)",
-      "state": NodeState,
+      "state": NodeState,  // RULE: MUST be "hidden" for all nodes EXCEPT the initial entry point (use "unknown" for that one)
       "icon": "string (single emoji)",
       "metadata": { "key": "value" }  // 3-5 relevant technical attributes
     }
@@ -199,7 +252,7 @@ JSON Schema:
       "target": "string (node id)",
       "kind": EdgeKind,
       "label": "string (optional)",
-      "state": EdgeState
+      "state": EdgeState  // RULE: MUST be "hidden" for ALL edges — revealed via actionEffects
     }
   ],
   "actions": [
@@ -207,7 +260,7 @@ JSON Schema:
       "id": ActionId,
       "label": "string",
       "description": "string (what this action does in this scenario)",
-      "state": ActionState
+      "state": ActionState  // RULE: only first 1-2 actions "available", ALL others MUST be "locked"
     }
     // Must include ALL 11 ActionIds from the catalog
   ],
@@ -232,17 +285,88 @@ JSON Schema:
     { "role": ChatRole, "text": "string", "timestamp": "string (HH:MM UTC)", "highlight": ["string"] }
   ],
   "actionEffects": {
-    "inspect-identity": Effect[],
-    "show-cloudtrail": Effect[],
-    "trace-attack-path": Effect[],
-    "inspect-node-ec2": Effect[],
-    "review-trust-policy": Effect[],
-    "show-blast-radius": Effect[],
-    "disable-access-key": Effect[],
-    "revoke-session": Effect[],
-    "isolate-node-ec2": Effect[],
-    "restrict-trust-policy": Effect[],
-    "status": Effect[]
+    "inspect-identity": [
+      { "type": "score", "delta": 80 },
+      { "type": "node-state", "nodeId": "<entry-node-id>", "state": "suspicious" },
+      { "type": "edge-state", "edgeId": "<first-edge-id>", "state": "discovered" },
+      { "type": "unlock-action", "actionId": "trace-attack-path" },
+      { "type": "unlock-action", "actionId": "inspect-node-ec2" },
+      { "type": "recommend-action", "actionId": "trace-attack-path" },
+      { "type": "chat", "message": { "role": "iam-team", "text": "...", "timestamp": "now" } }
+    ],
+    "show-cloudtrail": [
+      { "type": "score", "delta": 40 },
+      { "type": "unlock-action", "actionId": "trace-attack-path" },
+      { "type": "chat", "message": { "role": "iam-team", "text": "...", "timestamp": "now" } }
+    ],
+    "trace-attack-path": [
+      { "type": "score", "delta": 120 },
+      { "type": "node-state", "nodeId": "<second-node-id>", "state": "compromised" },
+      { "type": "edge-state", "edgeId": "<second-edge-id>", "state": "active" },
+      { "type": "unlock-action", "actionId": "inspect-node-ec2" },
+      { "type": "unlock-action", "actionId": "review-trust-policy" },
+      { "type": "recommend-action", "actionId": "inspect-node-ec2" },
+      { "type": "chat", "message": { "role": "security-lead", "text": "...", "timestamp": "now" } }
+    ],
+    "inspect-node-ec2": [
+      { "type": "score", "delta": 100 },
+      { "type": "node-state", "nodeId": "<third-node-id>", "state": "compromised" },
+      { "type": "unlock-action", "actionId": "review-trust-policy" },
+      { "type": "unlock-action", "actionId": "show-blast-radius" },
+      { "type": "recommend-action", "actionId": "review-trust-policy" },
+      { "type": "chat", "message": { "role": "cloud-ops", "text": "...", "timestamp": "now" } }
+    ],
+    "review-trust-policy": [
+      { "type": "score", "delta": 150 },
+      { "type": "unlock-action", "actionId": "show-blast-radius" },
+      { "type": "unlock-action", "actionId": "restrict-trust-policy" },
+      { "type": "recommend-action", "actionId": "show-blast-radius" },
+      { "type": "chat", "message": { "role": "iam-team", "text": "...", "timestamp": "now" } }
+    ],
+    "show-blast-radius": [
+      { "type": "score", "delta": 80 },
+      { "type": "unlock-action", "actionId": "disable-access-key" },
+      { "type": "unlock-action", "actionId": "revoke-session" },
+      { "type": "unlock-action", "actionId": "isolate-node-ec2" },
+      { "type": "recommend-action", "actionId": "revoke-session" },
+      { "type": "chat", "message": { "role": "threat-intel", "text": "...", "timestamp": "now" } }
+    ],
+    "revoke-session": [
+      { "type": "score", "delta": 100 },
+      { "type": "threat", "delta": -1 },
+      { "type": "node-state", "nodeId": "<target-node-id>", "state": "contained" },
+      { "type": "recommend-action", "actionId": "disable-access-key" },
+      { "type": "chat", "message": { "role": "iam-team", "text": "...", "timestamp": "now" } }
+    ],
+    "disable-access-key": [
+      { "type": "score", "delta": 80 },
+      { "type": "threat", "delta": -1 },
+      { "type": "unlock-action", "actionId": "isolate-node-ec2" },
+      { "type": "recommend-action", "actionId": "isolate-node-ec2" },
+      { "type": "chat", "message": { "role": "security-lead", "text": "...", "timestamp": "now" } }
+    ],
+    "isolate-node-ec2": [
+      { "type": "score", "delta": 100 },
+      { "type": "threat", "delta": -1 },
+      { "type": "node-state", "nodeId": "<compute-node-id>", "state": "contained" },
+      { "type": "unlock-action", "actionId": "restrict-trust-policy" },
+      { "type": "recommend-action", "actionId": "restrict-trust-policy" },
+      { "type": "chat", "message": { "role": "cloud-ops", "text": "...", "timestamp": "now" } }
+    ],
+    "restrict-trust-policy": [
+      { "type": "score", "delta": 200 },
+      { "type": "threat", "delta": -2 },
+      { "type": "node-state", "nodeId": "<role-node-id>", "state": "contained" },
+      { "type": "edge-state", "edgeId": "<lateral-edge-id>", "state": "blocked" },
+      { "type": "chat", "message": { "role": "security-lead", "text": "...", "timestamp": "now" } },
+      { "type": "game-over", "reason": "success" }
+    ],
+    "status": [
+      { "type": "chat", "message": { "role": "security-lead", "text": "...", "timestamp": "now" } }
+    ]
   }
-}`
+}
+
+Replace <node-id> and <edge-id> placeholders with the ACTUAL ids you define in the "nodes" and "edges" arrays above.
+Every node-state and edge-state effect MUST reference a real id from your nodes/edges arrays.`
 }
