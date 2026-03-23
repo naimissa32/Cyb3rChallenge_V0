@@ -1,4 +1,5 @@
 import type { Scenario } from "@/types/simulation"
+import { ACTION_EFFECTS } from "@/lib/simulation/action-effects"
 
 export const scenarioIAM: Scenario = {
   id: "iam-lateral-movement",
@@ -278,6 +279,10 @@ export const scenarioIAM: Scenario = {
       highlight: ["AKIA4EXAMPLE3KEY7", "172.16.0.1"],
     },
   ],
+
+  scope: "AWS us-east-1",
+  criticalNodeId: "s3-bucket",
+  actionEffects: ACTION_EFFECTS,
 
   attackerEvents: [
     {

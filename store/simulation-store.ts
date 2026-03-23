@@ -107,7 +107,7 @@ export const useSimulationStore = create<State>()(
 
         // Init terminal
         state.terminalHistory = [
-          { kind: "system", text: `CyberChallenge Terminal v1.0 · ${scenario.id} · Scope: AWS us-east-1` },
+          { kind: "system", text: `CyberChallenge Terminal v1.0 · ${scenario.id} · Scope: ${scenario.scope ?? "Unknown"}` },
           { kind: "system", text: "Type 'help' for available commands." },
           { kind: "blank", text: "" },
         ]
@@ -121,7 +121,8 @@ export const useSimulationStore = create<State>()(
       const action = state.actions.find((a) => a.id === actionId)
       if (!action || action.state === "locked" || action.state === "executed") return
 
-      const effects = ACTION_EFFECTS[actionId] ?? []
+      const scenarioEffects = state.scenario?.actionEffects?.[actionId]
+      const effects = scenarioEffects ?? ACTION_EFFECTS[actionId] ?? []
 
       // Check for premature-action penalty
       const penaltyConfig = PREMATURE_ACTION_PENALTIES[actionId]
@@ -340,8 +341,9 @@ export const useSimulationStore = create<State>()(
         return
       }
 
-      // Check if attacker reached S3 and held it too long → accelerated game over
-      if (!isGameOver && nodeStates["s3-bucket"] === "compromised") {
+      // Check if attacker reached critical node and held it too long → accelerated game over
+      const criticalNode = scenario.criticalNodeId
+      if (!isGameOver && criticalNode && nodeStates[criticalNode] === "compromised") {
         if (elapsedSeconds >= totalDuration * 0.75) {
           get().applyEffects([{ type: "game-over", reason: "El atacante exfiltró datos de S3. Incident failed." }])
         }

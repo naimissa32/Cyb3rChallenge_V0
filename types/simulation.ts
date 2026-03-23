@@ -152,6 +152,16 @@ export interface Scenario {
   artifacts: Artifact[]
   attackerEvents: AttackerEvent[]
   initialChat: Omit<ChatMessage, "id">[]
+  actionEffects: Partial<Record<ActionId, Effect[]>>
+  criticalNodeId?: string
+  scope?: string
+}
+
+export interface ScenarioGenerationInput {
+  topic: string
+  platform?: "AWS" | "Azure" | "GCP" | "Generic"
+  difficulty?: "easy" | "medium" | "hard"
+  category?: string
 }
 
 // ─── Session State ────────────────────────────────────────────────────────────
