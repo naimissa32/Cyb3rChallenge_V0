@@ -19,31 +19,31 @@ const STATE_CONFIG: Record<ActionState, StateConfig> = {
   recommended: {
     icon: "★",
     containerClass:
-      "bg-green-500/8 border border-green-500/30 cursor-pointer hover:bg-green-500/12 transition-colors duration-200",
+      "bg-green-500/10 border border-green-500/40 cursor-pointer hover:bg-green-500/15 transition-all duration-200 shadow-[0_0_12px_rgba(34,197,94,0.12)]",
     iconClass: "text-green-400",
-    labelClass: "text-zinc-200",
+    labelClass: "text-zinc-100",
     clickable: true,
   },
   available: {
     icon: "▶",
     containerClass:
-      "border border-white/5 bg-transparent cursor-pointer hover:bg-white/[0.03] hover:border-white/10 transition-colors duration-200",
+      "border border-green-500/20 bg-green-500/[0.03] cursor-pointer hover:bg-green-500/[0.07] hover:border-green-500/35 transition-all duration-200",
     iconClass: "text-green-500",
-    labelClass: "text-zinc-300",
+    labelClass: "text-zinc-200",
     clickable: true,
   },
   locked: {
-    icon: "◈",
-    containerClass: "border border-white/[0.03] bg-transparent opacity-40 cursor-not-allowed",
-    iconClass: "text-zinc-600",
-    labelClass: "text-zinc-500",
+    icon: "○",
+    containerClass: "border border-white/[0.04] bg-transparent opacity-30 cursor-not-allowed select-none",
+    iconClass: "text-zinc-700",
+    labelClass: "text-zinc-600",
     clickable: false,
   },
   executed: {
     icon: "✓",
-    containerClass: "border border-white/[0.03] bg-transparent opacity-30 cursor-default",
-    iconClass: "text-zinc-500",
-    labelClass: "text-zinc-600 line-through",
+    containerClass: "border border-green-500/15 bg-green-500/[0.03] opacity-45 cursor-default",
+    iconClass: "text-green-600/70",
+    labelClass: "text-zinc-600 line-through decoration-zinc-600/50",
     clickable: false,
   },
 }
@@ -82,6 +82,7 @@ function ActionCard({ action, onHint, onSoundClick, onSoundLocked }: ActionCardP
       }}
       className={cn("rounded-md p-3", config.containerClass)}
       aria-disabled={!config.clickable}
+      title={action.state === "locked" ? "Complete previous actions to unlock" : undefined}
     >
       <div className="flex items-start gap-2">
         <span className={cn("font-mono text-[11px] mt-0.5 flex-shrink-0", config.iconClass)}>
@@ -94,11 +95,16 @@ function ActionCard({ action, onHint, onSoundClick, onSoundLocked }: ActionCardP
             </span>
             {action.state === "recommended" && (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-green-500/15 text-green-400 font-mono text-[9px] tracking-wider">
-                RECOMENDADO
+                RECOMMENDED
               </span>
             )}
             {action.state === "locked" && (
               <span className="font-mono text-[9px] text-zinc-600 tracking-wider">LOCKED</span>
+            )}
+            {action.state === "executed" && (
+              <span className="inline-flex items-center px-1 py-0.5 rounded bg-green-500/10 text-green-500/60 font-mono text-[9px]">
+                DONE
+              </span>
             )}
           </div>
           <p className="font-sans text-[11px] text-zinc-500 mt-0.5 leading-relaxed">

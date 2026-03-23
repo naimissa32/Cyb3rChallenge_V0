@@ -1,5 +1,7 @@
 "use client"
 
+import { useState, useEffect, useRef } from "react"
+
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
 import { useGameAudio } from "@/hooks/use-game-audio"
@@ -59,6 +61,19 @@ export function TopBar() {
 
   const { isMuted, toggleMute } = useGameAudio(screen)
 
+  const [scoreDelta, setScoreDelta] = useState<number | null>(null)
+  const prevScoreRef = useRef<number>(score)
+
+  useEffect(() => {
+    const delta = score - prevScoreRef.current
+    prevScoreRef.current = score
+    if (delta > 0) {
+      setScoreDelta(delta)
+      const id = setTimeout(() => setScoreDelta(null), 900)
+      return () => clearTimeout(id)
+    }
+  }, [score])
+
   const currentStage = scenario?.stages[currentStageIndex]
   const threat = THREAT_CONFIG[threatLevel]
   const stageBadge = currentStage ? STAGE_BADGE_CONFIG[currentStage.id] : null
@@ -66,12 +81,29 @@ export function TopBar() {
   const totalDuration = scenario?.stages
     .filter((s) => s.id !== "debrief")
     .reduce((sum, s) => sum + s.durationSeconds, 0) ?? 0
+
+  const remaining = Math.max(0, totalDuration - elapsedSeconds)
+
   const countdown = totalDuration > 0
     ? formatCountdown(elapsedSeconds, totalDuration)
     : formatElapsed(elapsedSeconds)
 
+  const timerClass = remaining < 60
+    ? "text-red-400 animate-pulse tabular-nums"
+    : remaining < 180
+      ? "text-amber-400 tabular-nums"
+      : "text-white/70 tabular-nums"
+
   return (
-    <header className="h-12 flex-shrink-0 flex items-center bg-[#080810] border-b border-white/5 font-mono text-xs">
+    <>
+    <header
+      className={cn(
+        "h-12 flex-shrink-0 flex items-center bg-[#080810] border-b font-mono text-xs transition-colors duration-700",
+        threatLevel === "critical"
+          ? "border-red-500/30 shadow-[0_2px_20px_rgba(239,68,68,0.08)]"
+          : "border-white/5"
+      )}
+    >
       {/* Brand */}
       <div className="flex items-center px-4 h-full border-r border-white/5 flex-shrink-0">
         <span className="text-green-400 font-bold tracking-widest">◈ CYB3R</span>
@@ -105,7 +137,7 @@ export function TopBar() {
       {/* Timer */}
       <div className="flex items-center gap-1.5 px-4 h-full border-r border-white/5 flex-shrink-0">
         <span className="text-white/25">⏱</span>
-        <span className="text-white/70 tabular-nums">{countdown}</span>
+        <span className={timerClass}>{countdown}</span>
       </div>
 
       {/* Threat level */}
@@ -132,9 +164,14 @@ export function TopBar() {
       </div>
 
       {/* Score */}
-      <div className="flex items-center gap-1.5 px-4 h-full border-r border-white/5 flex-shrink-0">
+      <div className="relative flex items-center gap-1.5 px-4 h-full border-r border-white/5 flex-shrink-0">
         <span className="text-white/25">◆</span>
         <span className="text-green-400 font-bold tabular-nums">{score} pts</span>
+        {scoreDelta !== null && scoreDelta > 0 && (
+          <span className="absolute -top-4 left-1/2 -translate-x-1/2 font-mono text-[10px] text-green-400 animate-score-pop pointer-events-none whitespace-nowrap">
+            +{scoreDelta} pts
+          </span>
+        )}
       </div>
 
       {/* Mute toggle */}
@@ -148,5 +185,14 @@ export function TopBar() {
         </button>
       </div>
     </header>
+
+    <style>{`
+      @keyframes scorePop {
+        0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+        100% { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+      }
+      .animate-score-pop { animation: scorePop 900ms ease-out forwards; }
+    `}</style>
+    </>
   )
 }

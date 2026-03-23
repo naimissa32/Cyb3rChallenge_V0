@@ -110,12 +110,22 @@ function TerminalTab() {
   }
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-[#040406]">
+    <div
+      className="flex-1 flex flex-col min-h-0 bg-[#020204]"
+      style={{ boxShadow: 'inset 0 0 40px rgba(34,197,94,0.03), 0 0 0 1px rgba(34,197,94,0.08)' }}
+    >
       {/* Output */}
       <div ref={outputRef} className="flex-1 overflow-y-auto px-4 py-3 min-h-0">
         {terminalHistory.map((entry, i) => {
           if (entry.kind === "blank") {
             return <div key={i} className="h-2" />
+          }
+          if (entry.kind === "system") {
+            return (
+              <div key={i} className="my-2 px-2 py-1.5 border-l-2 border-green-500/30 bg-green-500/[0.04] rounded-r-sm">
+                <span className="font-mono text-[10px] text-green-400/60">{entry.text}</span>
+              </div>
+            )
           }
           return (
             <div key={i} className={cn("font-mono text-xs leading-5", terminalEntryClass(entry))}>
@@ -150,8 +160,12 @@ function TerminalTab() {
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
+          autoFocus
           aria-label="Terminal input"
         />
+        {!inputValue && (
+          <span className="font-mono text-xs text-green-400 animate-pulse select-none">█</span>
+        )}
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 "use client"
 
 // 1. React/Next.js imports
-import React, { useMemo } from "react"
+import React, { useMemo, useEffect, useRef } from "react"
 
 // 2. Third-party
 import {
@@ -9,6 +9,7 @@ import {
   Background,
   BackgroundVariant,
   MarkerType,
+  useReactFlow,
 } from "@xyflow/react"
 import type { Node, Edge, NodeTypes, EdgeTypes } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
@@ -20,14 +21,107 @@ import type { SimulationNodeData } from "@/components/simulation/nodes/simulatio
 import { ParticleEdge } from "@/components/simulation/edges/particle-edge"
 import type { EdgeState, EdgeKind } from "@/types/simulation"
 
-// ─── Layout positions (IAM scenario kill chain) ───────────────────────────────
+// ─── Dynamic layout (BFS from attacker/root node) ─────────────────────────────
 
-const NODE_POSITIONS: Record<string, { x: number; y: number }> = {
-  "attacker": { x: 100, y: 180 },
-  "iam-service-account": { x: 340, y: 180 },
-  "ec2-instance": { x: 580, y: 180 },
-  "app-server-role": { x: 580, y: 340 },
-  "s3-bucket": { x: 820, y: 340 },
+function computeLayout(
+  nodes: { id: string; kind: string }[],
+  edges: { source: string; target: string }[]
+): Record<string, { x: number; y: number }> {
+  const outgoing = new Map<string, string[]>()
+  const incoming = new Map<string, string[]>()
+
+  for (const node of nodes) {
+    outgoing.set(node.id, [])
+    incoming.set(node.id, [])
+  }
+  for (const edge of edges) {
+    outgoing.get(edge.source)?.push(edge.target)
+    incoming.get(edge.target)?.push(edge.source)
+  }
+
+  // Start from attacker node, or first node with no incoming edges
+  const startNode =
+    nodes.find((n) => n.kind === "attacker") ??
+    nodes.find((n) => (incoming.get(n.id)?.length ?? 0) === 0) ??
+    nodes[0]
+
+  if (!startNode) return {}
+
+  // BFS to assign depth levels
+  const depth = new Map<string, number>()
+  const queue: string[] = [startNode.id]
+  depth.set(startNode.id, 0)
+
+  while (queue.length > 0) {
+    const current = queue.shift()!
+    const currentDepth = depth.get(current) ?? 0
+    for (const neighbor of outgoing.get(current) ?? []) {
+      if (!depth.has(neighbor)) {
+        depth.set(neighbor, currentDepth + 1)
+        queue.push(neighbor)
+      }
+    }
+  }
+
+  // Assign disconnected nodes beyond the deepest level
+  let maxDepth = depth.size > 0 ? Math.max(...depth.values()) : -1
+  for (const node of nodes) {
+    if (!depth.has(node.id)) depth.set(node.id, ++maxDepth)
+  }
+
+  // Group nodes by depth level
+  const byDepth = new Map<number, string[]>()
+  for (const [id, d] of depth.entries()) {
+    const group = byDepth.get(d) ?? []
+    group.push(id)
+    byDepth.set(d, group)
+  }
+
+  // Assign positions: x = depth * H_SPACING, y = centered per level
+  const H_SPACING = 230
+  const V_SPACING = 140
+  const START_X = 60
+  const CENTER_Y = 200
+
+  const positions: Record<string, { x: number; y: number }> = {}
+  for (const [d, ids] of byDepth.entries()) {
+    const totalHeight = (ids.length - 1) * V_SPACING
+    ids.forEach((id, i) => {
+      positions[id] = {
+        x: START_X + d * H_SPACING,
+        y: CENTER_Y - totalHeight / 2 + i * V_SPACING,
+      }
+    })
+  }
+
+  return positions
+}
+
+// ─── Graph controller (auto-fitView on visible node changes) ─────────────────
+
+interface GraphControllerProps {
+  nodes: Node<SimulationNodeData>[]
+}
+
+function GraphController({ nodes }: GraphControllerProps): null {
+  const { fitView } = useReactFlow()
+  const prevCountRef = useRef<number>(-1)
+
+  const visibleCount = nodes.filter(
+    (n) => n.data.currentState !== "hidden"
+  ).length
+
+  useEffect(() => {
+    if (visibleCount !== prevCountRef.current) {
+      prevCountRef.current = visibleCount
+      const id = setTimeout(() => {
+        fitView({ padding: 0.3, duration: 600 })
+      }, 80)
+      return () => clearTimeout(id)
+    }
+  }, [visibleCount, fitView])
+
+  return null
 }
 
 // ─── Node / Edge type registrations ──────────────────────────────────────────
@@ -65,9 +159,11 @@ export function AttackGraph(): React.ReactElement {
   const nodes: Node<SimulationNodeData>[] = useMemo(() => {
     if (!scenario) return []
 
+    const positions = computeLayout(scenario.nodes, scenario.edges)
+
     return scenario.nodes.map((simNode) => {
       const currentState = nodeStates[simNode.id] ?? simNode.state
-      const position = NODE_POSITIONS[simNode.id] ?? { x: 0, y: 0 }
+      const position = positions[simNode.id] ?? { x: 0, y: 0 }
 
       return {
         id: simNode.id,
@@ -133,8 +229,8 @@ export function AttackGraph(): React.ReactElement {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView
-        fitViewOptions={{ padding: 0.25, maxZoom: 1.2 }}
-        panOnDrag={false}
+        fitViewOptions={{ padding: 0.3, maxZoom: 1.2 }}
+        panOnDrag={true}
         zoomOnScroll={false}
         zoomOnPinch={false}
         zoomOnDoubleClick={false}
@@ -144,6 +240,7 @@ export function AttackGraph(): React.ReactElement {
         proOptions={{ hideAttribution: true }}
         style={{ background: "#060608" }}
       >
+        <GraphController nodes={nodes} />
         <Background
           variant={BackgroundVariant.Dots}
           gap={24}

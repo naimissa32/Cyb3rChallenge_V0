@@ -134,14 +134,16 @@ interface MessageItemProps {
 function MessageItem({ message, isFirst }: MessageItemProps) {
   const config = ROLE_CONFIG[message.role]
   const isNew  = !typedMessageIds.has(message.id)
+  const isUrgent = message.role === "threat-intel" ||
+    /URGENT|CRITICAL|BREACH|ATTACK|RANSOMWARE/i.test(message.text)
 
   return (
     <div
       className={cn(
         "pb-3 mb-3",
-        !isFirst && "border-t border-white/[0.03] pt-3",
-        // Container fades in immediately — text types within it
-        isNew ? "animate-msg-in" : "opacity-100"
+        !isFirst && "border-t border-white/[0.04] pt-3",
+        isNew ? "animate-msg-in" : "opacity-100",
+        isUrgent && "border-l-2 border-red-500/40 pl-2 -ml-2 bg-red-950/[0.15] pr-1 rounded-r-sm"
       )}
     >
       {/* Badge + timestamp */}
@@ -154,11 +156,11 @@ function MessageItem({ message, isFirst }: MessageItemProps) {
         >
           {config.badge}
         </span>
-        <span className="font-mono text-[10px] text-zinc-600">{message.timestamp}</span>
+        <span className="font-mono text-[10px] text-zinc-500 font-semibold">{message.timestamp}</span>
       </div>
 
       {/* Role name */}
-      <p className={cn("font-mono text-[10px] mb-1.5", config.textClass)}>{config.label}</p>
+      <p className={cn("font-mono text-[10px] mb-1.5 font-semibold", config.textClass)}>{config.label}</p>
 
       {/* Body — typewriter for new messages */}
       <p className="font-sans text-xs text-zinc-300 leading-relaxed">
@@ -182,7 +184,7 @@ export function IncidentChat() {
   // Auto-scroll on new messages
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+      scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
     }
   }, [chatMessages])
 
