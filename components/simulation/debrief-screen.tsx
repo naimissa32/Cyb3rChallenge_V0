@@ -27,36 +27,19 @@ interface LearningPoint {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const IAM_NODES: DebriefNode[] = [
-  { id: "attacker", label: "Attacker" },
-  { id: "iam-service-account", label: "IAM" },
-  { id: "ec2-instance", label: "EC2" },
-  { id: "app-server-role", label: "Role" },
-  { id: "s3-bucket", label: "S3" },
-]
-
-const LEARNING_POINTS: LearningPoint[] = [
-  {
-    number: 1,
-    title: "AssumeRole abuse es el vector más común en AWS",
-    description:
-      "Las service accounts con access keys de larga duración son targets de alto valor. Rotá las keys regularmente y usá roles temporales con STS.",
-  },
-  {
-    number: 2,
-    title: "Las trust policies definen quién puede asumir un rol",
-    description:
-      "Una trust policy con Principal ':root' permite que cualquier entidad de la cuenta asuma el rol. Siempre especificá el ARN exacto.",
-  },
-  {
-    number: 3,
-    title: "El orden de contención importa para forensics",
-    description:
-      "El protocolo correcto: capturar evidencia → aislar → revocar → deshabilitar key. Invertir el orden destruye evidencia forense.",
-  },
-]
-
 const MAX_SCORE = 800
+
+// Max nodes to show in the attack path SVG
+const MAX_ATTACK_PATH_NODES = 5
+
+// Human-readable state labels for the legend
+const STATE_LABELS: Partial<Record<NodeState, string>> = {
+  compromised: "compromised",
+  contained:   "contained",
+  suspicious:  "suspicious",
+  safe:        "safe",
+  unknown:     "unknown",
+}
 
 // ─── Node color helpers ───────────────────────────────────────────────────────
 
@@ -122,20 +105,20 @@ function renderTitle(title: string): React.ReactNode {
 // ─── Attack Path SVG ──────────────────────────────────────────────────────────
 
 interface AttackPathProps {
+  nodes: DebriefNode[]
   nodeStates: Record<string, NodeState>
 }
 
-function AttackPathSvg({ nodeStates }: AttackPathProps): React.ReactElement {
+function AttackPathSvg({ nodes, nodeStates }: AttackPathProps): React.ReactElement {
   const nodeWidth = 72
   const nodeHeight = 40
   const arrowGap = 32
-  const totalNodes = IAM_NODES.length
+  const totalNodes = nodes.length
   const svgWidth = totalNodes * nodeWidth + (totalNodes - 1) * arrowGap
   const svgHeight = 80
   const centerY = svgHeight / 2
 
-  const s3State = nodeStates["s3-bucket"] ?? "hidden"
-  const isS3Compromised = s3State === "compromised"
+  const hasUncontained = nodes.some((n) => nodeStates[n.id] === "compromised")
 
   return (
     <div className="flex flex-col items-center gap-2">
@@ -147,9 +130,9 @@ function AttackPathSvg({ nodeStates }: AttackPathProps): React.ReactElement {
         role="img"
         className="overflow-visible"
       >
-        {IAM_NODES.map((node, i) => {
+        {nodes.map((node, i) => {
           const x = i * (nodeWidth + arrowGap)
-          const state = nodeStates[node.id] ?? "hidden"
+          const state = nodeStates[node.id] ?? "unknown"
           const strokeColor = getNodeStrokeColor(state)
           const textFill = getNodeTextFill(state)
           const showCheck = shouldShowCheck(state)
@@ -187,18 +170,18 @@ function AttackPathSvg({ nodeStates }: AttackPathProps): React.ReactElement {
                 strokeOpacity={0.7}
               />
 
-              {/* Node label */}
+              {/* Node label — truncated to fit */}
               <text
                 x={x + nodeWidth / 2}
                 y={centerY + 1}
                 textAnchor="middle"
                 dominantBaseline="middle"
                 fill={textFill}
-                fontSize={11}
+                fontSize={10}
                 fontFamily="monospace"
                 fontWeight={600}
               >
-                {node.label}
+                {node.label.length > 8 ? node.label.slice(0, 7) + "…" : node.label}
               </text>
 
               {/* Check mark for contained/safe */}
@@ -220,9 +203,9 @@ function AttackPathSvg({ nodeStates }: AttackPathProps): React.ReactElement {
         })}
       </svg>
 
-      {isS3Compromised && (
+      {hasUncontained && (
         <p className="font-mono text-xs text-red-400 tracking-widest uppercase animate-pulse">
-          ⚠ EXFILTRADO
+          ⚠ NODO NO CONTENIDO
         </p>
       )}
     </div>
@@ -292,6 +275,31 @@ export function DebriefScreen(): React.ReactElement {
   const isFailed = isGameOver && gameOverReason !== null && gameOverReason !== "success"
   const title = scenario?.title ?? "AWS IAM Compromise"
 
+  // Build attack path from scenario nodes (skip "hidden" ones, cap to MAX_ATTACK_PATH_NODES)
+  // Order: attacker first, then by kind priority, exclude fully hidden nodes
+  const attackPathNodes: DebriefNode[] = (() => {
+    if (!scenario) return []
+    const kindOrder = ["attacker", "identity", "compute", "role", "data", "unknown"]
+    const sorted = [...scenario.nodes].sort((a, b) => {
+      const ai = kindOrder.indexOf(a.kind)
+      const bi = kindOrder.indexOf(b.kind)
+      return ai - bi
+    })
+    return sorted
+      .filter((n) => (nodeStates[n.id] ?? n.state) !== "hidden")
+      .slice(0, MAX_ATTACK_PATH_NODES)
+      .map((n) => ({ id: n.id, label: n.label }))
+  })()
+
+  // Derive learning points from scenario objectives (dynamic fallback)
+  const learningPoints: LearningPoint[] = scenario?.objectives
+    ? scenario.objectives.slice(0, 3).map((obj, i) => ({
+        number: i + 1,
+        title: obj,
+        description: "",
+      }))
+    : []
+
   const handleReplay = useCallback(() => {
     resetSimulation()
   }, [resetSimulation])
@@ -356,22 +364,31 @@ export function DebriefScreen(): React.ReactElement {
           >
             Attack Path
           </h2>
-          <div className="flex items-center justify-center py-2 overflow-x-auto">
-            <AttackPathSvg nodeStates={nodeStates} />
-          </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-1.5 justify-center">
-            {IAM_NODES.map((node) => {
-              const state = nodeStates[node.id] ?? "hidden"
-              return (
-                <div key={node.id} className="flex items-center gap-1.5">
-                  <span className={cn("font-mono text-xs", getNodeTextClass(state))}>
-                    {node.label}
-                  </span>
-                  <span className="font-mono text-xs text-zinc-600">{state}</span>
-                </div>
-              )
-            })}
-          </div>
+          {attackPathNodes.length > 0 ? (
+            <>
+              <div className="flex items-center justify-center py-2 overflow-x-auto">
+                <AttackPathSvg nodes={attackPathNodes} nodeStates={nodeStates} />
+              </div>
+              <div className="flex flex-wrap gap-x-5 gap-y-1.5 justify-center">
+                {attackPathNodes.map((node) => {
+                  const state = nodeStates[node.id] ?? "unknown"
+                  const stateLabel = STATE_LABELS[state] ?? state
+                  return (
+                    <div key={node.id} className="flex items-center gap-1.5">
+                      <span className={cn("font-mono text-xs", getNodeTextClass(state))}>
+                        {node.label}
+                      </span>
+                      <span className="font-mono text-xs text-zinc-600">{stateLabel}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            </>
+          ) : (
+            <p className="font-mono text-xs text-zinc-600 italic text-center py-4">
+              No se detectaron nodos durante la simulación.
+            </p>
+          )}
         </section>
 
         {/* Score Breakdown */}
@@ -395,32 +412,36 @@ export function DebriefScreen(): React.ReactElement {
         </section>
 
         {/* Learning Points */}
-        <section className="flex flex-col gap-4" aria-labelledby="learning-points-heading">
-          <h2
-            id="learning-points-heading"
-            className="font-mono text-xs text-zinc-500 tracking-widest uppercase"
-          >
-            Learning Points
-          </h2>
-          <div className="flex flex-col gap-3">
-            {LEARNING_POINTS.map((point) => (
-              <div
-                key={point.number}
-                className="bg-[#0d0d0f] border border-white/5 border-l-2 border-l-green-500/50 rounded-sm p-5 flex gap-4"
-              >
-                <span className="font-mono text-sm text-green-400 flex-shrink-0 w-5 pt-px">
-                  {point.number}.
-                </span>
-                <div className="flex flex-col gap-1.5">
-                  <p className="font-mono text-sm font-bold text-zinc-200">{point.title}</p>
-                  <p className="font-sans text-sm text-zinc-400 leading-relaxed">
-                    {point.description}
-                  </p>
+        {learningPoints.length > 0 && (
+          <section className="flex flex-col gap-4" aria-labelledby="learning-points-heading">
+            <h2
+              id="learning-points-heading"
+              className="font-mono text-xs text-zinc-500 tracking-widest uppercase"
+            >
+              Learning Points
+            </h2>
+            <div className="flex flex-col gap-3">
+              {learningPoints.map((point) => (
+                <div
+                  key={point.number}
+                  className="bg-[#0d0d0f] border border-white/5 border-l-2 border-l-green-500/50 rounded-sm p-5 flex gap-4"
+                >
+                  <span className="font-mono text-sm text-green-400 flex-shrink-0 w-5 pt-px">
+                    {point.number}.
+                  </span>
+                  <div className="flex flex-col gap-1.5">
+                    <p className="font-mono text-sm font-bold text-zinc-200">{point.title}</p>
+                    {point.description && (
+                      <p className="font-sans text-sm text-zinc-400 leading-relaxed">
+                        {point.description}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* CTAs */}
         <footer className="flex items-center gap-4 pt-2 pb-4">

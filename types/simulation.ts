@@ -216,7 +216,7 @@ export interface SimulationState {
   executeAction: (actionId: ActionId) => void
   executeCommand: (command: string) => void
   hintAction: (actionId: ActionId) => void
-  applyEffects: (effects: Effect[]) => void
+  applyEffects: (effects: Effect[], source?: string) => void
   tick: () => void
   resetSimulation: () => void
 }

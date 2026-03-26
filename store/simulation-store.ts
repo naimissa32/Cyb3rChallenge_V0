@@ -149,7 +149,8 @@ export const useSimulationStore = create<State>()(
         if (a) a.state = "executed"
       })
 
-      get().applyEffects([...effects, ...penaltyEffects])
+      // Pass action label as source so score entries show the action name
+      get().applyEffects([...effects, ...penaltyEffects], action.label)
     },
 
     // ─── Execute terminal command ─────────────────────────────────────────────
@@ -202,8 +203,18 @@ export const useSimulationStore = create<State>()(
         if (action && action.state !== "locked" && action.state !== "executed") {
           get().executeAction(actionId)
         }
-      } else if (actionId === "status") {
-        get().applyEffects(ACTION_EFFECTS["status"] ?? [])
+      }
+      // status: use scenario-specific effects if available, otherwise skip chat
+      // (status output is already rendered in the terminal — no need for a chat message)
+      else if (actionId === "status") {
+        const scenarioStatusEffects = get().scenario?.actionEffects?.["status"]
+        if (scenarioStatusEffects && scenarioStatusEffects.length > 0) {
+          // Only apply non-chat effects from scenario to avoid spammy messages on every status call
+          const nonChatEffects = scenarioStatusEffects.filter((e) => e.type !== "chat")
+          if (nonChatEffects.length > 0) {
+            get().applyEffects(nonChatEffects)
+          }
+        }
       }
     },
 
@@ -223,7 +234,7 @@ export const useSimulationStore = create<State>()(
 
     // ─── Apply effects ────────────────────────────────────────────────────────
 
-    applyEffects: (effects: Effect[]) => {
+    applyEffects: (effects: Effect[], source?: string) => {
       set((s) => {
         for (const effect of effects) {
           switch (effect.type) {
@@ -238,7 +249,7 @@ export const useSimulationStore = create<State>()(
             case "score": {
               s.score = Math.max(0, s.score + effect.delta)
               const entry: ScoreEntry = {
-                label: `Score ${effect.delta > 0 ? "+" : ""}${effect.delta}`,
+                label: source ?? `Score ${effect.delta > 0 ? "+" : ""}${effect.delta}`,
                 delta: effect.delta,
                 timestamp: Date.now(),
               }
@@ -345,7 +356,8 @@ export const useSimulationStore = create<State>()(
       const criticalNode = scenario.criticalNodeId
       if (!isGameOver && criticalNode && nodeStates[criticalNode] === "compromised") {
         if (elapsedSeconds >= totalDuration * 0.75) {
-          get().applyEffects([{ type: "game-over", reason: "El atacante exfiltró datos de S3. Incident failed." }])
+          const criticalLabel = scenario.nodes.find((n) => n.id === criticalNode)?.label ?? "sistema crítico"
+          get().applyEffects([{ type: "game-over", reason: `El atacante comprometió ${criticalLabel} sin ser contenido. Incident failed.` }])
         }
       }
     },
