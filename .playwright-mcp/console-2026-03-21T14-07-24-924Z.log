@@ -1,0 +1,27 @@
+[     251ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15258:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15130:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15246:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15230:20 @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297
+[   71763ms] Error: [Immer] The plugin for 'MapSet' has not been loaded into Immer. To enable the plugin, import and call `enableMapSet()` when initializing your application.
+    at die (http://localhost:3000/_next/static/chunks/node_modules_0851b88c._.js:162:15)
+    at getPlugin (http://localhost:3000/_next/static/chunks/node_modules_0851b88c._.js:324:9)
+    at createProxy (http://localhost:3000/_next/static/chunks/node_modules_0851b88c._.js:875:109)
+    at Object.get (http://localhost:3000/_next/static/chunks/node_modules_0851b88c._.js:604:32)
+    at http://localhost:3000/_next/static/chunks/_cc76190b._.js:1122:31
+    at http://localhost:3000/_next/static/chunks/node_modules_0851b88c._.js:759:64
+    at Immer2.produce (http://localhost:3000/_next/static/chunks/node_modules_0851b88c._.js:770:30)
+    at curriedProduce (http://localhost:3000/_next/static/chunks/node_modules_0851b88c._.js:759:33)
+    at setState (http://localhost:3000/_next/static/chunks/node_modules_0851b88c._.js:13:59)
+    at store.setState (http://localhost:3000/_next/static/chunks/node_modules_0851b88c._.js:1699:20)
+    at Object.applyEffects (http://localhost:3000/_next/static/chunks/_cc76190b._.js:1066:13)
+    at executeAction (http://localhost:3000/_next/static/chunks/_cc76190b._.js:1000:19)
+    at handleClick (http://localhost:3000/_next/static/chunks/_cc76190b._.js:2243:31)
+    at executeDispatch (http://localhost:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js:10314:13)
+    at runWithFiberInDEV (http://localhost:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js:965:74)
+    at processDispatchQueue (http://localhost:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js:10340:41)
+    at http://localhost:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js:10615:13
+    at batchedUpdates$1 (http://localhost:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js:2253:44)
+    at dispatchEventForPluginEventSystem (http://localhost:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js:10416:9)
+    at dispatchEvent (http://localhost:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js:12935:37)
+    at dispatchDiscreteEvent (http://localhost:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js:12917:64)

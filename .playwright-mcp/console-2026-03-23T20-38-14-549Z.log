@@ -1,0 +1,252 @@
+[     322ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15185:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15057:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15173:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15157:20 @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:2297
+[  219438ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[  219455ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[  219496ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[  219507ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[  219513ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[  219561ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[  219610ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[  219633ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[  219659ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[  219670ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[  219678ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/challenge-theme.mp3:0
+[  265552ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[  265565ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[  265566ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[  265592ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[  265597ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[  265620ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[  265705ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[  265705ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[  265706ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[  265723ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[ 1651845ms] [ERROR] ./components/simulation/top-bar.tsx:188:13
+Parsing ecmascript source code failed
+  186 |     </header>
+  187 |
+> 188 |     <style>{`
+      |             ^
+> 189 |       @keyframes scorePop {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 190 |         0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 191 |         100% { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 192 |       }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 193 |       .animate-score-pop { animation: scorePop 900ms ease-out forwards; }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 194 |     `}</style>
+      | ^^^^^^
+  195 |   )
+  196 | }
+  197 |
+
+Unexpected token `no substitution template literal`. Expected identifier, string literal, numeric literal or [ for the computed key
+
+Import traces:
+  Client Component Browser:
+    ./components/simulation/top-bar.tsx [Client Component Browser]
+    ./components/simulation/simulation-shell.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./components/simulation/top-bar.tsx [Client Component SSR]
+    ./components/simulation/simulation-shell.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:3127
+[ 1664851ms] [ERROR] ./components/simulation/top-bar.tsx:188:13
+Parsing ecmascript source code failed
+  186 |     </header>
+  187 |
+> 188 |     <style>{`
+      |             ^
+> 189 |       @keyframes scorePop {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 190 |         0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 191 |         100% { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 192 |       }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 193 |       .animate-score-pop { animation: scorePop 900ms ease-out forwards; }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 194 |     `}</style>
+      | ^^^^^^
+  195 |   )
+  196 | }
+  197 |
+
+Unexpected token `no substitution template literal`. Expected identifier, string literal, numeric literal or [ for the computed key
+
+Import traces:
+  Client Component Browser:
+    ./components/simulation/top-bar.tsx [Client Component Browser]
+    ./components/simulation/simulation-shell.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./components/simulation/top-bar.tsx [Client Component SSR]
+    ./components/simulation/simulation-shell.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:3127
+[ 1679539ms] [ERROR] ./components/simulation/top-bar.tsx:188:13
+Parsing ecmascript source code failed
+  186 |     </header>
+  187 |
+> 188 |     <style>{`
+      |             ^
+> 189 |       @keyframes scorePop {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 190 |         0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 191 |         100% { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 192 |       }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 193 |       .animate-score-pop { animation: scorePop 900ms ease-out forwards; }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 194 |     `}</style>
+      | ^^^^^^
+  195 |   )
+  196 | }
+  197 |
+
+Unexpected token `no substitution template literal`. Expected identifier, string literal, numeric literal or [ for the computed key
+
+Import traces:
+  Client Component Browser:
+    ./components/simulation/top-bar.tsx [Client Component Browser]
+    ./components/simulation/simulation-shell.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./components/simulation/top-bar.tsx [Client Component SSR]
+    ./components/simulation/simulation-shell.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:3127
+[ 1697788ms] [ERROR] ./components/simulation/top-bar.tsx:188:13
+Parsing ecmascript source code failed
+  186 |     </header>
+  187 |
+> 188 |     <style>{`
+      |             ^
+> 189 |       @keyframes scorePop {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 190 |         0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 191 |         100% { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 192 |       }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 193 |       .animate-score-pop { animation: scorePop 900ms ease-out forwards; }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 194 |     `}</style>
+      | ^^^^^^
+  195 |   )
+  196 | }
+  197 |
+
+Unexpected token `no substitution template literal`. Expected identifier, string literal, numeric literal or [ for the computed key
+
+Import traces:
+  Client Component Browser:
+    ./components/simulation/top-bar.tsx [Client Component Browser]
+    ./components/simulation/simulation-shell.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./components/simulation/top-bar.tsx [Client Component SSR]
+    ./components/simulation/simulation-shell.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:3127
+[ 1702804ms] [ERROR] ./components/simulation/top-bar.tsx:188:13
+Parsing ecmascript source code failed
+  186 |     </header>
+  187 |
+> 188 |     <style>{`
+      |             ^
+> 189 |       @keyframes scorePop {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 190 |         0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 191 |         100% { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 192 |       }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 193 |       .animate-score-pop { animation: scorePop 900ms ease-out forwards; }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 194 |     `}</style>
+      | ^^^^^^
+  195 |   )
+  196 | }
+  197 |
+
+Unexpected token `no substitution template literal`. Expected identifier, string literal, numeric literal or [ for the computed key
+
+Import traces:
+  Client Component Browser:
+    ./components/simulation/top-bar.tsx [Client Component Browser]
+    ./components/simulation/simulation-shell.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./components/simulation/top-bar.tsx [Client Component SSR]
+    ./components/simulation/simulation-shell.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:3127
+[ 1721822ms] [ERROR] ./components/simulation/top-bar.tsx:197:1
+Parsing ecmascript source code failed
+  195 |     `}</style>
+  196 |   )
+> 197 | }
+      | ^
+  198 |
+
+Unexpected token. Did you mean `{'}'}` or `&rbrace;`?
+
+Import traces:
+  Client Component Browser:
+    ./components/simulation/top-bar.tsx [Client Component Browser]
+    ./components/simulation/simulation-shell.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Client Component Browser]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./components/simulation/top-bar.tsx [Client Component SSR]
+    ./components/simulation/simulation-shell.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Client Component SSR]
+    ./components/simulation/scenario-creator.tsx [Server Component]
+    ./app/simulation/create/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:3127

@@ -10,11 +10,12 @@ import type { ScenarioGenerationInput, Scenario } from "@/types/simulation"
 import { buildScenarioPrompt } from "@/lib/simulation/scenario-prompt-builder"
 import { parseScenarioResponse, generateScenarioRetryPrompt } from "@/lib/simulation/scenario-parser"
 import { generateChallengeWithOpenAI, isOpenAIConfigured } from "@/lib/llm/openai-client"
-import { generateChallengeWithAnthropic, isAnthropicConfigured } from "@/lib/llm/anthropic-client"
+import { generateChallengeWithAnthropic, isAnthropicConfigured, HAIKU_MODEL } from "@/lib/llm/anthropic-client"
 import { logger, LogCategory } from "@/lib/utils/logger"
 
 // Scenarios are larger than challenges — they carry the full graph + effects
-const SCENARIO_MAX_TOKENS = 6000
+// 6000 was insufficient; actionEffects alone can exceed that limit
+const SCENARIO_MAX_TOKENS = 12000
 
 export interface ScenarioGenerationResult {
   success: boolean
@@ -175,6 +176,8 @@ async function callProvider(provider: "openai" | "anthropic", prompt: string): P
 
   return generateChallengeWithAnthropic(
     prompt,
-    `Generate the complete scenario JSON.`
+    `Generate the complete scenario JSON.`,
+    SCENARIO_MAX_TOKENS,
+    HAIKU_MODEL
   )
 }

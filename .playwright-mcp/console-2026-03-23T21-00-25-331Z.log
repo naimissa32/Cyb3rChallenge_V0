@@ -1,0 +1,18 @@
+[   15620ms] [ERROR] Failed to load resource: the server responded with a status of 404 () @ https://app.hackviser.com/locales/en-US.json:0
+[   45800ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_CLOSED @ https://www.google.com/ccm/collect?frm=0&en=page_view&dr=accounts.google.com&dl=https%3A%2F%2Fapp.hackviser.com%2Flogin%2Fgoogle%2Fcallback&scrsrc=app.hackviser.com&rnd=1076719560.1774299671&auid=1431814003.1774299638&navt=n&npa=0&did=dYzg1YT&gdid=dYzg1YT&gtm=45g92e63j1v9175402405z89175397234za20kzb9175397234zd9175397234xec&gcd=13l3l3l3l1l1&dma=0&tag_exp=103116026~103200004~115938465~115938469~116024733~117484252~118104773&apve=1&apvf=f&gap.gtb=2&apvc=1&tids=AW-11475061590&tid=AW-11475061590&tft=1774299671050&tfd=1377:0
+[   47491ms] TypeError: Cannot read properties of undefined (reading 'hpm')
+    at ChH.start (https://www.gstatic.com/recaptcha/releases/qm3PSRIx10pekcnS9DjGnjPW/recaptcha__en.js:1296:347)
+    at https://www.gstatic.com/recaptcha/releases/qm3PSRIx10pekcnS9DjGnjPW/recaptcha__en.js:249:435
+[   48173ms] [ERROR] Attestation check for Attribution Reporting on https://www.google-analytics.com failed. @ https://app.hackviser.com/login/google/callback?state=14j75&iss=https%3A%2F%2Faccounts.google.com&code=4%2F0Aci98E9VbDnZe6BPMaz8A7mv4T59MejgDcO9hVJ6L4BZ7xPVrjj3xKskToii2g-KZZjDdg&scope=email+profile+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.profile+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email+openid&authuser=0&prompt=consent:0
+[   48213ms] [ERROR] Error: <svg> attribute height: Expected length, "auto". @ https://app.hackviser.com/_next/static/chunks/framework-67377821ad5cb03e.js:0
+[   48978ms] [ERROR] Failed to load resource: the server responded with a status of 400 () @ https://api.hackviser.com/api/v1/nodes/user:0
+[   48991ms] [ERROR] Failed to load resource: the server responded with a status of 400 () @ https://api.hackviser.com/api/v1/hackerbox/active:0
+[   49009ms] [ERROR] Failed to load resource: the server responded with a status of 400 () @ https://api.hackviser.com/api/v1/subscriptions/active:0
+[   49638ms] [ERROR] Failed to load resource: the server responded with a status of 400 () @ https://api.hackviser.com/api/v1/hackerbox/active:0
+[   57161ms] [ERROR] Error: <svg> attribute height: Expected length, "auto". @ https://app.hackviser.com/_next/static/chunks/framework-67377821ad5cb03e.js:0
+[   57816ms] [ERROR] Failed to load resource: the server responded with a status of 400 () @ https://api.hackviser.com/api/v1/hackerbox/active:0
+[   57824ms] [ERROR] Failed to load resource: the server responded with a status of 400 () @ https://api.hackviser.com/api/v1/subscriptions/active:0
+[   57836ms] [ERROR] Failed to load resource: the server responded with a status of 400 () @ https://api.hackviser.com/api/v1/nodes/user:0
+[   58117ms] [ERROR] Failed to load resource: the server responded with a status of 400 () @ https://api.hackviser.com/api/v1/hackerbox/active:0
+[  110408ms] [ERROR] Invalid href passed to next/router: //academy/categories/programming, repeated forward-slashes (//) or backslashes \ are not valid in the href @ https://app.hackviser.com/_next/static/chunks/main-979f5eed46b3c732.js:0
+[  120599ms] [ERROR] Failed to load resource: the server responded with a status of 400 () @ https://api.hackviser.com/api/v1/trainings/e42ece60-d57b-434b-8016-ce6648ca93c8/enroll:0
