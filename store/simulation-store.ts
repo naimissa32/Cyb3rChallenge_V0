@@ -6,7 +6,7 @@ import { enableMapSet } from "immer"
 
 enableMapSet()
 import { ACTION_EFFECTS, PREMATURE_ACTION_PENALTIES } from "@/lib/simulation/action-effects"
-import { parseCommand, ACTION_HINT_COMMANDS } from "@/lib/simulation/command-parser"
+import { parseCommand, ACTION_HINT_COMMANDS, COMMAND_TARGET_NODES } from "@/lib/simulation/command-parser"
 import type {
   SimulationState,
   Scenario,
@@ -154,17 +154,21 @@ export const useSimulationStore = create<State>()(
     },
 
     // ─── Execute terminal command ─────────────────────────────────────────────
+    // Orchestrates the synchronization sequence:
+    //   T+0ms   → command shown + target node enters ANALYZING
+    //   T+200ms → first output line appears
+    //   +150ms  → each subsequent line
+    //   +200ms after last line → effects applied (node exits ANALYZING → final state)
 
     executeCommand: (input: string) => {
       const { actionId, output } = parseCommand(input)
 
-      // Append command + output to terminal history
-      // For action commands: check lock state BEFORE showing output to avoid
-      // displaying success messages for actions that won't actually execute.
-      set((s) => {
-        s.terminalHistory.push({ kind: "command", text: input })
+      // Always show the command immediately
+      set((s) => { s.terminalHistory.push({ kind: "command", text: input }) })
 
-        if (actionId === "status") {
+      // ── status command ──────────────────────────────────────────────────────
+      if (actionId === "status") {
+        set((s) => {
           const stage = s.scenario?.stages[s.currentStageIndex]
           s.terminalHistory.push({ kind: "output", text: `Stage:       ${stage?.label ?? "—"}` })
           s.terminalHistory.push({ kind: "output", text: `Threat:      ${s.threatLevel.toUpperCase()}` })
@@ -174,48 +178,68 @@ export const useSimulationStore = create<State>()(
           const total = s.scenario?.nodes.length ?? 0
           s.terminalHistory.push({ kind: "output", text: `Nodes found: ${found} / ${total}` })
           s.terminalHistory.push({ kind: "blank", text: "" })
-        } else if (actionId) {
-          const action = s.actions.find((a: GameAction) => a.id === actionId)
-          if (action?.state === "locked") {
-            s.terminalHistory.push({ kind: "warn", text: "⚠ Acción no disponible aún. Necesitás más contexto antes de intentar esto." })
-            s.terminalHistory.push({ kind: "output", text: "Continuá investigando con los comandos disponibles. Escribí 'help' para ver opciones." })
-            s.terminalHistory.push({ kind: "blank", text: "" })
-          } else if (action?.state === "executed") {
-            s.terminalHistory.push({ kind: "output", text: "✓ Esta acción ya fue ejecutada anteriormente." })
-            s.terminalHistory.push({ kind: "blank", text: "" })
-          } else {
-            for (const line of output) {
-              s.terminalHistory.push(line)
-            }
-            s.terminalHistory.push({ kind: "blank", text: "" })
-          }
-        } else {
-          for (const line of output) {
-            s.terminalHistory.push(line)
-          }
-          s.terminalHistory.push({ kind: "blank", text: "" })
-        }
-      })
-
-      // Execute the action only if unlocked and not yet executed
-      if (actionId && actionId !== "status") {
-        const action = get().actions.find((a) => a.id === actionId)
-        if (action && action.state !== "locked" && action.state !== "executed") {
-          get().executeAction(actionId)
-        }
-      }
-      // status: use scenario-specific effects if available, otherwise skip chat
-      // (status output is already rendered in the terminal — no need for a chat message)
-      else if (actionId === "status") {
+        })
         const scenarioStatusEffects = get().scenario?.actionEffects?.["status"]
         if (scenarioStatusEffects && scenarioStatusEffects.length > 0) {
-          // Only apply non-chat effects from scenario to avoid spammy messages on every status call
           const nonChatEffects = scenarioStatusEffects.filter((e) => e.type !== "chat")
-          if (nonChatEffects.length > 0) {
-            get().applyEffects(nonChatEffects)
-          }
+          if (nonChatEffects.length > 0) get().applyEffects(nonChatEffects)
         }
+        return
       }
+
+      // ── unknown command ─────────────────────────────────────────────────────
+      if (!actionId) {
+        set((s) => {
+          for (const line of output) s.terminalHistory.push(line)
+          s.terminalHistory.push({ kind: "blank", text: "" })
+        })
+        return
+      }
+
+      // ── known action command ─────────────────────────────────────────────────
+      const action = get().actions.find((a) => a.id === actionId)
+
+      if (!action || action.state === "locked") {
+        set((s) => {
+          s.terminalHistory.push({ kind: "warn", text: "⚠ Acción no disponible aún. Necesitás más contexto antes de intentar esto." })
+          s.terminalHistory.push({ kind: "output", text: "Continuá investigando con los comandos disponibles. Escribí 'help' para ver opciones." })
+          s.terminalHistory.push({ kind: "blank", text: "" })
+        })
+        return
+      }
+
+      if (action.state === "executed") {
+        set((s) => {
+          s.terminalHistory.push({ kind: "output", text: "✓ Esta acción ya fue ejecutada anteriormente." })
+          s.terminalHistory.push({ kind: "blank", text: "" })
+        })
+        return
+      }
+
+      // ── synchronization sequence for valid actions ──────────────────────────
+
+      // T+0ms: set target node(s) to ANALYZING immediately
+      const targetNodeId = COMMAND_TARGET_NODES[actionId] ?? null
+      if (targetNodeId) {
+        set((s) => { s.nodeStates[targetNodeId] = "analyzing" })
+      }
+
+      // Print output lines one by one with staggered delays
+      const LINE_DELAY_MS  = 160
+      const FIRST_LINE_MS  = 200
+
+      output.forEach((line, i) => {
+        setTimeout(() => {
+          set((s) => { s.terminalHistory.push(line) })
+        }, FIRST_LINE_MS + i * LINE_DELAY_MS)
+      })
+
+      // After all lines + buffer: apply effects (transitions node out of ANALYZING)
+      const totalDelayMs = FIRST_LINE_MS + output.length * LINE_DELAY_MS + 200
+      setTimeout(() => {
+        set((s) => { s.terminalHistory.push({ kind: "blank", text: "" }) })
+        get().executeAction(actionId)
+      }, totalDelayMs)
     },
 
     // ─── Hint action (from action panel click) ────────────────────────────────

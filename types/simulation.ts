@@ -13,6 +13,7 @@ export type NodeState =
   | "unknown"
   | "suspicious"
   | "compromised"
+  | "analyzing"    // command running against this node — cyan border, scanner
   | "contained"
   | "safe"
 

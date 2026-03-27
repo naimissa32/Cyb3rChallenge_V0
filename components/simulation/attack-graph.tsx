@@ -77,11 +77,13 @@ function computeLayout(
     byDepth.set(d, group)
   }
 
-  // Assign positions: x = depth * H_SPACING, y = centered per level
-  const H_SPACING = 230
-  const V_SPACING = 140
-  const START_X = 60
-  const CENTER_Y = 200
+  // Assign positions: symmetric N8N-style layout with generous spacing
+  // H_SPACING: horizontal distance between depth levels
+  // V_SPACING: vertical distance between nodes at the same level
+  const H_SPACING = 280
+  const V_SPACING = 180
+  const START_X   = 80
+  const CENTER_Y  = 220
 
   const positions: Record<string, { x: number; y: number }> = {}
   for (const [d, ids] of byDepth.entries()) {
@@ -229,12 +231,12 @@ export function AttackGraph(): React.ReactElement {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView
-        fitViewOptions={{ padding: 0.3, maxZoom: 1.2 }}
+        fitViewOptions={{ padding: 0.4, maxZoom: 1.0 }}
         panOnDrag={true}
         zoomOnScroll={false}
         zoomOnPinch={false}
         zoomOnDoubleClick={false}
-        nodesDraggable={false}
+        nodesDraggable={true}
         nodesConnectable={false}
         elementsSelectable={false}
         proOptions={{ hideAttribution: true }}

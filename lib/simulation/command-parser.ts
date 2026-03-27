@@ -188,6 +188,21 @@ export function parseCommand(input: string): ParsedCommand {
   }
 }
 
+// Target node ID for each action — set to ANALYZING at T+0ms when command runs.
+// If an action affects multiple nodes, only the PRIMARY node is listed here.
+export const COMMAND_TARGET_NODES: Partial<Record<ActionId, string>> = {
+  "inspect-identity":      "iam-service-account",
+  "show-cloudtrail":       "iam-service-account",
+  "trace-attack-path":     "attacker",
+  "inspect-node-ec2":      "ec2-instance",
+  "review-trust-policy":   "app-server-role",
+  "show-blast-radius":     "s3-bucket",
+  "disable-access-key":    "iam-service-account",
+  "revoke-session":        "iam-service-account",
+  "isolate-node-ec2":      "ec2-instance",
+  "restrict-trust-policy": "app-server-role",
+}
+
 // Canonical command string for each action — used by the action panel
 // to show the user exactly what to type in the terminal.
 export const ACTION_HINT_COMMANDS: Partial<Record<ActionId, string>> = {

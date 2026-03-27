@@ -1,10 +1,11 @@
 "use client"
 
-import { useState, useRef, useEffect, type KeyboardEvent } from "react"
+import { useState, useRef, useEffect, useMemo, type KeyboardEvent } from "react"
 
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
 import { useUISounds } from "@/hooks/use-ui-sounds"
+import { ACTION_HINT_COMMANDS } from "@/lib/simulation/command-parser"
 import type { Artifact, ChatRole, TerminalEntry } from "@/types/simulation"
 
 // ─── Tab types ────────────────────────────────────────────────────────────────
@@ -80,6 +81,17 @@ function terminalEntryClass(entry: TerminalEntry): string {
   }
 }
 
+// ─── Ghost autocomplete helpers ───────────────────────────────────────────────
+
+const ALL_COMMANDS = Object.values(ACTION_HINT_COMMANDS) as string[]
+
+function getGhostSuffix(input: string): string {
+  if (input.length < 4) return ""
+  const lower = input.toLowerCase()
+  const match = ALL_COMMANDS.find((cmd) => cmd.toLowerCase().startsWith(lower) && cmd.length > input.length)
+  return match ? match.slice(input.length) : ""
+}
+
 function TerminalTab() {
   const terminalHistory = useSimulationStore((s) => s.terminalHistory)
   const executeCommand = useSimulationStore((s) => s.executeCommand)
@@ -89,6 +101,8 @@ function TerminalTab() {
   const outputRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
+  const ghostSuffix = useMemo(() => getGhostSuffix(inputValue), [inputValue])
+
   useEffect(() => {
     if (outputRef.current) {
       outputRef.current.scrollTop = outputRef.current.scrollHeight
@@ -96,7 +110,10 @@ function TerminalTab() {
   }, [terminalHistory])
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter") {
+    if (e.key === "Tab" && ghostSuffix) {
+      e.preventDefault()
+      setInputValue(inputValue + ghostSuffix)
+    } else if (e.key === "Enter") {
       const trimmed = inputValue.trim()
       if (trimmed) {
         play("execute")
@@ -104,7 +121,6 @@ function TerminalTab() {
         setInputValue("")
       }
     } else if (e.key.length === 1) {
-      // Only play for printable characters, not modifier keys
       play("keystroke")
     }
   }
@@ -150,19 +166,35 @@ function TerminalTab() {
         <span className="font-mono text-xs text-green-500 select-none flex-shrink-0">
           cyb3r@incident:~$&nbsp;
         </span>
-        <input
-          ref={inputRef}
-          type="text"
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onKeyDown={handleKeyDown}
-          className="flex-1 bg-transparent font-mono text-xs text-zinc-200 outline-none caret-green-400"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          autoFocus
-          aria-label="Terminal input"
-        />
+
+        {/* Wrapper: ghost overlay + real input perfectly aligned */}
+        <div className="flex-1 relative">
+          {/* Ghost text (transparent typed portion + tenue suffix) */}
+          {ghostSuffix && (
+            <span
+              className="absolute inset-0 font-mono text-xs pointer-events-none select-none whitespace-pre"
+              aria-hidden="true"
+            >
+              <span className="text-transparent">{inputValue}</span>
+              <span className="text-zinc-600">{ghostSuffix}</span>
+            </span>
+          )}
+
+          <input
+            ref={inputRef}
+            type="text"
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="w-full bg-transparent font-mono text-xs text-zinc-200 outline-none caret-green-400 relative"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            autoFocus
+            aria-label="Terminal input"
+          />
+        </div>
+
         {!inputValue && (
           <span className="font-mono text-xs text-green-400 animate-pulse select-none">█</span>
         )}

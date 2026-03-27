@@ -83,23 +83,33 @@ export function TopBar() {
     .reduce((sum, s) => sum + s.durationSeconds, 0) ?? 0
 
   const remaining = Math.max(0, totalDuration - elapsedSeconds)
+  const pct = totalDuration > 0 ? remaining / totalDuration : 1
+
+  // 4 timer pressure states
+  const timerState =
+    pct > 0.5 ? "green" :
+    pct > 0.3 ? "amber" :
+    pct > 0.1 ? "red"   : "critical"
 
   const countdown = totalDuration > 0
     ? formatCountdown(elapsedSeconds, totalDuration)
     : formatElapsed(elapsedSeconds)
 
-  const timerClass = remaining < 60
-    ? "text-red-400 animate-pulse tabular-nums"
-    : remaining < 180
-      ? "text-amber-400 tabular-nums"
-      : "text-white/70 tabular-nums"
+  const timerClass = cn(
+    "tabular-nums font-mono",
+    timerState === "green"    && "text-white/70",
+    timerState === "amber"    && "text-amber-400 timer-pulse-amber",
+    timerState === "red"      && "text-red-400 timer-pulse-red",
+    timerState === "critical" && "text-red-400 timer-pulse-red"
+  )
 
   return (
     <>
     <header
       className={cn(
         "h-12 flex-shrink-0 flex items-center bg-[#080810] border-b font-mono text-xs transition-colors duration-700",
-        threatLevel === "critical"
+        timerState === "critical" && "topbar-flash-critical",
+        threatLevel === "critical" || timerState !== "green"
           ? "border-red-500/30 shadow-[0_2px_20px_rgba(239,68,68,0.08)]"
           : "border-white/5"
       )}
@@ -192,6 +202,27 @@ export function TopBar() {
         100% { opacity: 0; transform: translateX(-50%) translateY(-12px); }
       }
       .animate-score-pop { animation: scorePop 900ms ease-out forwards; }
+
+      /* Amber: subtle pulse every 5s (brief scale-up at cycle start) */
+      @keyframes timerAmber {
+        0%, 8%   { transform: scale(1.08); opacity: 1; }
+        9%, 100% { transform: scale(1);    opacity: 0.85; }
+      }
+      .timer-pulse-amber { animation: timerAmber 5s ease-in-out infinite; }
+
+      /* Red: constant soft pulse every 1.4s */
+      @keyframes timerRed {
+        0%, 100% { opacity: 1;    transform: scale(1); }
+        50%      { opacity: 0.7;  transform: scale(1.05); }
+      }
+      .timer-pulse-red { animation: timerRed 1.4s ease-in-out infinite; }
+
+      /* Critical: entire topbar flashes red every 3s */
+      @keyframes topbarFlash {
+        0%, 12%, 100% { background-color: #080810; }
+        6%            { background-color: rgba(239,68,68,0.07); }
+      }
+      .topbar-flash-critical { animation: topbarFlash 3s ease-in-out infinite; }
     `}</style>
     </>
   )
