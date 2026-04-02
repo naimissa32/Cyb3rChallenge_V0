@@ -31,7 +31,7 @@ export function SimulationController({ scenario }: SimulationControllerProps) {
   }, [screen, tick])
 
   if (screen === "brief") {
-    return <BriefScreen scenario={scenario} />
+    return <BriefScreen />
   }
 
   if (screen === "playing") {

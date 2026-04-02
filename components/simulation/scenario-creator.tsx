@@ -1,9 +1,10 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import { useRouter } from "next/navigation"
 import { ChevronRight, Clock, Terminal, AlertCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { SimulationController } from "@/components/simulation/simulation-controller"
+import { useSimulationStore } from "@/store/simulation-store"
 import type { Scenario, ScenarioGenerationInput } from "@/types/simulation"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -40,6 +41,8 @@ const STEP_DELAYS = [400, 1200, 2400, 3800, 5600, 7800, 10200]
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function ScenarioCreator() {
+  const router = useRouter()
+  const setScenarioInStore = useSimulationStore((s) => s.setScenario)
   const [creatorState, setCreatorState] = useState<CreatorState>("idle")
   const [form, setForm] = useState<FormValues>({
     topic: "",
@@ -48,7 +51,6 @@ export function ScenarioCreator() {
     category: "",
   })
   const [error, setError] = useState<string | null>(null)
-  const [scenario, setScenario] = useState<Scenario | null>(null)
   const [visibleLines, setVisibleLines] = useState<TerminalLine[]>([])
   const [cursorVisible, setCursorVisible] = useState(true)
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -111,8 +113,8 @@ export function ScenarioCreator() {
         throw new Error(json.error?.message ?? "Generation failed")
       }
 
-      setScenario(json.data!)
-      setCreatorState("ready")
+      setScenarioInStore(json.data!)
+      router.push(`/simulation/${json.data!.id}/brief`)
     } catch (err) {
       const message = err instanceof Error ? err.message : "An unexpected error occurred"
       setError(message)
@@ -125,12 +127,6 @@ export function ScenarioCreator() {
     value: string
   ): void {
     setForm((prev) => ({ ...prev, [field]: value }))
-  }
-
-  // ─── State: ready ──────────────────────────────────────────────────────────
-
-  if (creatorState === "ready" && scenario !== null) {
-    return <SimulationController scenario={scenario} />
   }
 
   // ─── State: generating ─────────────────────────────────────────────────────

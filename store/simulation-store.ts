@@ -64,6 +64,15 @@ export const useSimulationStore = create<State>()(
   immer((set, get) => ({
     ...initialState,
 
+    // ─── Set scenario (before gameplay begins) ───────────────────────────────
+
+    setScenario: (scenario: Scenario) => {
+      set((state) => {
+        state.scenario = scenario
+        state.screen = "brief"
+      })
+    },
+
     // ─── Start ───────────────────────────────────────────────────────────────
 
     startScenario: (scenario: Scenario) => {

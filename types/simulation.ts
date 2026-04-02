@@ -213,6 +213,7 @@ export interface SimulationState {
   terminalFocusTick: number
 
   // Actions store methods
+  setScenario: (scenario: Scenario) => void
   startScenario: (scenario: Scenario) => void
   executeAction: (actionId: ActionId) => void
   executeCommand: (command: string) => void

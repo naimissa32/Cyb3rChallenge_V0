@@ -2,6 +2,7 @@
 
 // 1. React/Next.js imports
 import { useCallback } from "react"
+import { useRouter } from "next/navigation"
 import type React from "react"
 
 // 2. Third-party
@@ -264,7 +265,9 @@ function ScoreBreakdown({ scoreLog }: ScoreBreakdownProps): React.ReactElement {
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export function DebriefScreen(): React.ReactElement {
+  const router = useRouter()
   const scenario = useSimulationStore((s) => s.scenario)
+  const setScenario = useSimulationStore((s) => s.setScenario)
   const score = useSimulationStore((s) => s.score)
   const scoreLog = useSimulationStore((s) => s.scoreLog)
   const nodeStates = useSimulationStore((s) => s.nodeStates)
@@ -301,8 +304,12 @@ export function DebriefScreen(): React.ReactElement {
     : []
 
   const handleReplay = useCallback(() => {
+    if (!scenario) return
+    const scenarioSnapshot = scenario
     resetSimulation()
-  }, [resetSimulation])
+    setScenario(scenarioSnapshot)
+    router.push(`/simulation/${scenarioSnapshot.id}/brief`)
+  }, [scenario, resetSimulation, setScenario, router])
 
   const handleNextScenario = useCallback(() => {
     toast.info("Próximo escenario disponible en B2.")

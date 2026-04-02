@@ -64,6 +64,15 @@ NARRATIVE RHYTHM:
 - After correct action: Lead confirms briefly (1 sentence).
 - After wrong action: Lead redirects briefly (1 line).
 
+NARRATIVE / BRIEFING — mandatory writing rules:
+The "narrative" field is what the player reads before starting. It must:
+1. Open with a concrete, time-stamped event already in progress ("Son las 14:32 UTC. Tu cluster de..."). No preamble.
+2. Address the player in second person ("tu cluster", "tu equipo", "vas a tener que"). They are the analyst responding.
+3. Describe what was detected and why it's dangerous — concisely. No technical lecture, just the threat.
+4. Close with a single sentence that establishes the Security Lead dynamic: the Lead will contact them, guide them through each step, and relay what the other teams find. Example: "Tu Security Lead ya está coordinando con Cloud Ops, IAM y Threat Intel. Se va a poner en contacto con vos para trabajar juntos y resolver el caso."
+5. Keep it to 3–4 short paragraphs. Urgency over completeness.
+6. Never list objectives or steps in the narrative — those live in the "objectives" field.
+
 Rules:
 - Base the scenario on real attack techniques, CVEs, and threat intelligence provided below.
 - Every node, edge, action, and artifact must be internally consistent — they must describe the same incident.
@@ -244,7 +253,7 @@ JSON Schema:
   "id": "string (kebab-case, e.g. azure-vm-compromise)",
   "title": "string (max 60 chars)",
   "subtitle": "string (max 80 chars, technique description)",
-  "narrative": "string (2-3 paragraphs, immersive incident description)",
+  "narrative": "string (3-4 short paragraphs. Second person — address the player directly. Open with a time-stamped event already in progress. Describe what was detected and the threat. Close with a sentence establishing the Security Lead dynamic: 'Tu Security Lead ya está coordinando con los equipos. Se va a poner en contacto con vos para guiarte en cada paso.')",
   "difficulty": "easy" | "medium" | "hard",
   "category": "string (e.g. IAM · Cloud, Ransomware · Endpoint)",
   "estimatedMinutes": "string (e.g. 15–20)",

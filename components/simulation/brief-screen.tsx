@@ -1,13 +1,10 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { Clock, Target, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
 import type { Scenario, StageId } from "@/types/simulation"
-
-interface BriefScreenProps {
-  scenario: Scenario
-}
 
 const STAGE_COLORS: Record<StageId, string> = {
   alert: "text-red-400 border-red-500/30 bg-red-500/8",
@@ -31,12 +28,18 @@ const DIFFICULTY_BADGE: Record<Scenario["difficulty"], string> = {
   hard: "text-red-400 bg-red-500/10 border-red-500/20",
 }
 
-export function BriefScreen({ scenario }: BriefScreenProps) {
+export function BriefScreen() {
+  const scenario = useSimulationStore((s) => s.scenario)
   const startScenario = useSimulationStore((s) => s.startScenario)
+  const router = useRouter()
 
   function handleBegin(): void {
+    if (!scenario) return
     startScenario(scenario)
+    router.push(`/simulation/${scenario.id}/play`)
   }
+
+  if (!scenario) return null
 
   const titleWords = scenario.title.split(" ")
   const lastWord = titleWords[titleWords.length - 1]
