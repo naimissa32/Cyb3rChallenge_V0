@@ -6,10 +6,15 @@ export const metadata: Metadata = {
   description: "Generate an AI-powered incident response simulation",
 }
 
-export default function CreateSimulationPage() {
+export default async function CreateSimulationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ prompt?: string }>
+}) {
+  const { prompt } = await searchParams
   return (
     <div className="min-h-screen bg-background">
-      <ScenarioCreator />
+      <ScenarioCreator initialPrompt={prompt} />
     </div>
   )
 }

@@ -73,6 +73,9 @@ export function Navbar() {
                 >
                   How It Works
                 </a>
+                <Link href="/news" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+                  Threat Feed
+                </Link>
                 <a
                   href="#features"
                   onClick={(e) => handleSmoothScroll(e, "#features")}
@@ -144,6 +147,13 @@ export function Navbar() {
                 >
                   How It Works
                 </a>
+                <Link
+                  href="/news"
+                  className="text-sm text-muted-foreground cursor-pointer"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Threat Feed
+                </Link>
                 <a
                   href="#features"
                   onClick={(e) => handleSmoothScroll(e, "#features")}
