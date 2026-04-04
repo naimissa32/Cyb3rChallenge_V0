@@ -14,8 +14,10 @@ type CreatorState = "idle" | "generating"
 
 interface FormValues {
   topic: string
-  platform: ScenarioGenerationInput["platform"] | ""
+  role: ScenarioGenerationInput["role"] | ""
+  sector: string
   difficulty: ScenarioGenerationInput["difficulty"] | ""
+  focus: string[]
 }
 
 interface TerminalLine {
@@ -28,11 +30,34 @@ interface PromptMessage {
   content: string
 }
 
+interface NewsContext {
+  items: Array<{ title: string; category: string; cves: string[]; summary: string }>
+  generatedAt: string
+}
+
 interface ScenarioCreatorProps {
   initialPrompt?: string
 }
 
-// ─── Terminal animation steps ─────────────────────────────────────────────────
+// ─── Constants ───────────────────────────────────────────────────────────────
+
+const ROLE_OPTIONS: { value: NonNullable<ScenarioGenerationInput["role"]>; label: string; desc: string }[] = [
+  { value: "soc-analyst", label: "SOC Analyst", desc: "Triage, evidencia, escalación" },
+  { value: "security-engineer", label: "Security Engineer", desc: "Análisis técnico, hardening" },
+  { value: "ciso", label: "CISO", desc: "Riesgo, impacto, comunicación" },
+  { value: "student", label: "Student", desc: "Aprendizaje guiado, conceptos" },
+]
+
+const SECTOR_OPTIONS = [
+  "Fintech", "Healthcare", "E-commerce", "Government",
+  "Education", "Energy", "Telecom", "Manufacturing",
+]
+
+const FOCUS_OPTIONS = [
+  "Cloud Security", "Endpoint Security", "Network Security",
+  "Identity & Access", "Data Protection", "Compliance",
+  "Threat Hunting", "Forensics", "Malware Analysis",
+]
 
 const TERMINAL_STEPS: TerminalLine[] = [
   { timestamp: "00:01", text: "Initializing threat intelligence pipeline..." },
@@ -40,7 +65,7 @@ const TERMINAL_STEPS: TerminalLine[] = [
   { timestamp: "00:08", text: "Analyzing attack structure and kill chain..." },
   { timestamp: "00:14", text: "Extracting CVEs and exploitation vectors..." },
   { timestamp: "00:22", text: "Building scenario graph and action catalog..." },
-  { timestamp: "00:31", text: "Generating narrative and artifacts..." },
+  { timestamp: "00:31", text: "Generating role-specific commands and outputs..." },
   { timestamp: "00:45", text: "Validating scenario integrity..." },
 ]
 
@@ -49,15 +74,17 @@ const STEP_DELAYS = [400, 1200, 2400, 3800, 5600, 7800, 10200]
 // ─── Prompt Assistant ─────────────────────────────────────────────────────────
 
 interface PromptAssistantProps {
-  initialPrompt: string
-  onApplyTopic: (
+  initialPrompt?: string
+  onApplyResult: (
     topic: string,
-    platform?: ScenarioGenerationInput["platform"],
+    role?: ScenarioGenerationInput["role"],
+    sector?: string,
     difficulty?: ScenarioGenerationInput["difficulty"]
   ) => void
+  onTopicChange: (topic: string) => void
 }
 
-function PromptAssistant({ initialPrompt, onApplyTopic }: PromptAssistantProps) {
+function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: PromptAssistantProps) {
   const [messages, setMessages] = useState<PromptMessage[]>([])
   const [loading, setLoading] = useState(false)
   const [chatInput, setChatInput] = useState("")
@@ -66,21 +93,21 @@ function PromptAssistant({ initialPrompt, onApplyTopic }: PromptAssistantProps) 
   const hasAutoCalledRef = useRef(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  // Auto-call on mount
+  // Auto-call refine when initialPrompt becomes available (may arrive async from sessionStorage)
   useEffect(() => {
-    if (hasAutoCalledRef.current) return
+    if (hasAutoCalledRef.current || !initialPrompt) return
     hasAutoCalledRef.current = true
-    void callRefine([], null)
+    void callRefine([], null, initialPrompt)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [initialPrompt])
 
-  // Auto-scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages, loading])
 
-  async function callRefine(history: PromptMessage[], userInput: string | null): Promise<void> {
+  async function callRefine(history: PromptMessage[], userInput: string | null, promptOverride?: string): Promise<void> {
     setLoading(true)
+    const prompt = promptOverride ?? userInput ?? ""
 
     const apiMessages: PromptMessage[] = userInput
       ? [...history, { role: "user", content: userInput }]
@@ -90,7 +117,7 @@ function PromptAssistant({ initialPrompt, onApplyTopic }: PromptAssistantProps) 
       const res = await fetch("/api/simulation/refine", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: initialPrompt, messages: apiMessages }),
+        body: JSON.stringify({ prompt: promptOverride ?? initialPrompt ?? prompt, messages: apiMessages }),
       })
       const json: { success: boolean; data?: RefineResult; error?: { message: string } } =
         await res.json()
@@ -108,15 +135,19 @@ function PromptAssistant({ initialPrompt, onApplyTopic }: PromptAssistantProps) 
           { role: "assistant", content: result.message },
         ])
       } else {
-        setMessages([{ role: "assistant", content: result.message }])
+        setMessages((prev) => [...prev, { role: "assistant", content: result.message }])
+      }
+
+      // Set the raw user input as the topic immediately
+      if (userInput && !initialPrompt) {
+        onTopicChange(userInput)
       }
     } catch {
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content:
-            "No pude analizar el prompt. Podés editarlo directamente en el campo de abajo.",
+          content: "No pude analizar tu idea. Escribí tu prompt y generá directamente.",
         },
       ])
     } finally {
@@ -128,70 +159,89 @@ function PromptAssistant({ initialPrompt, onApplyTopic }: PromptAssistantProps) 
     if (!chatInput.trim() || loading) return
     const input = chatInput.trim()
     setChatInput("")
+
+    // If no messages yet, this is the user's initial prompt
+    if (messages.length === 0) {
+      onTopicChange(input)
+    }
+
     void callRefine(messages, input)
   }
 
   function handleApply(): void {
     if (!lastResult) return
-    onApplyTopic(lastResult.refinedTopic, lastResult.suggestedPlatform, lastResult.suggestedDifficulty)
+    onApplyResult(
+      lastResult.refinedTopic,
+      lastResult.suggestedRole,
+      lastResult.suggestedSector,
+      lastResult.suggestedDifficulty
+    )
     setApplied(true)
   }
 
+  const hasStarted = messages.length > 0 || initialPrompt
+
   return (
-    <div className="bg-[#0d0d0f] border border-green-500/15 rounded-sm mb-6">
+    <div className="bg-[#0d0d0f] border border-green-500/15 rounded-sm">
       {/* Header */}
       <div className="flex items-center gap-2 px-4 py-2.5 border-b border-white/5">
         <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse flex-shrink-0" />
         <span className="font-mono text-[10px] text-zinc-400 tracking-[2px] uppercase">
-          Prompt Assistant
+          Challenge Builder
         </span>
         <span className="ml-auto font-mono text-[9px] text-green-400/40 tracking-widest">
-          AI · Haiku
+          AI
         </span>
       </div>
 
-      {/* Initial prompt */}
-      <div className="px-4 py-2.5 border-b border-white/[0.04]">
-        <p className="font-mono text-[9px] text-zinc-600 tracking-widest uppercase mb-1">
-          Tu prompt
-        </p>
-        <p className="font-mono text-xs text-zinc-400 italic leading-relaxed">
-          "{initialPrompt}"
-        </p>
-      </div>
+      {/* Initial prompt display (only when coming from home/threat feed) */}
+      {initialPrompt && (
+        <div className="px-4 py-2.5 border-b border-white/[0.04]">
+          <p className="font-mono text-[9px] text-zinc-600 tracking-widest uppercase mb-1">
+            {initialPrompt.startsWith("[THREAT_FEED_CONTEXT]") ? "Noticia seleccionada" : "Tu idea"}
+          </p>
+          <p className="font-mono text-xs text-zinc-400 italic leading-relaxed">
+            &ldquo;{initialPrompt.startsWith("[THREAT_FEED_CONTEXT]")
+              ? initialPrompt.match(/Noticia: "([^"]+)"/)?.[1] ?? initialPrompt
+              : initialPrompt}&rdquo;
+          </p>
+        </div>
+      )}
 
       {/* Messages */}
-      <div className="px-4 py-3 max-h-[200px] overflow-y-auto flex flex-col gap-3 min-h-[60px]">
-        {messages.map((msg, i) =>
-          msg.role === "assistant" ? (
-            <div key={i} className="flex items-start gap-2.5">
-              <div className="w-5 h-5 rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+      {hasStarted && (
+        <div className="px-4 py-3 max-h-[360px] overflow-y-auto flex flex-col gap-3 min-h-[50px]">
+          {messages.map((msg, i) =>
+            msg.role === "assistant" ? (
+              <div key={i} className="flex items-start gap-2.5">
+                <div className="w-5 h-5 rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <span className="font-mono text-[8px] font-bold text-green-400">AI</span>
+                </div>
+                <p className="font-sans text-xs text-zinc-300 leading-relaxed">{msg.content}</p>
+              </div>
+            ) : (
+              <div key={i} className="flex justify-end">
+                <p className="font-sans text-xs text-zinc-400 bg-white/[0.04] border border-white/5 rounded-sm px-2.5 py-1.5 max-w-[85%] leading-relaxed">
+                  {msg.content}
+                </p>
+              </div>
+            )
+          )}
+
+          {loading && (
+            <div className="flex items-center gap-2.5">
+              <div className="w-5 h-5 rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center flex-shrink-0">
                 <span className="font-mono text-[8px] font-bold text-green-400">AI</span>
               </div>
-              <p className="font-sans text-xs text-zinc-300 leading-relaxed">{msg.content}</p>
+              <span className="font-mono text-xs text-zinc-500 animate-pulse">Analizando...</span>
             </div>
-          ) : (
-            <div key={i} className="flex justify-end">
-              <p className="font-sans text-xs text-zinc-400 bg-white/[0.04] border border-white/5 rounded-sm px-2.5 py-1.5 max-w-[85%] leading-relaxed">
-                {msg.content}
-              </p>
-            </div>
-          )
-        )}
+          )}
 
-        {loading && (
-          <div className="flex items-center gap-2.5">
-            <div className="w-5 h-5 rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center flex-shrink-0">
-              <span className="font-mono text-[8px] font-bold text-green-400">AI</span>
-            </div>
-            <span className="font-mono text-xs text-zinc-500 animate-pulse">Analizando...</span>
-          </div>
-        )}
+          <div ref={messagesEndRef} />
+        </div>
+      )}
 
-        <div ref={messagesEndRef} />
-      </div>
-
-      {/* Suggested topic */}
+      {/* Suggested topic card */}
       {lastResult && !loading && (
         <div className="px-4 py-3 border-t border-white/[0.04]">
           <div className="flex items-start gap-3 bg-green-500/[0.04] border border-green-500/15 rounded-sm px-3 py-2.5">
@@ -202,11 +252,16 @@ function PromptAssistant({ initialPrompt, onApplyTopic }: PromptAssistantProps) 
               <p className="font-mono text-xs text-zinc-200 leading-relaxed">
                 {lastResult.refinedTopic}
               </p>
-              {(lastResult.suggestedPlatform ?? lastResult.suggestedDifficulty) && (
+              {(lastResult.suggestedRole ?? lastResult.suggestedSector ?? lastResult.suggestedDifficulty) && (
                 <div className="flex gap-3 mt-1.5">
-                  {lastResult.suggestedPlatform && (
+                  {lastResult.suggestedRole && (
                     <span className="font-mono text-[9px] text-green-400/60">
-                      {lastResult.suggestedPlatform}
+                      {lastResult.suggestedRole}
+                    </span>
+                  )}
+                  {lastResult.suggestedSector && (
+                    <span className="font-mono text-[9px] text-green-400/60">
+                      {lastResult.suggestedSector}
                     </span>
                   )}
                   {lastResult.suggestedDifficulty && (
@@ -228,13 +283,13 @@ function PromptAssistant({ initialPrompt, onApplyTopic }: PromptAssistantProps) 
                   : "border-white/10 text-zinc-400 hover:border-green-500/30 hover:text-green-400 hover:bg-green-500/5"
               )}
             >
-              {applied ? "✓ Aplicado" : "Aplicar ↗"}
+              {applied ? "✓ Aplicado" : "Usar este"}
             </button>
           </div>
         </div>
       )}
 
-      {/* Chat input */}
+      {/* Input */}
       <div className="px-4 py-2.5 border-t border-white/5 flex items-center gap-2">
         <input
           type="text"
@@ -243,7 +298,7 @@ function PromptAssistant({ initialPrompt, onApplyTopic }: PromptAssistantProps) 
           onKeyDown={(e) => {
             if (e.key === "Enter") handleSend()
           }}
-          placeholder="¿Querés agregar más contexto?"
+          placeholder={hasStarted ? "Ajustá tu idea o respondele al asistente..." : "Describí el challenge que querés crear..."}
           disabled={loading}
           className={cn(
             "flex-1 bg-transparent font-mono text-xs text-white/70 placeholder:text-white/20",
@@ -271,56 +326,92 @@ function PromptAssistant({ initialPrompt, onApplyTopic }: PromptAssistantProps) 
   )
 }
 
+// ─── Pill selector component ─────────────────────────────────────────────────
+
+interface PillSelectorProps {
+  options: string[]
+  selected: string[]
+  onToggle: (value: string) => void
+  max?: number
+}
+
+function PillSelector({ options, selected, onToggle, max = 3 }: PillSelectorProps) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((opt) => {
+        const isSelected = selected.includes(opt)
+        const isDisabled = !isSelected && selected.length >= max
+        return (
+          <button
+            key={opt}
+            type="button"
+            onClick={() => !isDisabled && onToggle(opt)}
+            disabled={isDisabled}
+            className={cn(
+              "font-mono text-[10px] px-2.5 py-1.5 rounded-sm border transition-all duration-200",
+              isSelected
+                ? "border-green-500/40 text-green-400 bg-green-500/10"
+                : isDisabled
+                  ? "border-white/5 text-white/15 cursor-not-allowed"
+                  : "border-white/10 text-zinc-500 hover:border-white/20 hover:text-zinc-400"
+            )}
+          >
+            {opt}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export function ScenarioCreator({ initialPrompt }: ScenarioCreatorProps) {
   const router = useRouter()
   const setScenarioInStore = useSimulationStore((s) => s.setScenario)
   const [creatorState, setCreatorState] = useState<CreatorState>("idle")
+  const [newsPrompt, setNewsPrompt] = useState<string | null>(null)
   const [form, setForm] = useState<FormValues>({
     topic: initialPrompt ?? "",
-    platform: "",
+    role: "",
+    sector: "",
     difficulty: "",
+    focus: [],
   })
   const [error, setError] = useState<string | null>(null)
-  const [improvingTopic, setImprovingTopic] = useState(false)
   const [visibleLines, setVisibleLines] = useState<TerminalLine[]>([])
   const [cursorVisible, setCursorVisible] = useState(true)
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([])
 
-  // Pre-fill topic from Threat Feed context (set in sessionStorage by news-feed.tsx)
+  // Build a coaching prompt from Threat Feed context
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem("news_challenge_context")
       if (!raw) return
 
-      const parsed: {
-        items: Array<{ title: string; category: string; cves: string[] }>
-        generatedAt: string
-      } = JSON.parse(raw)
+      const parsed: NewsContext = JSON.parse(raw)
 
       if (!Array.isArray(parsed.items) || parsed.items.length === 0) return
 
-      const raw_topic = "[Threat Feed] " + parsed.items.map((i) => i.title).join(" | ")
-      const topic = raw_topic.length > 500 ? raw_topic.slice(0, 497) + "..." : raw_topic
+      const item = parsed.items[0]
+      const cveInfo = item.cves.length > 0 ? ` (${item.cves.join(", ")})` : ""
+      const prompt = `[THREAT_FEED_CONTEXT] Noticia: "${item.title}"${cveInfo}. Resumen: ${item.summary}. Categoría: ${item.category}.`
 
-      setForm((prev) => ({ ...prev, topic }))
+      setNewsPrompt(prompt)
+      setForm((prev) => ({ ...prev, topic: item.title }))
       sessionStorage.removeItem("news_challenge_context")
     } catch {
-      // sessionStorage no disponible o JSON inválido — ignorar silenciosamente
+      // sessionStorage no disponible o JSON inválido
     }
-  // Solo al montar
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Cursor blink while generating
   useEffect(() => {
     if (creatorState !== "generating") return
-
     const interval = setInterval(() => {
       setCursorVisible((v) => !v)
     }, 530)
-
     return () => clearInterval(interval)
   }, [creatorState])
 
@@ -352,8 +443,10 @@ export function ScenarioCreator({ initialPrompt }: ScenarioCreatorProps) {
 
     const payload: ScenarioGenerationInput = {
       topic: form.topic,
-      ...(form.platform !== "" && { platform: form.platform }),
+      ...(form.role !== "" && { role: form.role }),
+      ...(form.sector !== "" && { sector: form.sector }),
       ...(form.difficulty !== "" && { difficulty: form.difficulty }),
+      ...(form.focus.length > 0 && { focus: form.focus }),
     }
 
     try {
@@ -383,37 +476,32 @@ export function ScenarioCreator({ initialPrompt }: ScenarioCreatorProps) {
     setForm((prev) => ({ ...prev, [field]: value }))
   }
 
-  function handleApplyTopic(
+  function handleFocusToggle(value: string): void {
+    setForm((prev) => ({
+      ...prev,
+      focus: prev.focus.includes(value)
+        ? prev.focus.filter((f) => f !== value)
+        : [...prev.focus, value],
+    }))
+  }
+
+  function handleApplyResult(
     topic: string,
-    platform?: ScenarioGenerationInput["platform"],
+    role?: ScenarioGenerationInput["role"],
+    sector?: string,
     difficulty?: ScenarioGenerationInput["difficulty"]
   ): void {
     setForm((prev) => ({
       ...prev,
       topic,
-      ...(platform ? { platform } : {}),
+      ...(role ? { role } : {}),
+      ...(sector ? { sector } : {}),
       ...(difficulty ? { difficulty } : {}),
     }))
   }
 
-  async function handleImproveTopic(): Promise<void> {
-    if (!form.topic.trim() || improvingTopic) return
-    setImprovingTopic(true)
-    try {
-      const res = await fetch("/api/simulation/refine", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: form.topic, messages: [] }),
-      })
-      const json: { success: boolean; data?: RefineResult; error?: { message: string } } =
-        await res.json()
-      if (!json.success || !json.data) throw new Error(json.error?.message ?? "Refine failed")
-      handleApplyTopic(json.data.refinedTopic, json.data.suggestedPlatform, json.data.suggestedDifficulty)
-    } catch {
-      // silently fail — user can retry
-    } finally {
-      setImprovingTopic(false)
-    }
+  function handleTopicChange(topic: string): void {
+    setForm((prev) => ({ ...prev, topic }))
   }
 
   // ─── State: generating ─────────────────────────────────────────────────────
@@ -484,78 +572,65 @@ export function ScenarioCreator({ initialPrompt }: ScenarioCreatorProps) {
           </p>
         </div>
 
-        {/* Prompt Assistant — only shown when coming from home with a prompt */}
-        {initialPrompt && (
-          <PromptAssistant initialPrompt={initialPrompt} onApplyTopic={handleApplyTopic} />
-        )}
-
         {/* Form */}
         <form onSubmit={handleGenerate} className="space-y-5">
-          {/* Topic */}
+          {/* Prompt Assistant — primary input */}
+          <PromptAssistant
+            initialPrompt={newsPrompt ?? initialPrompt}
+            onApplyResult={handleApplyResult}
+            onTopicChange={handleTopicChange}
+          />
+
+          {/* Applied topic indicator (only when topic is set) */}
+          {form.topic && (
+            <div className="flex items-center gap-2 px-1">
+              <span className="w-1 h-1 rounded-full bg-green-500/50" />
+              <p className="font-mono text-[10px] text-zinc-600 truncate">
+                <span className="text-zinc-500">Topic:</span>{" "}
+                <span className="text-zinc-400">{form.topic}</span>
+              </p>
+            </div>
+          )}
+
+          {/* Role */}
           <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-5">
             <label className="block font-mono text-xs text-white/30 tracking-widest uppercase mb-3">
-              Incident Topic
-              <span className="text-green-500/60 ml-1">*</span>
+              Tu Rol
             </label>
-            <input
-              type="text"
-              value={form.topic}
-              onChange={(e) => handleFieldChange("topic", e.target.value)}
-              placeholder="AWS IAM compromise via stolen credentials"
-              minLength={3}
-              required
-              className={cn(
-                "w-full bg-transparent border-b border-white/10",
-                "focus:border-green-500/40 outline-none",
-                "font-mono text-sm placeholder:text-white/20",
-                "py-2 transition-colors duration-200",
-                form.topic ? "text-green-100/75" : "text-white/80"
-              )}
-            />
-
-            {/* Improve topic button */}
-            <div className="mt-4 flex justify-end">
-              <button
-                type="button"
-                onClick={handleImproveTopic}
-                disabled={form.topic.trim().length < 3 || improvingTopic}
-                className={cn(
-                  "font-mono text-xs font-bold tracking-widest uppercase",
-                  "px-4 py-2 rounded-sm border transition-all duration-200",
-                  "flex items-center gap-2",
-                  form.topic.trim().length >= 3 && !improvingTopic
-                    ? [
-                        "border-green-500/40 text-green-400 bg-green-500/10",
-                        "hover:border-green-500/70 hover:bg-green-500/20 hover:text-green-300",
-                        "hover:shadow-[0_0_16px_rgba(34,197,94,0.2)]",
-                      ]
-                    : "border-white/5 text-white/20 cursor-not-allowed"
-                )}
-              >
-                {improvingTopic ? (
-                  <>
-                    <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                    <span>Mejorando...</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-green-500">✦</span>
-                    <span>Mejorar Topic</span>
-                  </>
-                )}
-              </button>
+            <div className="grid grid-cols-2 gap-2">
+              {ROLE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => handleFieldChange("role", form.role === opt.value ? "" : opt.value)}
+                  className={cn(
+                    "text-left px-3 py-2.5 rounded-sm border transition-all duration-200",
+                    form.role === opt.value
+                      ? "border-green-500/40 bg-green-500/[0.07]"
+                      : "border-white/5 hover:border-white/15"
+                  )}
+                >
+                  <p className={cn(
+                    "font-mono text-xs font-semibold",
+                    form.role === opt.value ? "text-green-400" : "text-zinc-300"
+                  )}>
+                    {opt.label}
+                  </p>
+                  <p className="font-sans text-[10px] text-zinc-600 mt-0.5">{opt.desc}</p>
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Platform + Difficulty */}
+          {/* Sector + Difficulty */}
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-5">
               <label className="block font-mono text-xs text-white/30 tracking-widest uppercase mb-3">
-                Platform
+                Sector
               </label>
               <select
-                value={form.platform}
-                onChange={(e) => handleFieldChange("platform", e.target.value)}
+                value={form.sector}
+                onChange={(e) => handleFieldChange("sector", e.target.value)}
                 className={cn(
                   "w-full bg-transparent border-b border-white/10",
                   "focus:border-green-500/50 outline-none",
@@ -563,10 +638,10 @@ export function ScenarioCreator({ initialPrompt }: ScenarioCreatorProps) {
                   "py-2 transition-colors duration-200 appearance-none cursor-pointer"
                 )}
               >
-                <option value="" className="bg-[#0d0d0f] text-white/40">Generic</option>
-                <option value="AWS" className="bg-[#0d0d0f] text-white/80">AWS</option>
-                <option value="Azure" className="bg-[#0d0d0f] text-white/80">Azure</option>
-                <option value="GCP" className="bg-[#0d0d0f] text-white/80">GCP</option>
+                <option value="" className="bg-[#0d0d0f] text-white/40">Auto</option>
+                {SECTOR_OPTIONS.map((s) => (
+                  <option key={s} value={s} className="bg-[#0d0d0f] text-white/80">{s}</option>
+                ))}
               </select>
             </div>
 
@@ -590,6 +665,20 @@ export function ScenarioCreator({ initialPrompt }: ScenarioCreatorProps) {
                 <option value="hard" className="bg-[#0d0d0f] text-white/80">Senior</option>
               </select>
             </div>
+          </div>
+
+          {/* Focus areas */}
+          <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-5">
+            <label className="block font-mono text-xs text-white/30 tracking-widest uppercase mb-3">
+              Focus Areas
+              <span className="text-zinc-600 ml-2 normal-case tracking-normal">(max 3)</span>
+            </label>
+            <PillSelector
+              options={FOCUS_OPTIONS}
+              selected={form.focus}
+              onToggle={handleFocusToggle}
+              max={3}
+            />
           </div>
 
           {/* Error */}

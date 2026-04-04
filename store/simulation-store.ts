@@ -1,12 +1,13 @@
 "use client"
 
 import { create } from "zustand"
+import { persist } from "zustand/middleware"
 import { immer } from "zustand/middleware/immer"
 import { enableMapSet } from "immer"
 
 enableMapSet()
 import { ACTION_EFFECTS, PREMATURE_ACTION_PENALTIES } from "@/lib/simulation/action-effects"
-import { parseCommand, ACTION_HINT_COMMANDS, COMMAND_TARGET_NODES } from "@/lib/simulation/command-parser"
+import { parseCommand } from "@/lib/simulation/command-parser"
 import type {
   SimulationState,
   Scenario,
@@ -61,6 +62,7 @@ const initialState = {
 }
 
 export const useSimulationStore = create<State>()(
+  persist(
   immer((set, get) => ({
     ...initialState,
 
@@ -163,14 +165,10 @@ export const useSimulationStore = create<State>()(
     },
 
     // ─── Execute terminal command ─────────────────────────────────────────────
-    // Orchestrates the synchronization sequence:
-    //   T+0ms   → command shown + target node enters ANALYZING
-    //   T+200ms → first output line appears
-    //   +150ms  → each subsequent line
-    //   +200ms after last line → effects applied (node exits ANALYZING → final state)
 
     executeCommand: (input: string) => {
-      const { actionId, output } = parseCommand(input)
+      const state = get()
+      const { actionId, output } = parseCommand(input, state.actions)
 
       // Always show the command immediately
       set((s) => { s.terminalHistory.push({ kind: "command", text: input }) })
@@ -227,8 +225,8 @@ export const useSimulationStore = create<State>()(
 
       // ── synchronization sequence for valid actions ──────────────────────────
 
-      // T+0ms: set target node(s) to ANALYZING immediately
-      const targetNodeId = COMMAND_TARGET_NODES[actionId] ?? null
+      // T+0ms: set target node to ANALYZING (from action's targetNodeId)
+      const targetNodeId = action.targetNodeId ?? null
       if (targetNodeId) {
         set((s) => { s.nodeStates[targetNodeId] = "analyzing" })
       }
@@ -243,7 +241,7 @@ export const useSimulationStore = create<State>()(
         }, FIRST_LINE_MS + i * LINE_DELAY_MS)
       })
 
-      // After all lines + buffer: apply effects (transitions node out of ANALYZING)
+      // After all lines + buffer: apply effects
       const totalDelayMs = FIRST_LINE_MS + output.length * LINE_DELAY_MS + 200
       setTimeout(() => {
         set((s) => { s.terminalHistory.push({ kind: "blank", text: "" }) })
@@ -252,14 +250,13 @@ export const useSimulationStore = create<State>()(
     },
 
     // ─── Hint action (from action panel click) ────────────────────────────────
-    // Shows the associated terminal command without executing the action.
-    // Increments terminalFocusTick so WorkspaceTabs auto-switches to terminal.
 
     hintAction: (actionId: ActionId) => {
-      const command = ACTION_HINT_COMMANDS[actionId]
+      const action = get().actions.find((a) => a.id === actionId)
+      const command = action?.command ?? actionId
       set((s) => {
         s.terminalHistory.push({ kind: "output", text: "→ Para ejecutar esta acción, ingresá en el terminal:" })
-        s.terminalHistory.push({ kind: "highlight", text: `   ${command ?? actionId}` })
+        s.terminalHistory.push({ kind: "highlight", text: `   ${command}` })
         s.terminalHistory.push({ kind: "blank", text: "" })
         s.terminalFocusTick += 1
       })
@@ -400,5 +397,59 @@ export const useSimulationStore = create<State>()(
     resetSimulation: () => {
       set(() => ({ ...initialState }))
     },
-  }))
+  })),
+  {
+    name: "cyb3r-simulation",
+    // Only persist scenario and screen — transient gameplay state rehydrates from scenario
+    partialize: (state) => ({
+      scenario: state.scenario,
+      screen: state.screen,
+      currentStageIndex: state.currentStageIndex,
+      score: state.score,
+      scoreLog: state.scoreLog,
+      threatLevel: state.threatLevel,
+      elapsedSeconds: state.elapsedSeconds,
+      isGameOver: state.isGameOver,
+      gameOverReason: state.gameOverReason,
+      nodeStates: state.nodeStates,
+      edgeStates: state.edgeStates,
+      actions: state.actions,
+      chatMessages: state.chatMessages,
+      terminalHistory: state.terminalHistory,
+      terminalFocusTick: state.terminalFocusTick,
+    }),
+    // Set is not serializable — exclude visibleArtifactIds and reconstruct on rehydrate
+    storage: {
+      getItem: (name) => {
+        const str = typeof window !== "undefined" ? localStorage.getItem(name) : null
+        if (!str) return null
+        const parsed = JSON.parse(str) as { state: Record<string, unknown>; version?: number }
+        // Reconstruct Set from array
+        if (parsed.state && Array.isArray(parsed.state._visibleArtifactIds)) {
+          parsed.state.visibleArtifactIds = new Set(parsed.state._visibleArtifactIds as string[])
+          delete parsed.state._visibleArtifactIds
+        } else {
+          parsed.state.visibleArtifactIds = new Set<string>()
+        }
+        return parsed
+      },
+      setItem: (name, value) => {
+        const raw = value as { state: Record<string, unknown> }
+        // Serialize Set to array
+        if (raw.state.visibleArtifactIds instanceof Set) {
+          raw.state._visibleArtifactIds = Array.from(raw.state.visibleArtifactIds as Set<string>)
+          delete raw.state.visibleArtifactIds
+        }
+        if (typeof window !== "undefined") {
+          localStorage.setItem(name, JSON.stringify(raw))
+        }
+      },
+      removeItem: (name) => {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem(name)
+        }
+      },
+    },
+  }
+  )
 )

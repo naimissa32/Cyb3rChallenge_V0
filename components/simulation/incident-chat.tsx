@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useMemo } from "react"
 
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
-import { ACTION_HINT_COMMANDS } from "@/lib/simulation/command-parser"
 import type { ChatRole, ChatMessage, GameAction } from "@/types/simulation"
 
 // ─── Role config ─────────────────────────────────────────────────────────────
@@ -181,7 +180,7 @@ function TypewriterText({ text, highlight, slow, onComplete }: TypewriterTextPro
 // ─── Inline Action Card (non-clickable reference card) ────────────────────────
 
 function InlineActionCard({ action }: { action: GameAction }): React.ReactElement {
-  const command       = ACTION_HINT_COMMANDS[action.id] ?? action.id
+  const command       = action.command ?? action.id
   const isRecommended = action.state === "recommended"
   const isExecuted    = action.state === "executed"
 
@@ -288,7 +287,7 @@ function MessageItem({ message, isFirst, isActive, onComplete }: MessageItemProp
       <div className={cn("flex items-center gap-1.5 mb-1.5 py-1 rounded-sm", config.borderClass)}>
         <span className="text-[11px]">{config.icon}</span>
         <span className={cn("font-mono text-[10px] font-semibold tracking-wider uppercase", config.headerClass)}>
-          {config.label}
+          {message.roleLabel ?? config.label}
         </span>
         <span className="font-mono text-[10px] text-zinc-500 ml-1">· {message.timestamp}</span>
       </div>

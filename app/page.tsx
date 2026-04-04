@@ -1,5 +1,6 @@
 import { Navbar } from "@/components/navbar"
 import { HeroSection } from "@/components/hero-section"
+import { ThreatTicker } from "@/components/news/threat-ticker"
 import { StatsSection } from "@/components/stats-section"
 import { ProblemsSection } from "@/components/problems-section"
 import { SolutionSection } from "@/components/solution-section"
@@ -15,6 +16,7 @@ export default function Home() {
     <main className="min-h-screen bg-background">
       <Navbar />
       <HeroSection />
+      <ThreatTicker />
       <StatsSection />
       <ProblemsSection />
       <SolutionSection />

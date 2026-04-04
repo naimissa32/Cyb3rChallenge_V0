@@ -10,12 +10,12 @@ import type { ScenarioGenerationInput, Scenario } from "@/types/simulation"
 import { buildScenarioPrompt } from "@/lib/simulation/scenario-prompt-builder"
 import { parseScenarioResponse, generateScenarioRetryPrompt } from "@/lib/simulation/scenario-parser"
 import { generateChallengeWithOpenAI, isOpenAIConfigured } from "@/lib/llm/openai-client"
-import { generateChallengeWithAnthropic, isAnthropicConfigured, HAIKU_MODEL } from "@/lib/llm/anthropic-client"
+import { generateChallengeWithAnthropic, isAnthropicConfigured } from "@/lib/llm/anthropic-client"
 import { logger, LogCategory } from "@/lib/utils/logger"
 
-// Scenarios are larger than challenges — they carry the full graph + effects
-// 6000 was insufficient; actionEffects alone can exceed that limit
-const SCENARIO_MAX_TOKENS = 12000
+// Scenarios target ~8K tokens of JSON output. Budget set to 10K (2K headroom).
+// Haiku generates ~500 tok/s → ~16s for 8K tokens.
+const SCENARIO_MAX_TOKENS = 10000
 
 export interface ScenarioGenerationResult {
   success: boolean
@@ -42,7 +42,8 @@ export async function generateScenario(
   logger.info(LogCategory.LLM, "generate_scenario", "Starting scenario generation", {
     data: {
       topic: input.topic,
-      platform: input.platform,
+      role: input.role,
+      sector: input.sector,
       difficulty: input.difficulty,
       preferredProvider,
     },
@@ -107,15 +108,29 @@ export async function generateScenario(
       scenario = await parseScenarioResponse(rawResponse)
     } catch (parseError) {
       const parseMessage = parseError instanceof Error ? parseError.message : String(parseError)
+
+      // Don't retry if the output was truncated — same token limit will truncate again
+      if (parseMessage.includes("not valid JSON") && rawResponse.length > SCENARIO_MAX_TOKENS * 3) {
+        throw new Error(`Scenario JSON was truncated (response too large). Try a simpler topic.`)
+      }
+
       const retryHint = generateScenarioRetryPrompt(parseMessage)
 
-      logger.warn(LogCategory.LLM, "generate_scenario", "Scenario parse failed", {
+      logger.warn(LogCategory.LLM, "generate_scenario", "Scenario parse failed, retrying with Sonnet", {
         data: { error: parseMessage, retryHint: retryHint.substring(0, 200) },
       })
 
-      // Single retry with corrective instructions appended
+      // Retry with Sonnet (more capable at structured JSON) and corrective instructions
       const retryPrompt = `${prompt}\n\n${retryHint}`
-      const retryResponse = await callProvider(usedProvider, retryPrompt)
+      const SONNET_MODEL = "claude-sonnet-4-5-20250929"
+      const retryResponse = usedProvider === "anthropic"
+        ? await generateChallengeWithAnthropic(
+            retryPrompt,
+            `Generate the complete scenario JSON. CRITICAL: single valid JSON object. Do not truncate.`,
+            SCENARIO_MAX_TOKENS,
+            SONNET_MODEL
+          )
+        : await callProvider(usedProvider, retryPrompt)
       scenario = await parseScenarioResponse(retryResponse)
     }
 
@@ -142,9 +157,10 @@ export async function generateScenario(
 // ─── Private helpers ──────────────────────────────────────────────────────────
 
 function resolveProvider(preferred: "openai" | "anthropic" | "auto"): "openai" | "anthropic" | null {
+  // Anthropic first — Haiku is 5-10x faster than OpenAI for structured JSON generation
   if (preferred === "auto") {
-    if (isOpenAIConfigured()) return "openai"
     if (isAnthropicConfigured()) return "anthropic"
+    if (isOpenAIConfigured()) return "openai"
     return null
   }
 
@@ -165,18 +181,20 @@ function resolveProvider(preferred: "openai" | "anthropic" | "auto"): "openai" |
 
 async function callProvider(provider: "openai" | "anthropic", prompt: string): Promise<string> {
   if (provider === "openai") {
-    // Pass max_tokens via the research data parameter — openai-client accepts optional context
-    // The client uses response_format: json_object internally; we need more tokens for scenarios.
-    // We call it with an explicit hint in the user message asking for the full JSON.
     return generateChallengeWithOpenAI(
       prompt,
-      `Generate the complete scenario JSON with max_tokens ${SCENARIO_MAX_TOKENS}.`
+      `Generate the complete scenario JSON.`,
+      SCENARIO_MAX_TOKENS
     )
   }
 
+  // Haiku 4.5 for scenarios — 5-10x faster than Sonnet, prompt is well-structured enough.
+  // Post-generation patches (patchUnlockChain, patchGameOver) compensate for structural issues.
+  // Sonnet is used as retry fallback on parse failure.
+  const HAIKU_MODEL = "claude-haiku-4-5-20251001"
   return generateChallengeWithAnthropic(
     prompt,
-    `Generate the complete scenario JSON.`,
+    `Generate the complete scenario JSON. CRITICAL: The entire response must be a single valid JSON object. Do not truncate.`,
     SCENARIO_MAX_TOKENS,
     HAIKU_MODEL
   )

@@ -1,10 +1,10 @@
 import type { ActionId, Effect } from "@/types/simulation"
 
-// Fallback effects used when a scenario's actionEffects don't cover a given action.
-// AI-generated scenarios always override these via scenario.actionEffects.
-// These must NOT reference any hardcoded node/edge/artifact IDs — they must be
-// scenario-agnostic so they don't silently apply wrong state to dynamic graphs.
-
+/**
+ * Fallback effects used when a scenario's actionEffects don't cover a given action.
+ * AI-generated scenarios always override these via scenario.actionEffects.
+ * These are scenario-agnostic — no hardcoded node/edge/artifact IDs.
+ */
 export const ACTION_EFFECTS: Record<ActionId, Effect[]> = {
   status: [
     {
@@ -17,144 +17,149 @@ export const ACTION_EFFECTS: Record<ActionId, Effect[]> = {
     },
   ],
 
-  "inspect-identity": [
+  "assess-alert": [
     { type: "score", delta: 80 },
-    { type: "unlock-action", actionId: "trace-attack-path" },
-    { type: "unlock-action", actionId: "inspect-node-ec2" },
-    { type: "recommend-action", actionId: "trace-attack-path" },
-    {
-      type: "chat",
-      message: {
-        role: "iam-team",
-        text: "Identidad analizada. Se detectaron credenciales comprometidas con actividad anómala. Trazá el attack path para ver el alcance completo.",
-        timestamp: "now",
-      },
-    },
-  ],
-
-  "show-cloudtrail": [
-    { type: "score", delta: 40 },
-    {
-      type: "chat",
-      message: {
-        role: "iam-team",
-        text: "CloudTrail cargado. Revisá los eventos de AssumeRole — prestá atención a IPs fuera del baseline y horarios inusuales.",
-        timestamp: "now",
-      },
-    },
-  ],
-
-  "trace-attack-path": [
-    { type: "score", delta: 120 },
-    { type: "unlock-action", actionId: "review-trust-policy" },
-    { type: "recommend-action", actionId: "inspect-node-ec2" },
+    { type: "unlock-action", actionId: "collect-evidence" },
+    { type: "unlock-action", actionId: "analyze-indicators" },
+    { type: "recommend-action", actionId: "collect-evidence" },
     {
       type: "chat",
       message: {
         role: "security-lead",
-        text: "Path trazado. Hay al menos un salto lateral que no está completamente visible aún. Inspeccioná el siguiente nodo en la cadena.",
+        text: "Alerta evaluada. Necesitamos recolectar evidencia antes de avanzar con el análisis.",
         timestamp: "now",
       },
     },
   ],
 
-  "inspect-node-ec2": [
-    { type: "score", delta: 100 },
-    { type: "unlock-action", actionId: "review-trust-policy" },
-    { type: "unlock-action", actionId: "show-blast-radius" },
-    { type: "recommend-action", actionId: "review-trust-policy" },
-    {
-      type: "chat",
-      message: {
-        role: "cloud-ops",
-        text: "Nodo inspeccionado. Se detectó un rol con trust policy potencialmente misconfigured. Revisá la política de confianza para confirmar el vector de escalada.",
-        timestamp: "now",
-        highlight: ["trust policy"],
-      },
-    },
-  ],
-
-  "review-trust-policy": [
-    { type: "score", delta: 150 },
-    { type: "unlock-action", actionId: "show-blast-radius" },
-    { type: "unlock-action", actionId: "restrict-trust-policy" },
-    { type: "recommend-action", actionId: "show-blast-radius" },
+  "collect-evidence": [
+    { type: "score", delta: 60 },
+    { type: "unlock-action", actionId: "analyze-indicators" },
+    { type: "recommend-action", actionId: "analyze-indicators" },
     {
       type: "chat",
       message: {
         role: "iam-team",
-        text: "🔴 Trust policy con principal demasiado permisivo. Esta es la causa raíz del movimiento lateral. El blast radius puede ser amplio.",
+        text: "Evidencia recolectada. Hay indicadores que necesitan análisis — revisá los artefactos disponibles.",
         timestamp: "now",
       },
     },
   ],
 
-  "show-blast-radius": [
-    { type: "score", delta: 80 },
-    { type: "unlock-action", actionId: "disable-access-key" },
-    { type: "unlock-action", actionId: "revoke-session" },
-    { type: "unlock-action", actionId: "isolate-node-ec2" },
-    { type: "recommend-action", actionId: "revoke-session" },
+  "analyze-indicators": [
+    { type: "score", delta: 120 },
+    { type: "unlock-action", actionId: "map-attack" },
+    { type: "unlock-action", actionId: "assess-impact" },
+    { type: "recommend-action", actionId: "map-attack" },
     {
       type: "chat",
       message: {
         role: "threat-intel",
-        text: "Blast radius calculado. Recursos de datos sensibles están en riesgo. El atacante tuvo acceso temporal — verificá si hubo exfiltración.",
+        text: "Indicadores analizados. Se identificaron técnicas consistentes con la amenaza reportada. Mapeá la cadena de ataque.",
         timestamp: "now",
       },
     },
   ],
 
-  "revoke-session": [
-    { type: "score", delta: 100 },
-    { type: "threat", delta: -1 },
-    { type: "recommend-action", actionId: "disable-access-key" },
-    {
-      type: "chat",
-      message: {
-        role: "iam-team",
-        text: "✓ Sesiones activas revocadas. La ventana de acceso está cerrada temporalmente. Procedé a deshabilitar las credenciales.",
-        timestamp: "now",
-      },
-    },
-  ],
-
-  "disable-access-key": [
-    { type: "score", delta: 80 },
-    { type: "threat", delta: -1 },
-    { type: "recommend-action", actionId: "isolate-node-ec2" },
+  "map-attack": [
+    { type: "score", delta: 150 },
+    { type: "unlock-action", actionId: "assess-impact" },
+    { type: "unlock-action", actionId: "contain-primary" },
+    { type: "recommend-action", actionId: "assess-impact" },
     {
       type: "chat",
       message: {
         role: "security-lead",
-        text: "✓ Credencial deshabilitada. Nuevo acceso bloqueado. Recordá que sesiones existentes pueden persistir — confirmá que ya fueron revocadas.",
+        text: "Cadena de ataque mapeada. Evaluá el impacto antes de contener — necesitamos saber el alcance completo.",
         timestamp: "now",
       },
     },
   ],
 
-  "isolate-node-ec2": [
+  "assess-impact": [
     { type: "score", delta: 100 },
-    { type: "threat", delta: -1 },
-    { type: "recommend-action", actionId: "restrict-trust-policy" },
+    { type: "unlock-action", actionId: "contain-primary" },
+    { type: "unlock-action", actionId: "contain-secondary" },
+    { type: "recommend-action", actionId: "contain-primary" },
     {
       type: "chat",
       message: {
         role: "cloud-ops",
-        text: "⚠ Nodo aislado. Acceso de red bloqueado. Verificá el impacto en producción antes de continuar.",
+        text: "Impacto evaluado. Se identificaron los sistemas afectados. Procedé con la contención primaria.",
         timestamp: "now",
       },
     },
   ],
 
-  "restrict-trust-policy": [
+  "contain-primary": [
+    { type: "score", delta: 100 },
+    { type: "threat", delta: -1 },
+    { type: "unlock-action", actionId: "contain-secondary" },
+    { type: "unlock-action", actionId: "eradicate-root" },
+    { type: "recommend-action", actionId: "contain-secondary" },
+    {
+      type: "chat",
+      message: {
+        role: "security-lead",
+        text: "✓ Contención primaria ejecutada. Avanzá con la contención secundaria para cerrar vectores residuales.",
+        timestamp: "now",
+      },
+    },
+  ],
+
+  "contain-secondary": [
+    { type: "score", delta: 80 },
+    { type: "threat", delta: -1 },
+    { type: "unlock-action", actionId: "eradicate-root" },
+    { type: "recommend-action", actionId: "eradicate-root" },
+    {
+      type: "chat",
+      message: {
+        role: "iam-team",
+        text: "✓ Contención secundaria completada. Vectores de acceso adicionales bloqueados.",
+        timestamp: "now",
+      },
+    },
+  ],
+
+  "eradicate-root": [
+    { type: "score", delta: 150 },
+    { type: "threat", delta: -1 },
+    { type: "unlock-action", actionId: "verify-recover" },
+    { type: "recommend-action", actionId: "verify-recover" },
+    {
+      type: "chat",
+      message: {
+        role: "security-lead",
+        text: "✓ Causa raíz erradicada. Verificá que la remediación fue efectiva antes de documentar.",
+        timestamp: "now",
+      },
+    },
+  ],
+
+  "verify-recover": [
+    { type: "score", delta: 100 },
+    { type: "threat", delta: -1 },
+    { type: "unlock-action", actionId: "document-findings" },
+    { type: "recommend-action", actionId: "document-findings" },
+    {
+      type: "chat",
+      message: {
+        role: "cloud-ops",
+        text: "✓ Verificación completada. Sistemas estables. Documentá los hallazgos para cerrar el incidente.",
+        timestamp: "now",
+      },
+    },
+  ],
+
+  "document-findings": [
     { type: "score", delta: 200 },
     { type: "threat", delta: -2 },
     {
       type: "chat",
       message: {
         role: "security-lead",
-        text: "✓ Trust policy corregida. Principal restringido al ARN específico. Esta era la causa raíz — sin esta acción, el mismo ataque podría repetirse.",
+        text: "✓ Incidente documentado y cerrado. Excelente trabajo — cada decisión fue registrada para el post-mortem.",
         timestamp: "now",
       },
     },
@@ -162,20 +167,23 @@ export const ACTION_EFFECTS: Record<ActionId, Effect[]> = {
   ],
 }
 
-// Actions that trigger a penalty if executed before a prerequisite
+/**
+ * Actions that trigger a penalty if executed before a prerequisite.
+ * Uses generic IR phases — no platform-specific actions.
+ */
 export const PREMATURE_ACTION_PENALTIES: Partial<
   Record<ActionId, { requiredFirst: ActionId[]; penalty: number; warningMessage: string }>
 > = {
-  "disable-access-key": {
-    requiredFirst: ["trace-attack-path", "show-blast-radius"],
+  "contain-primary": {
+    requiredFirst: ["map-attack", "assess-impact"],
     penalty: -40,
     warningMessage:
-      "Deshabilitaste las credenciales sin trazar el attack-path primero. Perdiste evidencia de sesión activa.",
+      "Iniciaste contención sin mapear el ataque ni evaluar el impacto. Podrías estar dejando vectores abiertos.",
   },
-  "isolate-node-ec2": {
-    requiredFirst: ["show-blast-radius"],
+  "eradicate-root": {
+    requiredFirst: ["contain-primary"],
     penalty: -60,
     warningMessage:
-      "Aislaste el nodo sin calcular el blast radius primero. Posible impacto en producción no calculado.",
+      "Intentaste erradicar sin contener primero. El atacante podría reestablecer acceso durante la remediación.",
   },
 }

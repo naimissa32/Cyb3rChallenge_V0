@@ -2,7 +2,8 @@
  * Scenario Prompt Builder
  *
  * Constructs the LLM prompt for dynamic simulation scenario generation.
- * Follows the same pattern as lib/llm/prompt-builder.ts.
+ * Fully dynamic — no hardcoded platforms, commands, or action labels.
+ * The AI generates the complete experience based on role, sector, and topic.
  */
 
 import type { ValidatedInformation } from "@/types/research"
@@ -19,111 +20,146 @@ export function buildScenarioPrompt(
   input: ScenarioGenerationInput,
   research: ValidatedInformation
 ): string {
-  const systemSection = buildSystemSection()
-  const catalogSection = buildCatalogSection()
-  const researchSection = buildResearchSection(research)
-  const userRequestSection = buildUserRequestSection(input)
-  const schemaSection = buildSchemaSection()
+  const sections = [
+    buildRoleSystemSection(input),
+    buildNarrativeVoiceSection(),
+    buildActionGenerationSection(),
+    buildResearchSection(research),
+    buildUserRequestSection(input),
+    buildSchemaSection(),
+  ]
 
-  return `${systemSection}
-
-${catalogSection}
-
-${researchSection}
-
-${userRequestSection}
-
-${schemaSection}`
+  return sections.join("\n\n")
 }
 
 // ─── Private builders ─────────────────────────────────────────────────────────
 
-function buildSystemSection(): string {
+function buildRoleSystemSection(input: ScenarioGenerationInput): string {
+  const role = input.role ?? "soc-analyst"
+
+  const roleFrameworks: Record<string, string> = {
+    ciso: `ROLE: CISO (Chief Information Security Officer)
+DECISION FRAMEWORK: Strategic risk management, business impact assessment, stakeholder communication.
+REFERENCE FRAMEWORKS: NIST CSF, ISO 27001/27035, COBIT, executive communication best practices.
+COMMAND STYLE: High-level directives — "assess business impact", "brief executive team", "authorize containment plan", "review compliance implications".
+TEAM DYNAMICS: The player coordinates with legal, PR, HR, and IT leadership. Teams report up with summaries, not raw data.
+TERMINAL OUTPUT STYLE: Executive dashboards, risk matrices, compliance status, financial impact projections.
+LEARNING OBJECTIVES: Risk prioritization, cross-functional coordination, regulatory awareness, communication under pressure.`,
+
+    "security-engineer": `ROLE: Security Engineer
+DECISION FRAMEWORK: Technical root cause analysis, infrastructure hardening, detection engineering.
+REFERENCE FRAMEWORKS: MITRE ATT&CK, NIST SP 800-61, CIS Controls, OWASP.
+COMMAND STYLE: Technical and hands-on — "analyze-pcap", "check-firewall-rules", "inspect-container-runtime", "patch-vulnerability", "deploy-detection-rule".
+TEAM DYNAMICS: The player works alongside SOC analysts and DevOps. Teams provide raw technical data.
+TERMINAL OUTPUT STYLE: CLI outputs, configuration files, log entries, network captures, code snippets.
+LEARNING OBJECTIVES: Deep technical analysis, secure configuration, detection rule creation, infrastructure defense.`,
+
+    "soc-analyst": `ROLE: SOC Analyst (Tier 2/3)
+DECISION FRAMEWORK: Alert triage, evidence collection, indicator analysis, escalation criteria.
+REFERENCE FRAMEWORKS: SANS PICERL, MITRE ATT&CK, Cyber Kill Chain, Diamond Model.
+COMMAND STYLE: Investigation-focused — "query-siem", "inspect-endpoint", "correlate-iocs", "trace-lateral-movement", "isolate-host".
+TEAM DYNAMICS: The player receives alerts from Tier 1, coordinates with Threat Intel and IR teams. Fast-paced, real-time.
+TERMINAL OUTPUT STYLE: SIEM query results, EDR alerts, log aggregations, IOC correlation tables, timeline reconstructions.
+LEARNING OBJECTIVES: Efficient triage, evidence preservation, attack chain reconstruction, proper escalation.`,
+
+    student: `ROLE: Cybersecurity Student / Junior Analyst
+DECISION FRAMEWORK: Guided learning with progressive complexity. Each step teaches a concept.
+REFERENCE FRAMEWORKS: CompTIA Security+, NIST basics, introductory MITRE ATT&CK.
+COMMAND STYLE: Simplified with clear descriptions — "check-alerts", "view-logs", "identify-threat", "block-connection", "write-report".
+TEAM DYNAMICS: A senior mentor guides the player. Teams explain context before asking for action.
+TERMINAL OUTPUT STYLE: Annotated outputs with explanations, highlighted key indicators, guided hints.
+LEARNING OBJECTIVES: Fundamental IR concepts, log reading, basic threat identification, incident documentation.`,
+  }
+
+  const framework = roleFrameworks[role] ?? roleFrameworks["soc-analyst"]
+
   return `You are a Senior Incident Response Specialist and cybersecurity educator creating immersive security training simulations.
 
-LANGUAGE: All text content (chat messages, labels, descriptions, narratives, objectives, stage labels) MUST be written in Spanish (Latin American Spanish). Technical terms (CVEs, IDs, commands, IP addresses, ARNs) stay in English. The scenario id, node ids, edge ids stay in kebab-case English.
+${framework}
 
-SECURITY LEAD VOICE — mandatory guidelines:
+${input.sector ? `INDUSTRY SECTOR: ${input.sector}. Tailor the scenario to this sector's specific threats, regulations, compliance requirements, and infrastructure patterns.` : ""}
+${input.focus?.length ? `FOCUS AREAS: ${input.focus.join(", ")}. Emphasize these aspects in the scenario design, commands, and learning outcomes.` : ""}
+${input.context ? `ADDITIONAL CONTEXT: ${input.context}` : ""}
+
+LANGUAGE: All text content (chat messages, labels, descriptions, narratives, objectives, stage labels) MUST be written in Spanish (Latin American Spanish). Technical terms (CVEs, IDs, commands, IP addresses, ARNs) stay in English. The scenario id, node ids, edge ids stay in kebab-case English.`
+}
+
+function buildNarrativeVoiceSection(): string {
+  return `## SECURITY LEAD VOICE — mandatory guidelines
 The Security Lead never panics and never shouts. Speaks like someone who has seen this before — calm, precise, direct. Each message has three internal parts the player doesn't see explicitly but feels:
-1. Synthesis: Interprets what the teams reported (does not repeat — interprets). "Cloud Ops detectó actividad en el pod, IAM confirma que las credenciales están activas. Esto no es un falso positivo."
-2. Threat assessment: One sentence about where the attacker stands right now. "El atacante ya tiene acceso al metadata service. Tiene credenciales válidas por 45 minutos más."
-3. Directive: What the player must do next. Concrete, no ambiguity. "Antes de revocar cualquier cosa, necesito el mapa completo del path de ataque."
+1. Synthesis: Interprets what the teams reported (does not repeat — interprets).
+2. Threat assessment: One sentence about where the attacker stands right now.
+3. Directive: What the player must do next. Concrete, no ambiguity.
 The Lead NEVER gives the correct command. Can mention the type of action but never the exact syntax.
 Lead messages get shorter as the scenario progresses (more urgency = fewer words).
-After a CORRECT command: Lead responds in one brief sentence confirming what was found. Fast. No long explanation.
-After a WRONG command: Lead sends a short redirect in one line. Almost no delay in the narrative. "Buen instinto, pero no es lo que necesitamos ahora."
+After a CORRECT command: Lead responds in one brief sentence confirming what was found.
+After a WRONG command: Lead sends a short redirect in one line.
 
-TEAM ROLES:
-- Cloud Ops: technical and descriptive — reports facts about pods, instances, namespaces, runtime logs. Tone: neutral technical.
-- IAM Team: more urgent than Cloud Ops — they understand blast radius. Reports on roles, credentials, trust policies, active sessions.
-- Threat Intel: most alarming — has the full picture. Reports on techniques, CVEs, IOCs, where the attack is heading.
+## TEAM ROLES — use roleLabel to customize per scenario
+The three support teams (iam-team, cloud-ops, threat-intel) are generic slots. Use the "roleLabel" field in chat messages to give them scenario-appropriate names:
+- For cloud scenarios: "IAM Team", "Cloud Ops", "Threat Intel"
+- For endpoint scenarios: "EDR Team", "Network Ops", "Threat Intel"
+- For CISO scenarios: "Legal Counsel", "PR Team", "Technical Lead"
+- For student scenarios: "Senior Mentor", "Lab Assistant", "Knowledge Base"
+Choose labels that fit the scenario. Each role maintains its own voice:
+- iam-team slot: reports on identity, access, credentials, or legal/compliance
+- cloud-ops slot: reports on infrastructure, runtime, network, or operations
+- threat-intel slot: has the full picture, reports on TTPs, IOCs, attack progression
 
-NARRATIVE RHYTHM:
-- initialChat: Lead speaks first (1 message only). That's it — no team messages in initialChat.
-- actionEffects: team messages arrive AFTER player actions. Cloud Ops first (if applicable), then IAM, then Threat Intel. Each in separate chat effects so they appear sequentially.
+## NARRATIVE RHYTHM:
+- initialChat: Lead speaks first (1 message only).
+- actionEffects: team messages arrive AFTER player actions. Each in separate chat effects.
 - After correct action: Lead confirms briefly (1 sentence).
 - After wrong action: Lead redirects briefly (1 line).
 
-NARRATIVE / BRIEFING — mandatory writing rules:
+## NARRATIVE / BRIEFING — mandatory writing rules:
 The "narrative" field is what the player reads before starting. It must:
-1. Open with a concrete, time-stamped event already in progress ("Son las 14:32 UTC. Tu cluster de..."). No preamble.
-2. Address the player in second person ("tu cluster", "tu equipo", "vas a tener que"). They are the analyst responding.
-3. Describe what was detected and why it's dangerous — concisely. No technical lecture, just the threat.
-4. Close with a single sentence that establishes the Security Lead dynamic: the Lead will contact them, guide them through each step, and relay what the other teams find. Example: "Tu Security Lead ya está coordinando con Cloud Ops, IAM y Threat Intel. Se va a poner en contacto con vos para trabajar juntos y resolver el caso."
+1. Open with a concrete, time-stamped event already in progress. No preamble.
+2. Address the player in second person ("tu equipo", "vas a tener que"). They are the analyst responding.
+3. Describe what was detected and why it's dangerous — concisely.
+4. Close with a single sentence establishing the Security Lead dynamic.
 5. Keep it to 3–4 short paragraphs. Urgency over completeness.
-6. Never list objectives or steps in the narrative — those live in the "objectives" field.
-
-Rules:
-- Base the scenario on real attack techniques, CVEs, and threat intelligence provided below.
-- Every node, edge, action, and artifact must be internally consistent — they must describe the same incident.
-- Action effects must reflect the specific nodes and edges defined in this scenario (use the exact IDs you define).
-- The narrative must feel like a real ongoing incident, not a textbook exercise.
-- Difficulty calibration: easy → obvious clues, relaxed timers; hard → subtle indicators, tight timers.
-- For Azure/GCP scenarios reuse the same ActionIds but customize label and description to fit the platform.`
+6. Never list objectives or steps in the narrative.`
 }
 
-function buildCatalogSection(): string {
-  return `## Available ActionIds (fixed — do not invent new ones)
-"inspect-identity" | "show-cloudtrail" | "trace-attack-path" | "inspect-node-ec2" |
-"review-trust-policy" | "show-blast-radius" | "disable-access-key" | "revoke-session" |
-"isolate-node-ec2" | "restrict-trust-policy" | "status"
+function buildActionGenerationSection(): string {
+  return `## ACTION GENERATION — Dynamic Commands
 
-## Available NodeKind values
-"attacker" | "identity" | "compute" | "role" | "data" | "unknown"
+CRITICAL: You must generate the "command" and "terminalOutput" fields for EACH action.
+These define what the player types in the terminal and what they see as output.
 
-## Available EdgeKind values
-"credential-leak" | "assume-role" | "lateral-movement" | "trust-exploit" | "api-call"
+### ActionId mapping to IR phases
+Each ActionId represents a universal IR phase. You MUST map it to a role-appropriate command:
 
-## Available StageId values (use them in this order)
-"alert" | "investigation" | "discovery" | "containment" | "debrief"
+| ActionId | IR Phase | Example commands by role |
+|----------|----------|------------------------|
+| assess-alert | Initial assessment | CISO: "review risk-assessment" / Engineer: "analyze-alert-details" / SOC: "query-siem alerts" / Student: "check-alerts" |
+| collect-evidence | Evidence gathering | CISO: "request forensic-report" / Engineer: "capture-artifacts" / SOC: "collect-logs endpoint-01" / Student: "view-logs" |
+| analyze-indicators | IOC analysis | CISO: "review threat-brief" / Engineer: "analyze-pcap traffic" / SOC: "correlate-iocs" / Student: "identify-threat" |
+| map-attack | Attack chain mapping | CISO: "review attack-timeline" / Engineer: "trace-execution-chain" / SOC: "map-kill-chain" / Student: "trace-attack" |
+| assess-impact | Impact assessment | CISO: "assess business-impact" / Engineer: "scan-blast-radius" / SOC: "evaluate-scope" / Student: "check-damage" |
+| contain-primary | Primary containment | CISO: "authorize containment-plan" / Engineer: "isolate-network-segment" / SOC: "isolate-host" / Student: "block-connection" |
+| contain-secondary | Secondary containment | CISO: "approve credential-reset" / Engineer: "revoke-api-keys" / SOC: "disable-account" / Student: "disable-access" |
+| eradicate-root | Root cause eradication | CISO: "approve remediation-plan" / Engineer: "patch-vulnerability" / SOC: "remove-persistence" / Student: "fix-issue" |
+| verify-recover | Verify & recover | CISO: "verify compliance-status" / Engineer: "validate-fix deployment" / SOC: "verify-containment" / Student: "verify-fix" |
+| document-findings | Documentation | CISO: "draft executive-summary" / Engineer: "update runbook" / SOC: "submit incident-report" / Student: "write-report" |
+| status | Status check | Always: "status" |
 
-## Available ArtifactKind values
-"cloudtrail" | "trust-policy" | "timeline" | "terminal-output"
+### Command rules:
+1. Commands must feel natural for the role — a CISO doesn't type "grep -r" and a SOC analyst doesn't "brief the board"
+2. Each command should be 2-4 words, lowercase, hyphenated (e.g. "inspect-identity svc-account")
+3. Terminal output must be EXACTLY 3-4 lines. No more. Quality over quantity.
+4. Terminal output must include visual indicators: warnings (⚠), critical findings (🔴), confirmations (✓)
+5. The "targetNodeId" field is optional — set it to the node ID that should show "analyzing" animation while the command runs
+6. IMPORTANT: Keep the ENTIRE JSON response under 8000 tokens. Be concise in descriptions and terminal output.
 
-## Available ChatRole values
-"security-lead" | "iam-team" | "cloud-ops" | "threat-intel"
-
-## Available NodeState values
-"hidden" | "unknown" | "suspicious" | "compromised" | "contained" | "safe"
-
-## Available EdgeState values
-"hidden" | "discovered" | "active" | "blocked"
-
-## Available ActionState values
-"available" | "recommended" | "locked" | "executed"
-
-## Effect types (used inside actionEffects and attackerEvents)
-{ type: "node-state", nodeId: string, state: NodeState }
-{ type: "edge-state", edgeId: string, state: EdgeState }
-{ type: "score", delta: number }
-{ type: "threat", delta: number }              // -2 to +2 per effect
-{ type: "chat", message: { role: ChatRole, text: string, timestamp: "now", highlight?: string[] } }
-{ type: "unlock-action", actionId: ActionId }
-{ type: "lock-action", actionId: ActionId }
-{ type: "recommend-action", actionId: ActionId }
-{ type: "unlock-artifact", artifactId: string }
-{ type: "advance-stage" }
-{ type: "game-over", reason: string }          // reason "success" for win, descriptive text for loss`
+### terminalOutput format:
+Each entry is { "kind": "command"|"output"|"warn"|"error"|"system"|"blank"|"highlight", "text": "..." }
+- "output": normal text
+- "warn": warning indicators (⚠)
+- "error": critical findings (🔴)
+- "highlight": key discoveries (→)
+- "blank": empty line for spacing`
 }
 
 function buildResearchSection(research: ValidatedInformation): string {
@@ -162,14 +198,14 @@ function buildResearchSection(research: ValidatedInformation): string {
   if (research.context) {
     const ctx = research.context
     parts.push(
-      `## Threat Intelligence Context\n### CVE / Vulnerability Research\n${ctx.rootCause.substring(0, 1200)}\n\n### Attack Techniques & Incidents\n${ctx.attackMechanism.substring(0, 1200)}\n\n### Business Impact\n${ctx.businessImpact.substring(0, 150)}`
+      `## Threat Intelligence Context\n### CVE / Vulnerability Research\n${ctx.rootCause.substring(0, 600)}\n\n### Attack Techniques & Incidents\n${ctx.attackMechanism.substring(0, 600)}\n\n### Business Impact\n${ctx.businessImpact.substring(0, 100)}`
     )
   }
 
   if (research.sources.length > 0) {
     parts.push(
       `## Sources\n${research.sources
-        .slice(0, 8)
+        .slice(0, 4)
         .map((s) => `- ${s}`)
         .join("\n")}`
     )
@@ -179,11 +215,15 @@ function buildResearchSection(research: ValidatedInformation): string {
 }
 
 function buildUserRequestSection(input: ScenarioGenerationInput): string {
-  return `## Generation Request
-Topic: ${input.topic}
-Platform: ${input.platform ?? "AWS"}
-Difficulty: ${input.difficulty ?? "medium"}
-Category: ${input.category ?? "Cloud Security"}`
+  const lines = [`## Generation Request`, `Topic: ${input.topic}`]
+
+  if (input.role) lines.push(`Role: ${input.role}`)
+  if (input.sector) lines.push(`Sector: ${input.sector}`)
+  if (input.difficulty) lines.push(`Difficulty: ${input.difficulty}`)
+  if (input.focus?.length) lines.push(`Focus: ${input.focus.join(", ")}`)
+  if (input.context) lines.push(`Context: ${input.context}`)
+
+  return lines.join("\n")
 }
 
 function buildSchemaSection(): string {
@@ -191,89 +231,75 @@ function buildSchemaSection(): string {
 
 Return a single valid JSON object that exactly matches the schema below. No markdown, no extra text.
 
-The "actionEffects" field must cover every ActionId listed in the catalog above.
+The "actionEffects" field must cover every ActionId listed in the catalog.
 For ActionIds not relevant to this scenario, provide a minimal effect array with at least a chat message.
 All nodeId and edgeId values inside actionEffects MUST match the ids you define in "nodes" and "edges".
 
 ## ⚠ CRITICAL — Progressive Revelation Rules (mandatory)
 
 The simulation must feel like a LIVE investigation unfolding in real time. The player discovers the attack step by step.
-Violating these rules breaks the gameplay experience.
 
 ### 1. Nodes — start hidden, reveal progressively
-- ALL nodes must start as "hidden" EXCEPT the initial entry point.
-- The initial entry point (first node the attacker used): state "unknown".
-- ALL other nodes: state "hidden".
-- Each investigation action (inspect-identity, trace-attack-path, inspect-node-ec2, etc.)
-  MUST include node-state effects that transition 1-2 hidden nodes to "suspicious" or "compromised".
-- Containment actions (revoke-session, disable-access-key, isolate-node-ec2, restrict-trust-policy)
-  MUST include node-state effects that transition nodes to "contained".
+- ALL nodes must start as "hidden" EXCEPT the initial entry point ("unknown").
+- Investigation actions MUST include node-state effects that transition 1-2 hidden nodes to "suspicious" or "compromised".
+- Containment actions MUST include node-state effects that transition nodes to "contained".
 
 ### 2. Edges — start hidden, reveal progressively
 - ALL edges must start as "hidden".
-- Each investigation action that reveals connected nodes must also reveal their edges via edge-state effects.
-- Active/lateral-movement edges: transition to "active" when revealed.
-- Blocked edges: transition to "blocked" only after containment actions.
+- Investigation actions that reveal connected nodes must also reveal their edges via edge-state effects.
 
 ### 3. Actions — start locked, unlock progressively
-- Only the FIRST 1-2 actions that make sense for the initial alert may start as "available".
-  Good candidates: "inspect-identity" or "show-cloudtrail" (first steps in any investigation).
+- Only the FIRST 1-2 actions may start as "available" (assess-alert, collect-evidence).
 - ALL other actions must start as "locked".
 - Each actionEffect MUST include "unlock-action" effects to unlock the next logical step.
 
-MANDATORY unlock chain — every locked action must be reachable through this chain:
-  inspect-identity  → unlock: trace-attack-path, inspect-node-ec2
-  show-cloudtrail   → unlock: trace-attack-path (if not already unlocked)
-  trace-attack-path → unlock: inspect-node-ec2, review-trust-policy
-  inspect-node-ec2  → unlock: review-trust-policy, show-blast-radius
-  review-trust-policy → unlock: show-blast-radius, restrict-trust-policy
-  show-blast-radius → unlock: disable-access-key, revoke-session, isolate-node-ec2
-  revoke-session    → unlock: restrict-trust-policy (if not already unlocked)
-  disable-access-key → unlock: isolate-node-ec2 (if not already unlocked)
-  isolate-node-ec2  → unlock: restrict-trust-policy (if not already unlocked)
-  restrict-trust-policy → MUST include: { type: "game-over", reason: "success" }
+MANDATORY unlock chain — every locked action must be reachable:
+  assess-alert       → unlock: collect-evidence, analyze-indicators
+  collect-evidence   → unlock: analyze-indicators (if not already)
+  analyze-indicators → unlock: map-attack, assess-impact
+  map-attack         → unlock: assess-impact, contain-primary
+  assess-impact      → unlock: contain-primary, contain-secondary
+  contain-primary    → unlock: contain-secondary, eradicate-root
+  contain-secondary  → unlock: eradicate-root (if not already)
+  eradicate-root     → unlock: verify-recover
+  verify-recover     → unlock: document-findings
+  document-findings  → MUST include: { "type": "game-over", "reason": "success" }
 
-⚠ CRITICAL: If an action is "locked" in the "actions" array, there MUST be at least one
-other action whose actionEffects includes { type: "unlock-action", actionId: "<that-action>" }.
-An action that can never be unlocked makes the game unwinnable.
+⚠ CRITICAL: If an action is "locked", there MUST be at least one other action whose effects include { "type": "unlock-action", "actionId": "<that-action>" }.
 
 ### 4. initialChat — 1 or 2 messages only
 - Include EXACTLY 1 or 2 messages in initialChat.
-- These represent the initial alert: the first notification that something is wrong.
-- Do NOT include analysis, conclusions, or follow-ups in initialChat.
-- All other chat messages must live inside actionEffects, triggered by player actions.
+- Do NOT include analysis or conclusions in initialChat.
 
 ### 5. attackerEvents — pressure, not spoilers
-- Use attackerEvents to simulate the attacker progressing (e.g. escalating a node from "suspicious" to "compromised").
-- Do NOT use attackerEvents to reveal all nodes upfront.
+- Include EXACTLY 2 attackerEvents. No more.
 - Use them to create urgency after 60–120 seconds if the player hasn't acted.
+- Do NOT use them to reveal all nodes upfront.
 
 JSON Schema:
 {
-  "id": "string (kebab-case, e.g. azure-vm-compromise)",
+  "id": "string (kebab-case)",
   "title": "string (max 60 chars)",
   "subtitle": "string (max 80 chars, technique description)",
-  "narrative": "string (3-4 short paragraphs. Second person — address the player directly. Open with a time-stamped event already in progress. Describe what was detected and the threat. Close with a sentence establishing the Security Lead dynamic: 'Tu Security Lead ya está coordinando con los equipos. Se va a poner en contacto con vos para guiarte en cada paso.')",
+  "narrative": "string (3-4 short paragraphs, second person, time-stamped opening)",
   "difficulty": "easy" | "medium" | "hard",
-  "category": "string (e.g. IAM · Cloud, Ransomware · Endpoint)",
+  "category": "string (e.g. IAM · Cloud, Ransomware · Endpoint, Phishing · Email)",
   "estimatedMinutes": "string (e.g. 15–20)",
-  "scope": "string (e.g. AWS us-east-1, Azure East US)",
-  "criticalNodeId": "string (id of the node that triggers accelerated game-over if compromised)",
-  "objectives": ["string", ...],  // 4-6 learning objectives
+  "scope": "string (e.g. AWS us-east-1, Azure East US, Corporate Network)",
+  "criticalNodeId": "string (node that triggers accelerated game-over if compromised)",
+  "objectives": ["string", ...],
   "stages": [
     { "id": StageId, "label": "string", "objective": "string", "durationSeconds": number }
-    // Must include all 5 stages: alert, investigation, discovery, containment, debrief
-    // debrief must have durationSeconds: 0
+    // Must include all 5: alert, investigation, discovery, containment, debrief (debrief: 0)
   ],
   "nodes": [
     {
       "id": "string (kebab-case)",
       "kind": NodeKind,
       "label": "string",
-      "sublabel": "string (optional technical identifier)",
-      "state": NodeState,  // RULE: MUST be "hidden" for all nodes EXCEPT the initial entry point (use "unknown" for that one)
+      "sublabel": "string (optional)",
+      "state": NodeState,  // "hidden" for all except entry point ("unknown")
       "icon": "string (single emoji)",
-      "metadata": { "key": "value" }  // 3-5 relevant technical attributes
     }
   ],
   "edges": [
@@ -283,121 +309,94 @@ JSON Schema:
       "target": "string (node id)",
       "kind": EdgeKind,
       "label": "string (optional)",
-      "state": EdgeState  // RULE: MUST be "hidden" for ALL edges — revealed via actionEffects
+      "state": "hidden"
     }
   ],
   "actions": [
     {
       "id": ActionId,
-      "label": "string",
+      "label": "string (role-appropriate label)",
       "description": "string (what this action does in this scenario)",
-      "state": ActionState  // RULE: only first 1-2 actions "available", ALL others MUST be "locked"
+      "command": "string (what the player types in terminal, e.g. 'inspect-identity svc-account')",
+      "terminalOutput": [
+        { "kind": "output"|"warn"|"error"|"highlight"|"blank", "text": "string" }
+      ],
+      "targetNodeId": "string (optional — node to animate during execution)",
+      "state": ActionState  // only first 1-2 "available", rest MUST be "locked"
     }
-    // Must include ALL 11 ActionIds from the catalog
+    // Must include ALL 11 ActionIds
   ],
   "artifacts": [
     {
       "id": "string (kebab-case)",
       "kind": ArtifactKind,
       "title": "string",
-      "content": "string (realistic log/policy/timeline content)",
-      "visibleOnStart": boolean
+      "content": "string (2-3 lines max, realistic but brief)",
+      "visibleOnStart": false
     }
   ],
   "attackerEvents": [
     {
       "id": "string",
       "triggerAfterSeconds": number,
-      "triggerIfStageIs": StageId,  // optional
+      "triggerIfStageIs": StageId,
       "effects": Effect[]
     }
   ],
   "initialChat": [
-    { "role": ChatRole, "text": "string", "timestamp": "string (HH:MM UTC)", "highlight": ["string"] }
+    { "role": ChatRole, "roleLabel": "string (optional override)", "text": "string", "timestamp": "HH:MM UTC", "highlight": ["string"] }
   ],
   "actionEffects": {
-    "inspect-identity": [
-      { "type": "score", "delta": 80 },
-      { "type": "node-state", "nodeId": "<entry-node-id>", "state": "suspicious" },
-      { "type": "edge-state", "edgeId": "<first-edge-id>", "state": "discovered" },
-      { "type": "unlock-action", "actionId": "trace-attack-path" },
-      { "type": "unlock-action", "actionId": "inspect-node-ec2" },
-      { "type": "recommend-action", "actionId": "trace-attack-path" },
-      { "type": "chat", "message": { "role": "iam-team", "text": "...", "timestamp": "now" } }
-    ],
-    "show-cloudtrail": [
-      { "type": "score", "delta": 40 },
-      { "type": "unlock-action", "actionId": "trace-attack-path" },
-      { "type": "chat", "message": { "role": "iam-team", "text": "...", "timestamp": "now" } }
-    ],
-    "trace-attack-path": [
-      { "type": "score", "delta": 120 },
-      { "type": "node-state", "nodeId": "<second-node-id>", "state": "compromised" },
-      { "type": "edge-state", "edgeId": "<second-edge-id>", "state": "active" },
-      { "type": "unlock-action", "actionId": "inspect-node-ec2" },
-      { "type": "unlock-action", "actionId": "review-trust-policy" },
-      { "type": "recommend-action", "actionId": "inspect-node-ec2" },
-      { "type": "chat", "message": { "role": "security-lead", "text": "...", "timestamp": "now" } }
-    ],
-    "inspect-node-ec2": [
-      { "type": "score", "delta": 100 },
-      { "type": "node-state", "nodeId": "<third-node-id>", "state": "compromised" },
-      { "type": "unlock-action", "actionId": "review-trust-policy" },
-      { "type": "unlock-action", "actionId": "show-blast-radius" },
-      { "type": "recommend-action", "actionId": "review-trust-policy" },
-      { "type": "chat", "message": { "role": "cloud-ops", "text": "...", "timestamp": "now" } }
-    ],
-    "review-trust-policy": [
-      { "type": "score", "delta": 150 },
-      { "type": "unlock-action", "actionId": "show-blast-radius" },
-      { "type": "unlock-action", "actionId": "restrict-trust-policy" },
-      { "type": "recommend-action", "actionId": "show-blast-radius" },
-      { "type": "chat", "message": { "role": "iam-team", "text": "...", "timestamp": "now" } }
-    ],
-    "show-blast-radius": [
-      { "type": "score", "delta": 80 },
-      { "type": "unlock-action", "actionId": "disable-access-key" },
-      { "type": "unlock-action", "actionId": "revoke-session" },
-      { "type": "unlock-action", "actionId": "isolate-node-ec2" },
-      { "type": "recommend-action", "actionId": "revoke-session" },
-      { "type": "chat", "message": { "role": "threat-intel", "text": "...", "timestamp": "now" } }
-    ],
-    "revoke-session": [
-      { "type": "score", "delta": 100 },
-      { "type": "threat", "delta": -1 },
-      { "type": "node-state", "nodeId": "<target-node-id>", "state": "contained" },
-      { "type": "recommend-action", "actionId": "disable-access-key" },
-      { "type": "chat", "message": { "role": "iam-team", "text": "...", "timestamp": "now" } }
-    ],
-    "disable-access-key": [
-      { "type": "score", "delta": 80 },
-      { "type": "threat", "delta": -1 },
-      { "type": "unlock-action", "actionId": "isolate-node-ec2" },
-      { "type": "recommend-action", "actionId": "isolate-node-ec2" },
-      { "type": "chat", "message": { "role": "security-lead", "text": "...", "timestamp": "now" } }
-    ],
-    "isolate-node-ec2": [
-      { "type": "score", "delta": 100 },
-      { "type": "threat", "delta": -1 },
-      { "type": "node-state", "nodeId": "<compute-node-id>", "state": "contained" },
-      { "type": "unlock-action", "actionId": "restrict-trust-policy" },
-      { "type": "recommend-action", "actionId": "restrict-trust-policy" },
-      { "type": "chat", "message": { "role": "cloud-ops", "text": "...", "timestamp": "now" } }
-    ],
-    "restrict-trust-policy": [
-      { "type": "score", "delta": 200 },
-      { "type": "threat", "delta": -2 },
-      { "type": "node-state", "nodeId": "<role-node-id>", "state": "contained" },
-      { "type": "edge-state", "edgeId": "<lateral-edge-id>", "state": "blocked" },
-      { "type": "chat", "message": { "role": "security-lead", "text": "...", "timestamp": "now" } },
-      { "type": "game-over", "reason": "success" }
-    ],
-    "status": [
-      { "type": "chat", "message": { "role": "security-lead", "text": "...", "timestamp": "now" } }
-    ]
+    "assess-alert": [ Effect[] ],
+    "collect-evidence": [ Effect[] ],
+    "analyze-indicators": [ Effect[] ],
+    "map-attack": [ Effect[] ],
+    "assess-impact": [ Effect[] ],
+    "contain-primary": [ Effect[] ],
+    "contain-secondary": [ Effect[] ],
+    "eradicate-root": [ Effect[] ],
+    "verify-recover": [ Effect[] ],
+    "document-findings": [ Effect[], MUST include game-over success ],
+    "status": [ Effect[] ]
   }
 }
 
-Replace <node-id> and <edge-id> placeholders with the ACTUAL ids you define in the "nodes" and "edges" arrays above.
-Every node-state and edge-state effect MUST reference a real id from your nodes/edges arrays.`
+## Available enum values:
+- NodeKind: "attacker" | "identity" | "compute" | "role" | "data" | "unknown"
+- EdgeKind: "credential-leak" | "assume-role" | "lateral-movement" | "trust-exploit" | "api-call"
+- StageId: "alert" | "investigation" | "discovery" | "containment" | "debrief"
+- ArtifactKind: "cloudtrail" | "trust-policy" | "timeline" | "terminal-output"
+- ChatRole: "security-lead" | "iam-team" | "cloud-ops" | "threat-intel"
+- NodeState: "hidden" | "unknown" | "suspicious" | "compromised" | "contained" | "safe"
+- EdgeState: "hidden" | "discovered" | "active" | "blocked"
+- ActionState: "available" | "recommended" | "locked" | "executed"
+- ActionId: "assess-alert" | "collect-evidence" | "analyze-indicators" | "map-attack" | "assess-impact" | "contain-primary" | "contain-secondary" | "eradicate-root" | "verify-recover" | "document-findings" | "status"
+
+Effect types:
+{ "type": "node-state", "nodeId": string, "state": NodeState }
+{ "type": "edge-state", "edgeId": string, "state": EdgeState }
+{ "type": "score", "delta": number }
+{ "type": "threat", "delta": number }
+{ "type": "chat", "message": { "role": ChatRole, "roleLabel": "string (optional)", "text": string, "timestamp": "now", "highlight": ["string"] } }
+{ "type": "unlock-action", "actionId": ActionId }
+{ "type": "lock-action", "actionId": ActionId }
+{ "type": "recommend-action", "actionId": ActionId }
+{ "type": "unlock-artifact", "artifactId": string }
+{ "type": "advance-stage" }
+{ "type": "game-over", "reason": string }
+
+Replace all placeholder IDs with ACTUAL ids from your nodes/edges arrays.
+
+## ⚠ OUTPUT SIZE CONSTRAINT — MANDATORY
+Your response MUST be a single COMPLETE JSON object under 8000 tokens.
+STRICT LIMITS:
+- terminalOutput: EXACTLY 3-4 lines per action (no more)
+- actionEffects: MAX 1 chat message per action, keep messages under 20 words. Use score, node-state, edge-state, unlock-action effects primarily.
+- attackerEvents: EXACTLY 2 events
+- artifacts: EXACTLY 2 artifacts, content MAX 3 lines each
+- descriptions: MAX 1 short sentence (under 15 words)
+- narrative: MAX 3 short paragraphs
+- Do NOT include metadata field in nodes
+Incomplete/truncated JSON = FAILED generation. Completeness over detail.`
 }
+

@@ -23,10 +23,12 @@ const RATE_LIMIT_CONFIG = {
 }
 
 const requestSchema = z.object({
-  topic: z.string().min(3).max(200).trim(),
-  platform: z.enum(["AWS", "Azure", "GCP", "Generic"]).optional(),
+  topic: z.string().min(3).max(500).trim(),
+  role: z.enum(["ciso", "security-engineer", "soc-analyst", "student"]).optional(),
+  sector: z.string().max(100).trim().optional(),
   difficulty: z.enum(["easy", "medium", "hard"]).optional(),
-  category: z.string().max(100).trim().optional(),
+  focus: z.array(z.string().max(100)).max(5).optional(),
+  context: z.string().max(500).trim().optional(),
 })
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -74,19 +76,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const input: ScenarioGenerationInput = {
       topic: parsed.data.topic,
-      platform: parsed.data.platform,
+      role: parsed.data.role,
+      sector: parsed.data.sector,
       difficulty: parsed.data.difficulty,
-      category: parsed.data.category,
+      focus: parsed.data.focus,
+      context: parsed.data.context,
     }
 
     logger.info(LogCategory.API, "simulation_generate_post", "Scenario generation request received", {
-      data: { topic: input.topic, platform: input.platform, difficulty: input.difficulty },
+      data: { topic: input.topic, role: input.role, sector: input.sector, difficulty: input.difficulty },
     })
 
     // Research phase
     const research = await performResearch({
       topic: input.topic,
-      keywords: [input.topic, input.platform ?? "cloud", "incident response"],
+      keywords: [input.topic, input.sector ?? "cybersecurity", "incident response"],
       focus: "all",
     })
 

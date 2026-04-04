@@ -5,7 +5,6 @@ import { useState, useRef, useEffect, useMemo, type KeyboardEvent } from "react"
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
 import { useUISounds } from "@/hooks/use-ui-sounds"
-import { ACTION_HINT_COMMANDS } from "@/lib/simulation/command-parser"
 import type { Artifact, ChatRole, TerminalEntry } from "@/types/simulation"
 
 // ─── Tab types ────────────────────────────────────────────────────────────────
@@ -83,25 +82,25 @@ function terminalEntryClass(entry: TerminalEntry): string {
 
 // ─── Ghost autocomplete helpers ───────────────────────────────────────────────
 
-const ALL_COMMANDS = Object.values(ACTION_HINT_COMMANDS) as string[]
-
-function getGhostSuffix(input: string): string {
+function getGhostSuffix(input: string, allCommands: string[]): string {
   if (input.length < 4) return ""
   const lower = input.toLowerCase()
-  const match = ALL_COMMANDS.find((cmd) => cmd.toLowerCase().startsWith(lower) && cmd.length > input.length)
+  const match = allCommands.find((cmd) => cmd.toLowerCase().startsWith(lower) && cmd.length > input.length)
   return match ? match.slice(input.length) : ""
 }
 
 function TerminalTab() {
   const terminalHistory = useSimulationStore((s) => s.terminalHistory)
   const executeCommand = useSimulationStore((s) => s.executeCommand)
+  const actions = useSimulationStore((s) => s.actions)
   const { play } = useUISounds()
 
   const [inputValue, setInputValue] = useState("")
   const outputRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const ghostSuffix = useMemo(() => getGhostSuffix(inputValue), [inputValue])
+  const allCommands = useMemo(() => actions.map((a) => a.command).filter(Boolean), [actions])
+  const ghostSuffix = useMemo(() => getGhostSuffix(inputValue, allCommands), [inputValue, allCommands])
 
   useEffect(() => {
     if (outputRef.current) {

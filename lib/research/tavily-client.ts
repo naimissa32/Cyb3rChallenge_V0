@@ -53,7 +53,7 @@ export async function researchWithTavily(
     const [cveResult, incidentResult] = await Promise.allSettled([
       withTimeout(
         client.search(cveQuery, {
-          searchDepth: "advanced",
+          searchDepth: "basic",
           maxResults: MAX_RESULTS_PER_QUERY,
           includeAnswer: true,
         }),
@@ -62,7 +62,7 @@ export async function researchWithTavily(
       ),
       withTimeout(
         client.search(incidentQuery, {
-          searchDepth: "advanced",
+          searchDepth: "basic",
           maxResults: MAX_RESULTS_PER_QUERY,
           includeAnswer: true,
         }),

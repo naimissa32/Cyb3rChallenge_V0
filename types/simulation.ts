@@ -47,19 +47,30 @@ export interface SimEdge {
   state: EdgeState
 }
 
+// ─── Terminal ───────────────────────────────────────────────────────────────
+
+export interface TerminalEntry {
+  kind: "command" | "output" | "warn" | "error" | "system" | "blank" | "highlight"
+  text: string
+}
+
 // ─── Actions ─────────────────────────────────────────────────────────────────
 
+/**
+ * Generic IR-phase ActionIds — universal across any challenge type.
+ * The AI generates role-specific labels, commands, and terminal output for each.
+ */
 export type ActionId =
-  | "inspect-identity"
-  | "show-cloudtrail"
-  | "trace-attack-path"
-  | "inspect-node-ec2"
-  | "review-trust-policy"
-  | "show-blast-radius"
-  | "disable-access-key"
-  | "revoke-session"
-  | "isolate-node-ec2"
-  | "restrict-trust-policy"
+  | "assess-alert"
+  | "collect-evidence"
+  | "analyze-indicators"
+  | "map-attack"
+  | "assess-impact"
+  | "contain-primary"
+  | "contain-secondary"
+  | "eradicate-root"
+  | "verify-recover"
+  | "document-findings"
   | "status"
 
 export type ActionState = "available" | "recommended" | "locked" | "executed"
@@ -68,6 +79,9 @@ export interface GameAction {
   id: ActionId
   label: string
   description: string
+  command: string
+  terminalOutput: TerminalEntry[]
+  targetNodeId?: string
   state: ActionState
 }
 
@@ -78,6 +92,7 @@ export type ChatRole = "security-lead" | "iam-team" | "cloud-ops" | "threat-inte
 export interface ChatMessage {
   id: string
   role: ChatRole
+  roleLabel?: string
   text: string
   timestamp: string
   highlight?: string[]
@@ -160,9 +175,11 @@ export interface Scenario {
 
 export interface ScenarioGenerationInput {
   topic: string
-  platform?: "AWS" | "Azure" | "GCP" | "Generic"
+  role?: "ciso" | "security-engineer" | "soc-analyst" | "student"
+  sector?: string
   difficulty?: "easy" | "medium" | "hard"
-  category?: string
+  focus?: string[]
+  context?: string
 }
 
 // ─── Session State ────────────────────────────────────────────────────────────
@@ -221,9 +238,4 @@ export interface SimulationState {
   applyEffects: (effects: Effect[], source?: string) => void
   tick: () => void
   resetSimulation: () => void
-}
-
-export interface TerminalEntry {
-  kind: "command" | "output" | "warn" | "error" | "system" | "blank" | "highlight"
-  text: string
 }
