@@ -1,268 +1,126 @@
 "use client"
 
-// 1. React/Next.js imports
-import { useCallback } from "react"
+import { useCallback, useState } from "react"
 import { useRouter } from "next/navigation"
 import type React from "react"
 
-// 2. Third-party
 import { toast } from "sonner"
 
-// 3. Internal
 import { useSimulationStore } from "@/store/simulation-store"
 import { cn } from "@/lib/utils"
-import type { NodeState, ScoreEntry } from "@/types/simulation"
+import { SkillRadar } from "@/components/simulation/skill-radar"
+import { DecisionTimeline } from "@/components/simulation/decision-timeline"
+import { PerformanceCard } from "@/components/simulation/performance-card"
+import type { ActionId, ActionExecutionLog, DecisionQuality } from "@/types/simulation"
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 
-interface DebriefNode {
-  id: string
-  label: string
+const SKILL_LABELS: Record<string, string> = {
+  speed: "Velocidad",
+  methodology: "Metodología",
+  riskAssessment: "Evaluación de Riesgo",
+  technicalDepth: "Profundidad Técnica",
+  communication: "Comunicación",
 }
 
-interface LearningPoint {
-  number: number
-  title: string
-  description: string
+const QUALITY_CONFIG: Record<DecisionQuality, { label: string; color: string; bg: string }> = {
+  optimal: { label: "ÓPTIMA", color: "text-green-400", bg: "bg-green-500/10" },
+  acceptable: { label: "ACEPTABLE", color: "text-amber-400", bg: "bg-amber-500/10" },
+  premature: { label: "PREMATURA", color: "text-red-400", bg: "bg-red-500/10" },
 }
 
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const MAX_SCORE = 800
-
-// Max nodes to show in the attack path SVG
-const MAX_ATTACK_PATH_NODES = 5
-
-// Human-readable state labels for the legend
-const STATE_LABELS: Partial<Record<NodeState, string>> = {
-  compromised: "compromised",
-  contained:   "contained",
-  suspicious:  "suspicious",
-  safe:        "safe",
-  unknown:     "unknown",
+function formatTime(seconds: number): string {
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return `${m}:${s.toString().padStart(2, "0")}`
 }
 
-// ─── Node color helpers ───────────────────────────────────────────────────────
-
-function getNodeStrokeColor(state: NodeState): string {
-  switch (state) {
-    case "compromised":
-      return "#f87171"
-    case "contained":
-      return "#4ade80"
-    case "suspicious":
-      return "#fbbf24"
-    default:
-      return "#52525b"
-  }
+function getLevelBadge(pct: number): { label: string; color: string; border: string } {
+  if (pct >= 80) return { label: "EXPERT", color: "text-green-400", border: "border-green-500/40" }
+  if (pct >= 60) return { label: "PROFICIENT", color: "text-amber-400", border: "border-amber-500/40" }
+  return { label: "DEVELOPING", color: "text-zinc-400", border: "border-zinc-500/40" }
 }
 
-function getNodeTextFill(state: NodeState): string {
-  switch (state) {
-    case "compromised":
-      return "#f87171"
-    case "contained":
-      return "#4ade80"
-    case "suspicious":
-      return "#fbbf24"
-    default:
-      return "#52525b"
-  }
+// ─── Action Feedback Item ────────────────────────────────────────────────────
+
+interface FeedbackItemProps {
+  entry: ActionExecutionLog
+  actionLabel: string
+  feedback?: { correctFeedback: string; prematureFeedback: string; skillTested: string }
 }
 
-function getNodeTextClass(state: NodeState): string {
-  switch (state) {
-    case "compromised":
-      return "text-red-400"
-    case "contained":
-      return "text-green-400"
-    case "suspicious":
-      return "text-amber-400"
-    default:
-      return "text-zinc-500"
-  }
-}
-
-function shouldShowCheck(state: NodeState): boolean {
-  return state === "contained" || state === "safe"
-}
-
-// ─── Title renderer ───────────────────────────────────────────────────────────
-
-function renderTitle(title: string): React.ReactNode {
-  const keyword = "Compromise"
-  const idx = title.indexOf(keyword)
-  if (idx === -1) return <span>{title}</span>
+function FeedbackItem({ entry, actionLabel, feedback }: FeedbackItemProps): React.ReactElement {
+  const [expanded, setExpanded] = useState(false)
+  const config = QUALITY_CONFIG[entry.quality]
 
   return (
-    <>
-      <span>{title.slice(0, idx)}</span>
-      <span className="text-green-400">{keyword}</span>
-      <span>{title.slice(idx + keyword.length)}</span>
-    </>
-  )
-}
-
-// ─── Attack Path SVG ──────────────────────────────────────────────────────────
-
-interface AttackPathProps {
-  nodes: DebriefNode[]
-  nodeStates: Record<string, NodeState>
-}
-
-function AttackPathSvg({ nodes, nodeStates }: AttackPathProps): React.ReactElement {
-  const nodeWidth = 72
-  const nodeHeight = 40
-  const arrowGap = 32
-  const totalNodes = nodes.length
-  const svgWidth = totalNodes * nodeWidth + (totalNodes - 1) * arrowGap
-  const svgHeight = 80
-  const centerY = svgHeight / 2
-
-  const hasUncontained = nodes.some((n) => nodeStates[n.id] === "compromised")
-
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <svg
-        width={svgWidth}
-        height={svgHeight}
-        viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-        aria-label="Attack path diagram"
-        role="img"
-        className="overflow-visible"
+    <div className="border border-white/5 rounded-sm bg-[#0a0a0c]">
+      <button
+        type="button"
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center justify-between px-4 py-3 text-left"
       >
-        {nodes.map((node, i) => {
-          const x = i * (nodeWidth + arrowGap)
-          const state = nodeStates[node.id] ?? "unknown"
-          const strokeColor = getNodeStrokeColor(state)
-          const textFill = getNodeTextFill(state)
-          const showCheck = shouldShowCheck(state)
-
-          return (
-            <g key={node.id}>
-              {/* Arrow between nodes */}
-              {i > 0 && (
-                <g>
-                  <line
-                    x1={x - arrowGap}
-                    y1={centerY}
-                    x2={x - 4}
-                    y2={centerY}
-                    stroke="rgba(255,255,255,0.15)"
-                    strokeWidth={1.5}
-                  />
-                  <polygon
-                    points={`${x - 4},${centerY - 4} ${x + 2},${centerY} ${x - 4},${centerY + 4}`}
-                    fill="rgba(255,255,255,0.15)"
-                  />
-                </g>
-              )}
-
-              {/* Node rect */}
-              <rect
-                x={x}
-                y={centerY - nodeHeight / 2}
-                width={nodeWidth}
-                height={nodeHeight}
-                rx={4}
-                fill="rgba(13,13,15,0.9)"
-                stroke={strokeColor}
-                strokeWidth={1.5}
-                strokeOpacity={0.7}
-              />
-
-              {/* Node label — truncated to fit */}
-              <text
-                x={x + nodeWidth / 2}
-                y={centerY + 1}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fill={textFill}
-                fontSize={10}
-                fontFamily="monospace"
-                fontWeight={600}
-              >
-                {node.label.length > 8 ? node.label.slice(0, 7) + "…" : node.label}
-              </text>
-
-              {/* Check mark for contained/safe */}
-              {showCheck && (
-                <text
-                  x={x + nodeWidth - 6}
-                  y={centerY - nodeHeight / 2 + 8}
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                  fill="#4ade80"
-                  fontSize={9}
-                  fontFamily="monospace"
-                >
-                  ✓
-                </text>
-              )}
-            </g>
-          )
-        })}
-      </svg>
-
-      {hasUncontained && (
-        <p className="font-mono text-xs text-red-400 tracking-widest uppercase animate-pulse">
-          ⚠ NODO NO CONTENIDO
-        </p>
+        <div className="flex items-center gap-3 min-w-0">
+          <span className={cn("font-mono text-[10px] px-1.5 py-0.5 rounded", config.bg, config.color)}>
+            {config.label}
+          </span>
+          <span className="font-mono text-xs text-zinc-200 truncate">{actionLabel}</span>
+        </div>
+        <div className="flex items-center gap-3 flex-shrink-0">
+          <span className="font-mono text-[10px] text-zinc-500">
+            {Math.round(entry.responseTimeMs / 1000)}s
+          </span>
+          <span className="font-mono text-[10px] text-zinc-600">{expanded ? "▲" : "▼"}</span>
+        </div>
+      </button>
+      {expanded && (
+        <div className="px-4 pb-3 border-t border-white/5 pt-2 flex flex-col gap-1.5">
+          {feedback && (
+            <>
+              <p className="font-sans text-xs text-zinc-400 leading-relaxed">
+                {entry.wasPremature ? feedback.prematureFeedback : feedback.correctFeedback}
+              </p>
+              <p className="font-mono text-[10px] text-zinc-600">
+                Skill testeado: {feedback.skillTested}
+              </p>
+            </>
+          )}
+          {entry.penaltyApplied !== 0 && (
+            <p className="font-mono text-[10px] text-red-400">
+              Penalidad: {entry.penaltyApplied} pts
+            </p>
+          )}
+          {entry.availableAlternatives.length > 0 && (
+            <p className="font-mono text-[10px] text-zinc-600">
+              Alternativas disponibles: {entry.availableAlternatives.join(", ")}
+            </p>
+          )}
+        </div>
       )}
     </div>
   )
 }
 
-// ─── Score Breakdown ──────────────────────────────────────────────────────────
+// ─── Skill Certificate ───────────────────────────────────────────────────────
 
-interface ScoreBreakdownProps {
-  scoreLog: ScoreEntry[]
+interface CertificateProps {
+  level: string
+  category: string
+  title: string
 }
 
-function ScoreBreakdown({ scoreLog }: ScoreBreakdownProps): React.ReactElement {
-  const positives = scoreLog.filter((e) => e.delta > 0)
-  const negatives = scoreLog.filter((e) => e.delta < 0)
-
+function SkillCertificate({ level, category, title }: CertificateProps): React.ReactElement {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-      <div className="flex flex-col gap-2">
-        <p className="font-mono text-xs text-zinc-500 tracking-widest uppercase mb-1">
-          Acciones positivas
-        </p>
-        {positives.length === 0 ? (
-          <p className="font-mono text-xs text-zinc-600 italic">
-            Sin acciones positivas registradas
-          </p>
-        ) : (
-          positives.map((entry, i) => (
-            <div key={i} className="flex items-center justify-between gap-4">
-              <span className="font-sans text-sm text-zinc-300 truncate">{entry.label}</span>
-              <span className="font-mono text-sm text-green-400 flex-shrink-0">+{entry.delta}</span>
-            </div>
-          ))
-        )}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <p className="font-mono text-xs text-zinc-500 tracking-widest uppercase mb-1">
-          Penalizaciones
-        </p>
-        {negatives.length === 0 ? (
-          <p className="font-mono text-xs text-zinc-600 italic">Sin penalizaciones</p>
-        ) : (
-          negatives.map((entry, i) => (
-            <div key={i} className="flex items-center justify-between gap-4">
-              <span className="font-sans text-sm text-zinc-300 truncate">{entry.label}</span>
-              <span className="font-mono text-sm text-red-400 flex-shrink-0">{entry.delta}</span>
-            </div>
-          ))
-        )}
-      </div>
+    <div className="border border-white/10 rounded-lg bg-gradient-to-br from-[#0d0d0f] to-[#080810] p-5 flex flex-col items-center gap-2 text-center">
+      <p className="font-mono text-[9px] text-zinc-600 tracking-[3px] uppercase">Certificado</p>
+      <p className="font-mono text-sm text-zinc-200 font-medium">{title}</p>
+      <p className="font-mono text-xs text-green-400">Incident Response — Nivel {level}</p>
+      <p className="font-mono text-[10px] text-zinc-500">{category}</p>
     </div>
   )
 }
 
-// ─── Main component ───────────────────────────────────────────────────────────
+// ─── Main component ──────────────────────────────────────────────────────────
 
 export function DebriefScreen(): React.ReactElement {
   const router = useRouter()
@@ -270,38 +128,34 @@ export function DebriefScreen(): React.ReactElement {
   const setScenario = useSimulationStore((s) => s.setScenario)
   const score = useSimulationStore((s) => s.score)
   const scoreLog = useSimulationStore((s) => s.scoreLog)
-  const nodeStates = useSimulationStore((s) => s.nodeStates)
   const isGameOver = useSimulationStore((s) => s.isGameOver)
   const gameOverReason = useSimulationStore((s) => s.gameOverReason)
   const resetSimulation = useSimulationStore((s) => s.resetSimulation)
+  const debriefData = useSimulationStore((s) => s.debriefData)
+  const actions = useSimulationStore((s) => s.actions)
 
   const isFailed = isGameOver && gameOverReason !== null && gameOverReason !== "success"
-  const title = scenario?.title ?? "AWS IAM Compromise"
 
-  // Build attack path from scenario nodes (skip "hidden" ones, cap to MAX_ATTACK_PATH_NODES)
-  // Order: attacker first, then by kind priority, exclude fully hidden nodes
-  const attackPathNodes: DebriefNode[] = (() => {
-    if (!scenario) return []
-    const kindOrder = ["attacker", "identity", "compute", "role", "data", "unknown"]
-    const sorted = [...scenario.nodes].sort((a, b) => {
-      const ai = kindOrder.indexOf(a.kind)
-      const bi = kindOrder.indexOf(b.kind)
-      return ai - bi
-    })
-    return sorted
-      .filter((n) => (nodeStates[n.id] ?? n.state) !== "hidden")
-      .slice(0, MAX_ATTACK_PATH_NODES)
-      .map((n) => ({ id: n.id, label: n.label }))
-  })()
+  // Compute max possible score from score log positives
+  const totalPositive = scoreLog.filter((e) => e.delta > 0).reduce((sum, e) => sum + e.delta, 0)
+  const maxPossibleScore = Math.max(totalPositive, score, 800)
 
-  // Derive learning points from scenario objectives (dynamic fallback)
-  const learningPoints: LearningPoint[] = scenario?.objectives
-    ? scenario.objectives.slice(0, 3).map((obj, i) => ({
-        number: i + 1,
-        title: obj,
-        description: "",
-      }))
+  const scorePct = Math.round((score / maxPossibleScore) * 100)
+  const badge = getLevelBadge(scorePct)
+
+  // Find dominant and weakest skill
+  const profile = debriefData?.skillProfile
+  const skillEntries = profile
+    ? Object.entries(profile).map(([key, val]) => ({ key, val: val as number, label: SKILL_LABELS[key] ?? key }))
     : []
+  const dominant = skillEntries.length > 0 ? skillEntries.reduce((a, b) => (a.val > b.val ? a : b)) : null
+  const weakest = skillEntries.length > 0 ? skillEntries.reduce((a, b) => (a.val < b.val ? a : b)) : null
+
+  // Action label lookup
+  const actionLabelMap: Record<string, string> = {}
+  for (const a of actions) {
+    actionLabelMap[a.id] = a.label
+  }
 
   const handleReplay = useCallback(() => {
     if (!scenario) return
@@ -311,9 +165,32 @@ export function DebriefScreen(): React.ReactElement {
     router.push(`/simulation/${scenarioSnapshot.id}/brief`)
   }, [scenario, resetSimulation, setScenario, router])
 
-  const handleNextScenario = useCallback(() => {
-    toast.info("Próximo escenario disponible en B2.")
-  }, [])
+  const handleShare = useCallback(async () => {
+    const el = document.getElementById("performance-card")
+    if (!el) { toast.info("Card no disponible"); return }
+    try {
+      // Dynamic import — html2canvas is an optional dependency for share feature
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const html2canvas = (await import("html2canvas" as string)).default as (
+        el: HTMLElement,
+        opts?: Record<string, unknown>
+      ) => Promise<HTMLCanvasElement>
+      const canvas = await html2canvas(el, { backgroundColor: "#060608", scale: 2 })
+      canvas.toBlob((blob: Blob | null) => {
+        if (!blob) return
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement("a")
+        link.href = url
+        link.download = `cyb3r-${scenario?.id ?? "result"}.png`
+        link.click()
+        URL.revokeObjectURL(url)
+        toast.success("Imagen descargada")
+      })
+    } catch {
+      // html2canvas not installed or failed — graceful fallback
+      toast.info("Función de compartir disponible próximamente")
+    }
+  }, [scenario?.id])
 
   return (
     <div
@@ -327,164 +204,163 @@ export function DebriefScreen(): React.ReactElement {
 
         {/* Header */}
         <header className="flex flex-col gap-3">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <p className="font-mono text-sm text-zinc-500 tracking-widest uppercase">
-                Incident Debrief
-              </p>
-              <h1 className="font-mono text-3xl font-bold text-zinc-100 leading-tight">
-                {renderTitle(title)}
-              </h1>
-            </div>
-
-            <div className="flex flex-col items-end flex-shrink-0">
-              <span className="font-mono text-4xl font-bold text-green-400 leading-none">
-                {score}
-              </span>
-              <span className="font-mono text-sm text-zinc-500">/ {MAX_SCORE}</span>
-            </div>
-          </div>
-
+          <p className="font-mono text-sm text-zinc-500 tracking-widest uppercase">
+            Incident Debrief
+          </p>
+          <h1 className="font-mono text-2xl font-bold text-zinc-100 leading-tight">
+            {scenario?.title ?? "Debrief"}
+          </h1>
           {isFailed ? (
             <span className="inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-sm bg-red-500/10 border border-red-500/30 font-mono text-xs text-red-400 tracking-widest uppercase">
-              FAILED ✗
+              FAILED
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-sm bg-green-500/10 border border-green-500/30 font-mono text-xs text-green-400 tracking-widest uppercase">
-              CONTENIDO ✓
+              CONTENIDO
             </span>
           )}
-
           {isFailed && gameOverReason && (
-            <p className="font-sans text-sm text-red-400/80 mt-1">{gameOverReason}</p>
+            <p className="font-sans text-sm text-red-400/80">{gameOverReason}</p>
           )}
         </header>
 
-        {/* Attack Path */}
-        <section
-          className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6 flex flex-col gap-4"
-          aria-labelledby="attack-path-heading"
-        >
-          <h2
-            id="attack-path-heading"
-            className="font-mono text-xs text-zinc-500 tracking-widest uppercase"
-          >
-            Attack Path
-          </h2>
-          {attackPathNodes.length > 0 ? (
-            <>
-              <div className="flex items-center justify-center py-2 overflow-x-auto">
-                <AttackPathSvg nodes={attackPathNodes} nodeStates={nodeStates} />
-              </div>
-              <div className="flex flex-wrap gap-x-5 gap-y-1.5 justify-center">
-                {attackPathNodes.map((node) => {
-                  const state = nodeStates[node.id] ?? "unknown"
-                  const stateLabel = STATE_LABELS[state] ?? state
-                  return (
-                    <div key={node.id} className="flex items-center gap-1.5">
-                      <span className={cn("font-mono text-xs", getNodeTextClass(state))}>
-                        {node.label}
-                      </span>
-                      <span className="font-mono text-xs text-zinc-600">{stateLabel}</span>
-                    </div>
-                  )
-                })}
-              </div>
-            </>
-          ) : (
-            <p className="font-mono text-xs text-zinc-600 italic text-center py-4">
-              No se detectaron nodos durante la simulación.
-            </p>
+        {/* 1. Performance Card */}
+        <section aria-labelledby="perf-heading">
+          <h2 id="perf-heading" className="sr-only">Performance</h2>
+          {profile && (
+            <PerformanceCard
+              score={score}
+              maxPossibleScore={maxPossibleScore}
+              skillProfile={profile}
+              totalTimeSeconds={debriefData?.totalTimeSeconds ?? 0}
+              estimatedMinutes={scenario?.estimatedMinutes ?? "10"}
+              difficulty={scenario?.difficulty ?? "medium"}
+              category={scenario?.category ?? "Security"}
+              title={scenario?.title ?? "Challenge"}
+            />
           )}
         </section>
 
-        {/* Score Breakdown */}
-        <section
-          className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6 flex flex-col gap-4"
-          aria-labelledby="score-breakdown-heading"
-        >
-          <h2
-            id="score-breakdown-heading"
-            className="font-mono text-xs text-zinc-500 tracking-widest uppercase"
+        {/* 2. Decision Timeline */}
+        {debriefData && debriefData.actionLog.length > 0 && (
+          <section
+            className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6 flex flex-col gap-4"
+            aria-labelledby="timeline-heading"
           >
-            Score Breakdown
-          </h2>
-          {scoreLog.length === 0 ? (
-            <p className="font-mono text-xs text-zinc-600 italic">
-              No se registraron acciones durante la simulación.
-            </p>
-          ) : (
-            <ScoreBreakdown scoreLog={scoreLog} />
-          )}
-        </section>
-
-        {/* Learning Points */}
-        {learningPoints.length > 0 && (
-          <section className="flex flex-col gap-4" aria-labelledby="learning-points-heading">
-            <h2
-              id="learning-points-heading"
-              className="font-mono text-xs text-zinc-500 tracking-widest uppercase"
-            >
-              Learning Points
+            <h2 id="timeline-heading" className="font-mono text-xs text-zinc-500 tracking-widest uppercase">
+              Timeline de Decisiones
             </h2>
-            <div className="flex flex-col gap-3">
-              {learningPoints.map((point) => (
-                <div
-                  key={point.number}
-                  className="bg-[#0d0d0f] border border-white/5 border-l-2 border-l-green-500/50 rounded-sm p-5 flex gap-4"
-                >
-                  <span className="font-mono text-sm text-green-400 flex-shrink-0 w-5 pt-px">
-                    {point.number}.
+            <DecisionTimeline
+              actionLog={debriefData.actionLog}
+              optimalSequence={debriefData.optimalSequence}
+              totalTimeSeconds={debriefData.totalTimeSeconds}
+            />
+          </section>
+        )}
+
+        {/* 3. Skill Radar */}
+        {profile && (
+          <section
+            className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6 flex flex-col gap-4"
+            aria-labelledby="radar-heading"
+          >
+            <h2 id="radar-heading" className="font-mono text-xs text-zinc-500 tracking-widest uppercase">
+              Perfil de Habilidades
+            </h2>
+            <SkillRadar profile={profile} />
+            <div className="flex flex-wrap gap-4 justify-center">
+              {skillEntries.map(({ key, val, label }) => (
+                <div key={key} className="flex items-center gap-2">
+                  <span className="font-mono text-[10px] text-zinc-500">{label}:</span>
+                  <span className={cn("font-mono text-xs", val >= 70 ? "text-green-400" : val >= 40 ? "text-amber-400" : "text-red-400")}>
+                    {val}
                   </span>
-                  <div className="flex flex-col gap-1.5">
-                    <p className="font-mono text-sm font-bold text-zinc-200">{point.title}</p>
-                    {point.description && (
-                      <p className="font-sans text-sm text-zinc-400 leading-relaxed">
-                        {point.description}
-                      </p>
-                    )}
-                  </div>
                 </div>
               ))}
             </div>
           </section>
         )}
 
-        {/* CTAs */}
-        <footer className="flex items-center gap-4 pt-2 pb-4">
+        {/* 4. Feedback por Acción */}
+        {debriefData && debriefData.actionLog.length > 0 && (
+          <section
+            className="flex flex-col gap-4"
+            aria-labelledby="feedback-heading"
+          >
+            <h2 id="feedback-heading" className="font-mono text-xs text-zinc-500 tracking-widest uppercase">
+              Feedback por Acción
+            </h2>
+            <div className="flex flex-col gap-2">
+              {debriefData.actionLog
+                .filter((entry) => entry.actionId !== "status")
+                .map((entry) => (
+                  <FeedbackItem
+                    key={entry.actionId}
+                    entry={entry}
+                    actionLabel={actionLabelMap[entry.actionId] ?? entry.actionId}
+                    feedback={scenario?.actionFeedback?.[entry.actionId as ActionId]}
+                  />
+                ))}
+            </div>
+          </section>
+        )}
+
+        {/* 5. Skill Certificate */}
+        <section aria-labelledby="cert-heading">
+          <h2 id="cert-heading" className="sr-only">Certificado</h2>
+          <SkillCertificate
+            level={badge.label}
+            category={scenario?.category ?? "Security"}
+            title={scenario?.title ?? "Challenge"}
+          />
+        </section>
+
+        {/* 6. CTAs */}
+        <footer className="flex flex-wrap items-center gap-3 pt-2 pb-4">
           <button
             type="button"
-            onClick={handleReplay}
+            onClick={handleShare}
             className={cn(
-              "inline-flex items-center gap-2 px-6 py-2.5",
-              "font-mono text-sm text-green-400",
+              "inline-flex items-center gap-2 px-5 py-2.5",
+              "font-mono text-sm text-zinc-100",
               "border border-green-500/40 rounded-sm",
-              "bg-green-500/5",
+              "bg-green-500/10",
               "transition-all duration-200",
-              "hover:bg-green-500/10 hover:border-green-500/70",
-              "hover:shadow-[0_0_16px_rgba(34,197,94,0.15)]",
-              "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-green-500/50"
+              "hover:bg-green-500/20 hover:border-green-500/70",
+              "hover:shadow-[0_0_16px_rgba(34,197,94,0.15)]"
             )}
           >
-            ↺ Jugar de nuevo
+            Compartir resultado
           </button>
 
           <button
             type="button"
-            onClick={handleNextScenario}
+            onClick={handleReplay}
+            className={cn(
+              "inline-flex items-center gap-2 px-5 py-2.5",
+              "font-mono text-sm text-green-400",
+              "border border-green-500/20 rounded-sm",
+              "bg-green-500/5",
+              "transition-all duration-200",
+              "hover:bg-green-500/10 hover:border-green-500/40"
+            )}
+          >
+            Jugar de nuevo
+          </button>
+
+          <button
+            type="button"
             disabled
             title="Próximamente"
             aria-disabled="true"
             className={cn(
-              "inline-flex items-center gap-2 px-6 py-2.5",
+              "inline-flex items-center gap-2 px-5 py-2.5",
               "font-mono text-sm text-zinc-600",
               "border border-white/5 rounded-sm",
-              "bg-zinc-900/50",
-              "cursor-not-allowed",
-              "transition-colors duration-200"
+              "bg-zinc-900/50 cursor-not-allowed"
             )}
           >
-            Próximo escenario →
+            Próximo escenario
           </button>
         </footer>
       </div>

@@ -21,6 +21,10 @@ import type {
   TerminalEntry,
   ChatMessage,
   GameAction,
+  ActionExecutionLog,
+  DecisionQuality,
+  SkillProfile,
+  DebriefData,
 } from "@/types/simulation"
 
 const THREAT_ORDER: ThreatLevel[] = ["low", "medium", "high", "critical"]
@@ -38,6 +42,92 @@ function nowTimestamp(): string {
 let _msgCounter = 0
 function nextMsgId(): string {
   return `msg-${++_msgCounter}-${Date.now()}`
+}
+
+/** Default optimal sequence used when scenario doesn't provide one */
+const DEFAULT_OPTIMAL_SEQUENCE: ActionId[] = [
+  "assess-alert",
+  "collect-evidence",
+  "analyze-indicators",
+  "map-attack",
+  "assess-impact",
+  "contain-primary",
+  "contain-secondary",
+  "eradicate-root",
+  "verify-recover",
+  "document-findings",
+]
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value))
+}
+
+/**
+ * Build debrief data from current simulation state.
+ * Called when game ends (game-over or success).
+ */
+function buildDebriefData(s: {
+  actionLog: ActionExecutionLog[]
+  scenario: Scenario | null
+  elapsedSeconds: number
+  threatLevel: ThreatLevel
+  terminalCommandCount: number
+  artifactsViewedIds: string[]
+  terminalHistory: TerminalEntry[]
+}): DebriefData {
+  const log = s.actionLog
+  const optimalSeq = s.scenario?.optimalSequence ?? DEFAULT_OPTIMAL_SEQUENCE
+  const actualSeq = log.map((entry) => entry.actionId)
+
+  // Count premature actions as a proxy for threat escalation (each premature decision increases risk)
+  const threatEscalations = log.filter((entry) => entry.penaltyApplied < 0).length
+
+  // ── Skill Profile calculation ──
+  // Speed: avg response time vs expected (30s per action = max expected)
+  const MAX_EXPECTED_MS = 30_000
+  const avgResponseMs = log.length > 0
+    ? log.reduce((sum, entry) => sum + entry.responseTimeMs, 0) / log.length
+    : MAX_EXPECTED_MS
+  const speed = clamp(100 - (avgResponseMs / MAX_EXPECTED_MS) * 100, 0, 100)
+
+  // Methodology: % of actions that were optimal or acceptable
+  const goodDecisions = log.filter((entry) => entry.quality !== "premature").length
+  const methodology = log.length > 0 ? clamp((goodDecisions / log.length) * 100, 0, 100) : 50
+
+  // Risk assessment: inverse of premature actions
+  const prematureCount = log.filter((entry) => entry.wasPremature).length
+  const riskAssessment = log.length > 0 ? clamp(100 - (prematureCount / log.length) * 100, 0, 100) : 50
+
+  // Technical depth: terminal commands + actions executed (more terminal usage = deeper)
+  const terminalRatio = Math.min(s.terminalCommandCount / Math.max(log.length, 1), 2)
+  const technicalDepth = clamp(terminalRatio * 50, 0, 100)
+
+  // Communication: artifact views + status checks relative to available artifacts
+  // Status is not in actionLog (terminal handles it directly), so count from terminalHistory
+  const totalArtifacts = s.scenario?.artifacts.length ?? 1
+  const artifactCoverage = s.artifactsViewedIds.length / Math.max(totalArtifacts, 1)
+  const statusChecks = s.terminalHistory.filter(
+    (e) => e.kind === "command" && e.text.trim().toLowerCase() === "status"
+  ).length
+  const communication = clamp((artifactCoverage * 70) + (Math.min(statusChecks, 3) * 10), 0, 100)
+
+  const skillProfile: SkillProfile = {
+    speed: Math.round(speed),
+    methodology: Math.round(methodology),
+    riskAssessment: Math.round(riskAssessment),
+    technicalDepth: Math.round(technicalDepth),
+    communication: Math.round(communication),
+  }
+
+  return {
+    actionLog: log,
+    skillProfile,
+    optimalSequence: optimalSeq,
+    actualSequence: actualSeq,
+    totalTimeSeconds: s.elapsedSeconds,
+    threatEscalations,
+    terminalCommandCount: s.terminalCommandCount,
+  }
 }
 
 type State = SimulationState
@@ -59,6 +149,13 @@ const initialState = {
   visibleArtifactIds: new Set<string>(),
   terminalHistory: [] as TerminalEntry[],
   terminalFocusTick: 0,
+  // Decision tracking
+  actionLog: [] as ActionExecutionLog[],
+  actionUnlockedAt: {} as Record<string, number>,
+  debriefData: null as DebriefData | null,
+  terminalCommandCount: 0,
+  artifactsViewedIds: [] as string[],
+  criticalSinceSeconds: null as number | null,
 }
 
 export const useSimulationStore = create<State>()(
@@ -116,6 +213,20 @@ export const useSimulationStore = create<State>()(
           scenario.artifacts.filter((a) => a.visibleOnStart).map((a) => a.id)
         )
 
+        // Init decision tracking
+        state.actionLog = []
+        state.debriefData = null
+        state.terminalCommandCount = 0
+        state.artifactsViewedIds = []
+        state.criticalSinceSeconds = null
+        // Track when initially available actions were unlocked (t=0)
+        state.actionUnlockedAt = {}
+        for (const a of scenario.actions) {
+          if (a.state === "available" || a.state === "recommended") {
+            state.actionUnlockedAt[a.id] = 0
+          }
+        }
+
         // Init terminal
         state.terminalHistory = [
           { kind: "system", text: `CyberChallenge Terminal v1.0 · ${scenario.id} · Scope: ${scenario.scope ?? "Unknown"}` },
@@ -135,13 +246,18 @@ export const useSimulationStore = create<State>()(
       const scenarioEffects = state.scenario?.actionEffects?.[actionId]
       const effects = scenarioEffects ?? ACTION_EFFECTS[actionId] ?? []
 
-      // Check for premature-action penalty
-      const penaltyConfig = PREMATURE_ACTION_PENALTIES[actionId]
+      // Check for premature-action penalty (scenario-specific or fallback)
+      const scenarioPenalties = state.scenario?.prematureActionPenalties
+      const penaltyConfig = scenarioPenalties?.[actionId] ?? PREMATURE_ACTION_PENALTIES[actionId]
       const penaltyEffects: Effect[] = []
+      let wasPremature = false
+      let penaltyApplied = 0
       if (penaltyConfig) {
         const executedIds = state.actions.filter((a) => a.state === "executed").map((a) => a.id)
         const missingReqs = penaltyConfig.requiredFirst.filter((req) => !executedIds.includes(req))
         if (missingReqs.length > 0) {
+          wasPremature = true
+          penaltyApplied = penaltyConfig.penalty
           penaltyEffects.push({ type: "score", delta: penaltyConfig.penalty })
           penaltyEffects.push({
             type: "chat",
@@ -154,14 +270,52 @@ export const useSimulationStore = create<State>()(
         }
       }
 
-      // Mark action as executed
+      // Determine decision quality (3 tiers)
+      const optimalSeq = state.scenario?.optimalSequence
+      const executedCount = state.actionLog.length
+      let quality: DecisionQuality = "acceptable"
+      if (wasPremature) {
+        quality = "premature"
+      } else if (optimalSeq && executedCount < optimalSeq.length && optimalSeq[executedCount] === actionId) {
+        quality = "optimal"
+      }
+
+      // Calculate response time
+      const unlockedAt = state.actionUnlockedAt[actionId] ?? 0
+      const responseTimeMs = (state.elapsedSeconds - unlockedAt) * 1000
+
+      // Capture available alternatives at decision moment
+      const availableAlternatives = state.actions
+        .filter((a) => (a.state === "available" || a.state === "recommended") && a.id !== actionId)
+        .map((a) => a.id)
+
+      // Speed bonus: <15s response on medium/hard
+      const difficulty = state.scenario?.difficulty ?? "easy"
+      const speedBonusEffects: Effect[] = []
+      if (difficulty !== "easy" && responseTimeMs < 15000 && responseTimeMs >= 0 && !wasPremature) {
+        speedBonusEffects.push({ type: "score", delta: 15 })
+      }
+
+      // Log the decision
+      const logEntry: ActionExecutionLog = {
+        actionId,
+        executedAtSeconds: state.elapsedSeconds,
+        responseTimeMs,
+        quality,
+        wasPremature,
+        penaltyApplied,
+        availableAlternatives,
+      }
+
+      // Mark action as executed + record log
       set((s) => {
         const a = s.actions.find((x: GameAction) => x.id === actionId)
         if (a) a.state = "executed"
+        s.actionLog.push(logEntry)
       })
 
       // Pass action label as source so score entries show the action name
-      get().applyEffects([...effects, ...penaltyEffects], action.label)
+      get().applyEffects([...effects, ...penaltyEffects, ...speedBonusEffects], action.label)
     },
 
     // ─── Execute terminal command ─────────────────────────────────────────────
@@ -171,7 +325,10 @@ export const useSimulationStore = create<State>()(
       const { actionId, output } = parseCommand(input, state.actions)
 
       // Always show the command immediately
-      set((s) => { s.terminalHistory.push({ kind: "command", text: input }) })
+      set((s) => {
+        s.terminalHistory.push({ kind: "command", text: input })
+        s.terminalCommandCount += 1
+      })
 
       // ── status command ──────────────────────────────────────────────────────
       if (actionId === "status") {
@@ -287,9 +444,17 @@ export const useSimulationStore = create<State>()(
               break
             }
 
-            case "threat":
+            case "threat": {
+              const prev = s.threatLevel
               s.threatLevel = clampThreat(s.threatLevel, effect.delta)
+              // Track when threat first becomes critical
+              if (s.threatLevel === "critical" && prev !== "critical") {
+                s.criticalSinceSeconds = s.elapsedSeconds
+              } else if (s.threatLevel !== "critical") {
+                s.criticalSinceSeconds = null
+              }
               break
+            }
 
             case "chat": {
               const msg: ChatMessage = {
@@ -304,6 +469,10 @@ export const useSimulationStore = create<State>()(
             case "unlock-action": {
               const a = s.actions.find((x: GameAction) => x.id === effect.actionId)
               if (a && a.state === "locked") a.state = "available"
+              // Track when action was unlocked for response time calculation
+              if (!s.actionUnlockedAt[effect.actionId]) {
+                s.actionUnlockedAt[effect.actionId] = s.elapsedSeconds
+              }
               break
             }
 
@@ -342,8 +511,19 @@ export const useSimulationStore = create<State>()(
               s.isGameOver = true
               s.gameOverReason = effect.reason
               s.screen = "debrief"
+              s.debriefData = buildDebriefData(s)
               break
           }
+        }
+      })
+    },
+
+    // ─── Track artifact views ──────────────────────────────────────────────
+
+    trackArtifactView: (artifactId: string) => {
+      set((s) => {
+        if (!s.artifactsViewedIds.includes(artifactId)) {
+          s.artifactsViewedIds.push(artifactId)
         }
       })
     },
@@ -372,7 +552,7 @@ export const useSimulationStore = create<State>()(
       }
 
       // Check total time exhausted → game over
-      const { nodeStates, isGameOver } = get()
+      const { nodeStates, isGameOver, threatLevel, actionLog } = get()
       const totalDuration = scenario.stages
         .filter((st) => st.id !== "debrief")
         .reduce((sum, st) => sum + st.durationSeconds, 0)
@@ -380,6 +560,48 @@ export const useSimulationStore = create<State>()(
       if (!isGameOver && elapsedSeconds >= totalDuration) {
         get().applyEffects([{ type: "game-over", reason: "Tiempo agotado. El incidente no fue contenido a tiempo." }])
         return
+      }
+
+      // ── Threat level consequences (critical = clock is ticking) ──────────
+      const { criticalSinceSeconds } = get()
+      if (!isGameOver && threatLevel === "critical" && criticalSinceSeconds !== null) {
+        const secondsAtCritical = elapsedSeconds - criticalSinceSeconds
+
+        if (secondsAtCritical >= 90) {
+          get().applyEffects([
+            { type: "game-over", reason: "Threat level CRITICAL por demasiado tiempo. El atacante tomó control total." },
+          ])
+          return
+        }
+
+        // Warnings at 30s and 60s at critical (range check — safe if a tick is skipped)
+        if (secondsAtCritical >= 30 && secondsAtCritical < 32) {
+          get().applyEffects([
+            { type: "score", delta: -15 },
+            { type: "chat", message: { role: "security-lead", text: "⚠ El atacante sigue avanzando. Necesitamos actuar YA.", timestamp: "now" } },
+          ])
+        }
+        if (secondsAtCritical >= 60 && secondsAtCritical < 62) {
+          get().applyEffects([
+            { type: "score", delta: -20 },
+            { type: "chat", message: { role: "security-lead", text: "🔴 Estamos perdiendo el control del incidente. Actuá inmediatamente o perderemos el sistema.", timestamp: "now" } },
+          ])
+        }
+      }
+
+      // ── Inactivity penalty (45s without any action) ──────────────────────
+      if (!isGameOver) {
+        const lastActionAt = actionLog.length > 0
+          ? actionLog[actionLog.length - 1]!.executedAtSeconds
+          : 0
+        const idleSeconds = elapsedSeconds - lastActionAt
+        // Fire once around 45s idle (range check — safe if a tick is skipped)
+        if (idleSeconds >= 45 && idleSeconds < 47) {
+          get().applyEffects([
+            { type: "score", delta: -10 },
+            { type: "chat", message: { role: "security-lead", text: "Necesitamos avanzar. ¿Cuál es el próximo paso?", timestamp: "now" } },
+          ])
+        }
       }
 
       // Check if attacker reached critical node and held it too long → accelerated game over
@@ -417,6 +639,13 @@ export const useSimulationStore = create<State>()(
       chatMessages: state.chatMessages,
       terminalHistory: state.terminalHistory,
       terminalFocusTick: state.terminalFocusTick,
+      // Decision tracking
+      actionLog: state.actionLog,
+      actionUnlockedAt: state.actionUnlockedAt,
+      debriefData: state.debriefData,
+      terminalCommandCount: state.terminalCommandCount,
+      artifactsViewedIds: state.artifactsViewedIds,
+      criticalSinceSeconds: state.criticalSinceSeconds,
     }),
     // Set is not serializable — exclude visibleArtifactIds and reconstruct on rehydrate
     storage: {

@@ -58,6 +58,8 @@ export function TopBar() {
   const threatLevel = useSimulationStore((s) => s.threatLevel)
   const elapsedSeconds = useSimulationStore((s) => s.elapsedSeconds)
   const screen = useSimulationStore((s) => s.screen)
+  const actionLog = useSimulationStore((s) => s.actionLog)
+  const criticalSinceSeconds = useSimulationStore((s) => s.criticalSinceSeconds)
 
   const { isMuted, toggleMute } = useGameAudio(screen)
 
@@ -90,6 +92,18 @@ export function TopBar() {
     pct > 0.5 ? "green" :
     pct > 0.3 ? "amber" :
     pct > 0.1 ? "red"   : "critical"
+
+  // Inactivity detection: seconds since last action
+  const lastActionAt = actionLog.length > 0
+    ? actionLog[actionLog.length - 1]!.executedAtSeconds
+    : 0
+  const idleSeconds = elapsedSeconds - lastActionAt
+  const isIdle = idleSeconds >= 30
+
+  // Critical threat countdown (90s from when threat became critical)
+  const criticalCountdown = threatLevel === "critical" && criticalSinceSeconds !== null
+    ? Math.max(0, 90 - (elapsedSeconds - criticalSinceSeconds))
+    : null
 
   const countdown = totalDuration > 0
     ? formatCountdown(elapsedSeconds, totalDuration)
@@ -147,7 +161,7 @@ export function TopBar() {
       {/* Timer */}
       <div className="flex items-center gap-1.5 px-4 h-full border-r border-white/5 flex-shrink-0">
         <span className="text-white/25">⏱</span>
-        <span className={timerClass}>{countdown}</span>
+        <span className={cn(timerClass, isIdle && "animate-pulse")}>{countdown}</span>
       </div>
 
       {/* Threat level */}
@@ -171,6 +185,11 @@ export function TopBar() {
           />
         </span>
         <span className={cn("font-semibold tracking-widest", threat.classes)}>{threat.label}</span>
+        {criticalCountdown !== null && criticalCountdown < 60 && (
+          <span className="font-mono text-[10px] text-red-400 animate-pulse ml-1">
+            {formatCountdown(0, criticalCountdown)}
+          </span>
+        )}
       </div>
 
       {/* Score */}

@@ -301,14 +301,26 @@ function TimelineTab() {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
+// Artifact tab IDs — opening these counts as reviewing evidence
+const ARTIFACT_TAB_IDS: ReadonlySet<TabId> = new Set(["logs", "policies", "timeline"])
+
 export function WorkspaceTabs() {
   const [activeTab, setActiveTab] = useState<TabId>("logs")
   const terminalFocusTick = useSimulationStore((s) => s.terminalFocusTick)
+  const trackArtifactView = useSimulationStore((s) => s.trackArtifactView)
 
   // Auto-switch to terminal when action panel sends a hint
   useEffect(() => {
     if (terminalFocusTick > 0) setActiveTab("terminal")
   }, [terminalFocusTick])
+
+  function handleTabClick(tabId: TabId): void {
+    setActiveTab(tabId)
+    // Track artifact views for skill profile (communication dimension)
+    if (ARTIFACT_TAB_IDS.has(tabId)) {
+      trackArtifactView(tabId)
+    }
+  }
 
   return (
     <div className="h-full w-full flex flex-col border-t border-white/5 bg-[#080810]">
@@ -317,7 +329,7 @@ export function WorkspaceTabs() {
         {TABS.map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => handleTabClick(tab.id)}
             className={cn(
               "px-4 py-2 font-mono text-[10px] tracking-wider transition-colors duration-200",
               activeTab === tab.id

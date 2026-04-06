@@ -174,16 +174,58 @@ export const ACTION_EFFECTS: Record<ActionId, Effect[]> = {
 export const PREMATURE_ACTION_PENALTIES: Partial<
   Record<ActionId, { requiredFirst: ActionId[]; penalty: number; warningMessage: string }>
 > = {
+  "collect-evidence": {
+    requiredFirst: ["assess-alert"],
+    penalty: -20,
+    warningMessage:
+      "Recolectar evidencia sin evaluar la alerta puede contaminar la cadena de custodia.",
+  },
+  "analyze-indicators": {
+    requiredFirst: ["collect-evidence"],
+    penalty: -30,
+    warningMessage:
+      "Analizar indicadores sin evidencia recolectada lleva a conclusiones incompletas.",
+  },
+  "map-attack": {
+    requiredFirst: ["analyze-indicators"],
+    penalty: -30,
+    warningMessage:
+      "Mapear el ataque sin analizar indicadores resulta en un modelo incompleto del adversario.",
+  },
+  "assess-impact": {
+    requiredFirst: ["analyze-indicators"],
+    penalty: -25,
+    warningMessage:
+      "Evaluar impacto sin análisis de indicadores subestima el alcance real del incidente.",
+  },
   "contain-primary": {
     requiredFirst: ["map-attack", "assess-impact"],
+    penalty: -50,
+    warningMessage:
+      "Contener sin mapear el ataque ni evaluar impacto deja vectores de ataque abiertos.",
+  },
+  "contain-secondary": {
+    requiredFirst: ["contain-primary"],
     penalty: -40,
     warningMessage:
-      "Iniciaste contención sin mapear el ataque ni evaluar el impacto. Podrías estar dejando vectores abiertos.",
+      "Contención secundaria sin primaria: el atacante aún tiene acceso por el vector principal.",
   },
   "eradicate-root": {
     requiredFirst: ["contain-primary"],
     penalty: -60,
     warningMessage:
-      "Intentaste erradicar sin contener primero. El atacante podría reestablecer acceso durante la remediación.",
+      "Erradicar sin contener permite al atacante reestablecer acceso durante la remediación.",
+  },
+  "verify-recover": {
+    requiredFirst: ["eradicate-root"],
+    penalty: -40,
+    warningMessage:
+      "Verificar sin erradicar: los artefactos maliciosos siguen activos en el entorno.",
+  },
+  "document-findings": {
+    requiredFirst: ["verify-recover"],
+    penalty: -30,
+    warningMessage:
+      "Documentar sin verificar: el reporte puede contener información incorrecta sobre el estado actual.",
   },
 }

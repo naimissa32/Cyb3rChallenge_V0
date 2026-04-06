@@ -24,6 +24,7 @@ export function buildScenarioPrompt(
     buildRoleSystemSection(input),
     buildNarrativeVoiceSection(),
     buildActionGenerationSection(),
+    buildDifficultySection(input.difficulty ?? "medium"),
     buildResearchSection(research),
     buildUserRequestSection(input),
     buildSchemaSection(),
@@ -160,6 +161,30 @@ Each entry is { "kind": "command"|"output"|"warn"|"error"|"system"|"blank"|"high
 - "error": critical findings (🔴)
 - "highlight": key discoveries (→)
 - "blank": empty line for spacing`
+}
+
+function buildDifficultySection(difficulty: "easy" | "medium" | "hard"): string {
+  const configs: Record<string, string> = {
+    easy: `## DIFFICULTY: EASY — Guided Experience
+ACTION AVAILABILITY: Start with 2 actions available. Each action unlocks exactly 1 next action (linear chain). Include "recommend-action" effects to mark the next best step with ★.
+STAGE DURATIONS: Add 50% extra time to each stage.
+DECISION DESIGN: Clear best path. Player should feel guided but still make choices.
+OPTIMAL SEQUENCE: The sequence should follow the standard IR chain with no branching.`,
+
+    medium: `## DIFFICULTY: MEDIUM — Real Decisions
+ACTION AVAILABILITY: Start with 2 actions available. Each action unlocks 2-3 next actions (branching paths). Do NOT include "recommend-action" effects — the player must decide without guidance.
+STAGE DURATIONS: Standard durations.
+DECISION DESIGN: After analyze-indicators, both map-attack AND assess-impact should be available simultaneously. Only ONE is optimal at that point (usually map-attack because it reveals full scope before impact assessment). Create 2-3 moments where multiple valid-looking options compete.
+OPTIMAL SEQUENCE: Must reflect the genuinely best decision at each branch point.`,
+
+    hard: `## DIFFICULTY: HARD — Expert Challenge
+ACTION AVAILABILITY: Start with 3 actions available (assess-alert, collect-evidence, status). Each action unlocks 2-3 next actions (maximum branching). Do NOT include "recommend-action" effects.
+STAGE DURATIONS: Reduce each stage by 25%.
+DECISION DESIGN: Multiple actions available at most decision points. Some paths are acceptable but suboptimal. The player must apply real IR methodology to identify the optimal next step. Create at least 3 moments with 3+ competing options.
+OPTIMAL SEQUENCE: Reflects expert-level decision making — not the most obvious path but the methodologically correct one.`,
+  }
+
+  return configs[difficulty] ?? configs["medium"]!
 }
 
 function buildResearchSection(research: ValidatedInformation): string {
@@ -358,6 +383,11 @@ JSON Schema:
     "verify-recover": [ Effect[] ],
     "document-findings": [ Effect[], MUST include game-over success ],
     "status": [ Effect[] ]
+  },
+  "optimalSequence": [ActionId, ...],  // The ideal action order for this scenario (10 items, no "status")
+  "actionFeedback": {  // Educational feedback per action (optional, improves debrief)
+    "assess-alert": { "correctFeedback": "string (1 sentence why this was right)", "prematureFeedback": "string (1 sentence why skipping this is bad)", "skillTested": "string (e.g. Metodología, Evaluación de Riesgo)" },
+    // ... one entry per ActionId (except status)
   }
 }
 

@@ -160,6 +160,11 @@ export function ActionPanel() {
           </p>
           <p className="font-sans text-[10px] text-zinc-600 mb-3 leading-relaxed">
             Hacé clic para ver el comando. Ejecutalo en el terminal para avanzar.
+            {actions.filter((a) => a.state === "available" || a.state === "recommended").length > 1 && (
+              <span className="ml-1 text-green-500/60">
+                ({actions.filter((a) => a.state === "available" || a.state === "recommended").length} disponibles)
+              </span>
+            )}
           </p>
           {actions.length === 0 ? (
             <p className="font-mono text-[10px] text-white/10 text-center mt-4">

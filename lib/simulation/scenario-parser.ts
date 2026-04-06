@@ -112,6 +112,12 @@ const attackerEventSchema = z.object({
 
 const actionEffectsSchema = z.record(actionIdSchema, z.array(effectSchema))
 
+const actionFeedbackEntrySchema = z.object({
+  correctFeedback: z.string().min(1),
+  prematureFeedback: z.string().min(1),
+  skillTested: z.string().min(1),
+})
+
 const scenarioSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1).max(100),
@@ -131,6 +137,9 @@ const scenarioSchema = z.object({
   attackerEvents: z.array(attackerEventSchema).min(1),
   initialChat: z.array(chatMessageSchema).min(1),
   actionEffects: actionEffectsSchema,
+  // Gameplay enhancement fields (optional)
+  optimalSequence: z.array(actionIdSchema).nullish(),
+  actionFeedback: z.record(actionIdSchema, actionFeedbackEntrySchema).nullish(),
 })
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -185,6 +194,8 @@ Please regenerate the scenario ensuring:
 // ─── Progressive Revelation Normalization ────────────────────────────────────
 
 function normalizeForProgressiveReveal(scenario: Scenario): Scenario {
+  const difficulty = scenario.difficulty ?? "medium"
+
   // Find entry point
   const targetedNodeIds = new Set(scenario.edges.map((e) => e.target))
   const entryNode =
@@ -204,13 +215,17 @@ function normalizeForProgressiveReveal(scenario: Scenario): Scenario {
   // Normalize edges
   const edges = scenario.edges.map((e) => ({ ...e, state: "hidden" as const }))
 
-  // Normalize actions: cap "available" to first 2
+  // Difficulty-based action normalization
+  const MAX_AVAILABLE = difficulty === "hard" ? 3 : 2
   let availableCount = 0
-  const MAX_AVAILABLE = 2
   const actions = scenario.actions.map((a) => {
     if (a.state === "executed" || a.state === "locked") return a
     if (availableCount < MAX_AVAILABLE && (a.state === "available" || a.state === "recommended")) {
       availableCount++
+      // Medium/hard: strip "recommended" — player decides without guidance
+      if (difficulty !== "easy" && a.state === "recommended") {
+        return { ...a, state: "available" as const }
+      }
       return a
     }
     return { ...a, state: "locked" as const }
@@ -222,7 +237,28 @@ function normalizeForProgressiveReveal(scenario: Scenario): Scenario {
   // Normalize artifacts: none visible on start
   const artifacts = scenario.artifacts.map((a) => ({ ...a, visibleOnStart: false }))
 
-  return { ...scenario, nodes, edges, actions, initialChat, artifacts }
+  // Validate optimalSequence: must be a valid subset of scenario actions
+  const validActionIds = new Set(scenario.actions.map((a) => a.id))
+  let optimalSequence = scenario.optimalSequence
+  if (optimalSequence) {
+    const allValid = optimalSequence.every((id) => validActionIds.has(id) && id !== "status")
+    if (!allValid || optimalSequence.length < 5) {
+      // Invalid — fall back to standard chain order
+      optimalSequence = ACTION_CHAIN_ORDER.filter((id) => validActionIds.has(id) && id !== "status")
+    }
+  }
+
+  // Medium/hard: strip recommend-action effects from actionEffects
+  let actionEffects = scenario.actionEffects
+  if (difficulty !== "easy") {
+    const stripped: typeof actionEffects = {}
+    for (const [key, effects] of Object.entries(actionEffects)) {
+      stripped[key as ActionId] = effects.filter((e) => e.type !== "recommend-action")
+    }
+    actionEffects = stripped
+  }
+
+  return { ...scenario, nodes, edges, actions, initialChat, artifacts, optimalSequence, actionEffects }
 }
 
 // ─── Gameplay correctness patches ────────────────────────────────────────────
