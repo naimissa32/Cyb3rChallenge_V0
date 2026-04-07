@@ -231,11 +231,13 @@ export function AttackGraph(): React.ReactElement {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView
-        fitViewOptions={{ padding: 0.4, maxZoom: 1.0 }}
+        fitViewOptions={{ padding: 0.4, maxZoom: 1.5 }}
+        minZoom={0.3}
+        maxZoom={2.0}
         panOnDrag={true}
-        zoomOnScroll={false}
-        zoomOnPinch={false}
-        zoomOnDoubleClick={false}
+        zoomOnScroll={true}
+        zoomOnPinch={true}
+        zoomOnDoubleClick={true}
         nodesDraggable={true}
         nodesConnectable={false}
         elementsSelectable={false}

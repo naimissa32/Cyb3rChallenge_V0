@@ -295,6 +295,7 @@ export interface SimulationState {
   pendingTerminalAction: ActionId | null  // set when action triggered via terminal, consumed by executeAction
   artifactsViewedIds: string[]
   criticalSinceSeconds: number | null
+  idleWarningFired: boolean
 
   // Actions store methods
   setScenario: (scenario: Scenario) => void

@@ -19,22 +19,22 @@ const STATE_CONFIG: Record<ActionState, StateConfig> = {
   recommended: {
     icon: "★",
     containerClass:
-      "bg-green-500/10 border border-green-500/40 cursor-pointer hover:bg-green-500/15 transition-all duration-200 shadow-[0_0_12px_rgba(34,197,94,0.12)]",
+      "bg-green-500/12 border-2 border-green-500/50 cursor-pointer hover:bg-green-500/18 hover:border-green-500/70 transition-all duration-200 shadow-[0_0_16px_rgba(34,197,94,0.15)]",
     iconClass: "text-green-400",
-    labelClass: "text-zinc-100",
+    labelClass: "text-zinc-100 font-semibold",
     clickable: true,
   },
   available: {
     icon: "▶",
     containerClass:
-      "border border-green-500/20 bg-green-500/[0.03] cursor-pointer hover:bg-green-500/[0.07] hover:border-green-500/35 transition-all duration-200",
-    iconClass: "text-green-500",
-    labelClass: "text-zinc-200",
+      "border-2 border-green-500/30 bg-green-500/[0.06] cursor-pointer hover:bg-green-500/12 hover:border-green-500/50 transition-all duration-200 shadow-[0_0_8px_rgba(34,197,94,0.08)]",
+    iconClass: "text-green-400",
+    labelClass: "text-zinc-100",
     clickable: true,
   },
   locked: {
     icon: "○",
-    containerClass: "border border-white/[0.04] bg-transparent opacity-30 cursor-not-allowed select-none",
+    containerClass: "border border-white/[0.04] bg-transparent opacity-25 cursor-not-allowed select-none",
     iconClass: "text-zinc-700",
     labelClass: "text-zinc-600",
     clickable: false,
@@ -173,7 +173,24 @@ export function ActionPanel() {
             </p>
           ) : (
             <div className="flex flex-col gap-2">
-              {actions.map((action, i) => (
+              {/* Completed actions — compact summary */}
+              {(() => {
+                const executed = actions.filter((a) => a.state === "executed" && a.id !== "status")
+                if (executed.length === 0) return null
+                return (
+                  <div className="flex items-center gap-1.5 px-2 py-1.5 rounded bg-green-500/[0.03] border border-green-500/10 mb-1">
+                    <span className="font-mono text-[9px] text-green-500/50">✓</span>
+                    <span className="font-mono text-[10px] text-zinc-600">
+                      {executed.length} {executed.length === 1 ? "acción completada" : "acciones completadas"}
+                    </span>
+                  </div>
+                )
+              })()}
+
+              {/* Active actions — available, recommended, locked */}
+              {actions
+                .filter((a) => a.state !== "executed")
+                .map((action, i) => (
                 <ActionCard
                   key={action.id}
                   action={action}

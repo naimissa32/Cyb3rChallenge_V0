@@ -178,6 +178,7 @@ const initialState = {
   pendingTerminalAction: null as ActionId | null,
   artifactsViewedIds: [] as string[],
   criticalSinceSeconds: null as number | null,
+  idleWarningFired: false,
 }
 
 export const useSimulationStore = create<State>()(
@@ -243,6 +244,7 @@ export const useSimulationStore = create<State>()(
         state.pendingTerminalAction = null
         state.artifactsViewedIds = []
         state.criticalSinceSeconds = null
+        state.idleWarningFired = false
         // Track when initially available actions were unlocked (t=0)
         state.actionUnlockedAt = {}
         for (const a of scenario.actions) {
@@ -342,29 +344,46 @@ export const useSimulationStore = create<State>()(
         if (s.pendingTerminalAction === actionId) s.pendingTerminalAction = null
       })
 
-      // Security Lead contextual feedback based on decision quality
+      // Security Lead contextual feedback based on decision quality + next step guidance
       const feedbackEffects: Effect[] = []
       const actionFeedback = state.scenario?.actionFeedback?.[actionId]
+
+      // Find what actions will be available after this one executes (for next step hint)
+      const nextAvailable = state.actions
+        .filter((a) => a.id !== actionId && a.id !== "status" && (a.state === "available" || a.state === "recommended"))
+        .map((a) => a.label)
+
+      // Build next step hint — checks unlock effects for newly available actions
+      const unlockTargets = effects
+        .filter((e): e is Effect & { type: "unlock-action" } => e.type === "unlock-action")
+        .map((e) => state.actions.find((a) => a.id === e.actionId)?.label)
+        .filter(Boolean) as string[]
+
+      const nextHint = unlockTargets.length > 0
+        ? ` Ahora podemos ${unlockTargets[0]?.toLowerCase()}.`
+        : nextAvailable.length > 0
+          ? ` Revisá las opciones disponibles.`
+          : ""
+
       if (quality === "premature" && !penaltyEffects.some((e) => e.type === "chat")) {
-        // Premature: explain why wrong (only if penalty didn't already add a chat)
-        const msg = actionFeedback?.prematureFeedback ?? "Esa acción fue prematura. Revisá los pasos previos."
+        const msg = actionFeedback?.prematureFeedback ?? "Nos adelantamos. Necesitábamos más contexto antes de esta acción."
         feedbackEffects.push({
           type: "chat",
-          message: { role: "security-lead", text: `⚠ ${msg}`, timestamp: "now" },
+          message: { role: "security-lead", text: `⚠ ${msg}${nextHint}`, timestamp: "now" },
         })
       } else if (quality === "optimal") {
-        const msg = actionFeedback?.correctFeedback ?? "Buen movimiento. Exactamente lo que necesitábamos."
+        const msg = actionFeedback?.correctFeedback ?? "Buen movimiento, justo lo que necesitábamos."
         feedbackEffects.push({
           type: "chat",
-          message: { role: "security-lead", text: `✓ ${msg}`, timestamp: "now" },
+          message: { role: "security-lead", text: `✓ ${msg}${nextHint}`, timestamp: "now" },
         })
       } else if (quality === "acceptable") {
-        const msg = actionFeedback
-          ? `Aceptable. ${actionFeedback.correctFeedback}`
-          : "OK, avanzamos. Había una opción más efectiva en este punto."
+        const base = actionFeedback
+          ? actionFeedback.correctFeedback
+          : "Avanzamos, aunque había una opción más efectiva."
         feedbackEffects.push({
           type: "chat",
-          message: { role: "security-lead", text: msg, timestamp: "now" },
+          message: { role: "security-lead", text: `${base}${nextHint}`, timestamp: "now" },
         })
       }
 
@@ -653,18 +672,23 @@ export const useSimulationStore = create<State>()(
         }
       }
 
-      // ── Inactivity penalty (45s without any action) ──────────────────────
+      // ── Inactivity penalty (45s without any action — fires once per idle period) ──
       if (!isGameOver) {
         const lastActionAt = actionLog.length > 0
           ? actionLog[actionLog.length - 1]!.executedAtSeconds
           : 0
         const idleSeconds = elapsedSeconds - lastActionAt
-        // Fire once around 45s idle (range check — safe if a tick is skipped)
-        if (idleSeconds >= 45 && idleSeconds < 47) {
+        const idleWarningFired = get().idleWarningFired
+        if (idleSeconds >= 45 && !idleWarningFired) {
+          set((s) => { s.idleWarningFired = true })
           get().applyEffects([
             { type: "score", delta: -10 },
             { type: "chat", message: { role: "security-lead", text: "Necesitamos avanzar. ¿Cuál es el próximo paso?", timestamp: "now" } },
           ])
+        }
+        // Reset flag when user takes an action (idleSeconds resets)
+        if (idleSeconds < 10 && idleWarningFired) {
+          set((s) => { s.idleWarningFired = false })
         }
       }
 
