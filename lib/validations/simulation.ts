@@ -38,6 +38,15 @@ const actionExecutionLogSchema = z.object({
   wasPremature: z.boolean(),
   penaltyApplied: z.number(),
   availableAlternatives: z.array(actionIdSchema),
+  executedViaTerminal: z.boolean().default(false),
+})
+
+const terminalCommandTypeSchema = z.enum(["action", "status", "help", "exploratory"])
+
+const terminalCommandLogSchema = z.object({
+  input: z.string(),
+  type: terminalCommandTypeSchema,
+  timestamp: z.number().min(0),
 })
 
 export const saveSessionSchema = z.object({
@@ -49,6 +58,7 @@ export const saveSessionSchema = z.object({
   outcome: z.enum(["success", "failed", "timeout"]),
   skillProfile: skillProfileSchema,
   actionLog: z.array(actionExecutionLogSchema),
+  terminalCommandLog: z.array(terminalCommandLogSchema).default([]),
   actualSequence: z.array(actionIdSchema),
   optimalSequence: z.array(actionIdSchema),
   // Optional scenario data for auto-persist

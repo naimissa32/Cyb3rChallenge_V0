@@ -25,6 +25,7 @@ import type {
   DecisionQuality,
   SkillProfile,
   DebriefData,
+  TerminalCommandLog,
 } from "@/types/simulation"
 
 const THREAT_ORDER: ThreatLevel[] = ["low", "medium", "high", "critical"]
@@ -72,6 +73,7 @@ function buildDebriefData(s: {
   elapsedSeconds: number
   threatLevel: ThreatLevel
   terminalCommandCount: number
+  terminalCommandLog: TerminalCommandLog[]
   artifactsViewedIds: string[]
   terminalHistory: TerminalEntry[]
 }): DebriefData {
@@ -98,18 +100,35 @@ function buildDebriefData(s: {
   const prematureCount = log.filter((entry) => entry.wasPremature).length
   const riskAssessment = log.length > 0 ? clamp(100 - (prematureCount / log.length) * 100, 0, 100) : 50
 
-  // Technical depth: terminal commands + actions executed (more terminal usage = deeper)
-  const terminalRatio = Math.min(s.terminalCommandCount / Math.max(log.length, 1), 2)
-  const technicalDepth = clamp(terminalRatio * 50, 0, 100)
+  // Technical depth: multi-signal measurement
+  // Signal 1 (40pts): Terminal preference — % of actions executed via terminal vs panel
+  const terminalActions = log.filter((entry) => entry.executedViaTerminal).length
+  const terminalPreference = log.length > 0 ? (terminalActions / log.length) * 40 : 0
+
+  // Signal 2 (30pts): Command diversity — exploratory + status commands beyond minimum
+  const cmdLog = s.terminalCommandLog
+  const exploratoryCount = cmdLog.filter((c) => c.type === "exploratory").length
+  const statusCount = cmdLog.filter((c) => c.type === "status").length
+  const helpCount = cmdLog.filter((c) => c.type === "help").length
+  // Exploratory commands show initiative (up to 5 give full credit)
+  // Status checks show awareness (up to 3 give full credit)
+  // Help usage shows orientation (1 is enough)
+  const diversityScore =
+    Math.min(exploratoryCount / 5, 1) * 15 +
+    Math.min(statusCount / 3, 1) * 10 +
+    Math.min(helpCount, 1) * 5
+
+  // Signal 3 (30pts): Command volume ratio — overall terminal engagement
+  const volumeRatio = Math.min(s.terminalCommandCount / Math.max(log.length * 1.5, 1), 1)
+  const volumeScore = volumeRatio * 30
+
+  const technicalDepth = clamp(terminalPreference + diversityScore + volumeScore, 0, 100)
 
   // Communication: artifact views + status checks relative to available artifacts
   // Status is not in actionLog (terminal handles it directly), so count from terminalHistory
   const totalArtifacts = s.scenario?.artifacts.length ?? 1
   const artifactCoverage = s.artifactsViewedIds.length / Math.max(totalArtifacts, 1)
-  const statusChecks = s.terminalHistory.filter(
-    (e) => e.kind === "command" && e.text.trim().toLowerCase() === "status"
-  ).length
-  const communication = clamp((artifactCoverage * 70) + (Math.min(statusChecks, 3) * 10), 0, 100)
+  const communication = clamp((artifactCoverage * 70) + (Math.min(statusCount, 3) * 10), 0, 100)
 
   const skillProfile: SkillProfile = {
     speed: Math.round(speed),
@@ -127,6 +146,7 @@ function buildDebriefData(s: {
     totalTimeSeconds: s.elapsedSeconds,
     threatEscalations,
     terminalCommandCount: s.terminalCommandCount,
+    terminalCommandLog: cmdLog,
   }
 }
 
@@ -154,6 +174,8 @@ const initialState = {
   actionUnlockedAt: {} as Record<string, number>,
   debriefData: null as DebriefData | null,
   terminalCommandCount: 0,
+  terminalCommandLog: [] as TerminalCommandLog[],
+  pendingTerminalAction: null as ActionId | null,
   artifactsViewedIds: [] as string[],
   criticalSinceSeconds: null as number | null,
 }
@@ -217,6 +239,8 @@ export const useSimulationStore = create<State>()(
         state.actionLog = []
         state.debriefData = null
         state.terminalCommandCount = 0
+        state.terminalCommandLog = []
+        state.pendingTerminalAction = null
         state.artifactsViewedIds = []
         state.criticalSinceSeconds = null
         // Track when initially available actions were unlocked (t=0)
@@ -296,7 +320,9 @@ export const useSimulationStore = create<State>()(
         speedBonusEffects.push({ type: "score", delta: 15 })
       }
 
-      // Log the decision
+      // Log the decision — check if this was triggered from terminal
+      const executedViaTerminal = state.pendingTerminalAction === actionId
+
       const logEntry: ActionExecutionLog = {
         actionId,
         executedAtSeconds: state.elapsedSeconds,
@@ -305,13 +331,15 @@ export const useSimulationStore = create<State>()(
         wasPremature,
         penaltyApplied,
         availableAlternatives,
+        executedViaTerminal,
       }
 
-      // Mark action as executed + record log
+      // Mark action as executed + record log + clear terminal flag
       set((s) => {
         const a = s.actions.find((x: GameAction) => x.id === actionId)
         if (a) a.state = "executed"
         s.actionLog.push(logEntry)
+        if (s.pendingTerminalAction === actionId) s.pendingTerminalAction = null
       })
 
       // Security Lead contextual feedback based on decision quality
@@ -350,10 +378,17 @@ export const useSimulationStore = create<State>()(
       const state = get()
       const { actionId, output } = parseCommand(input, state.actions)
 
+      // Classify the terminal command for technicalDepth measurement
+      let cmdType: TerminalCommandLog["type"] = "exploratory"
+      if (actionId === "status") cmdType = "status"
+      else if (input.trim().toLowerCase() === "help") cmdType = "help"
+      else if (actionId) cmdType = "action"
+
       // Always show the command immediately
       set((s) => {
         s.terminalHistory.push({ kind: "command", text: input })
         s.terminalCommandCount += 1
+        s.terminalCommandLog.push({ input: input.trim(), type: cmdType, timestamp: s.elapsedSeconds })
       })
 
       // ── status command ──────────────────────────────────────────────────────
@@ -427,7 +462,10 @@ export const useSimulationStore = create<State>()(
       // After all lines + buffer: apply effects
       const totalDelayMs = FIRST_LINE_MS + output.length * LINE_DELAY_MS + 200
       setTimeout(() => {
-        set((s) => { s.terminalHistory.push({ kind: "blank", text: "" }) })
+        set((s) => {
+          s.terminalHistory.push({ kind: "blank", text: "" })
+          s.pendingTerminalAction = actionId  // mark as terminal-initiated for executeAction
+        })
         get().executeAction(actionId)
       }, totalDelayMs)
     },
@@ -670,6 +708,8 @@ export const useSimulationStore = create<State>()(
       actionUnlockedAt: state.actionUnlockedAt,
       debriefData: state.debriefData,
       terminalCommandCount: state.terminalCommandCount,
+      terminalCommandLog: state.terminalCommandLog,
+      pendingTerminalAction: state.pendingTerminalAction,
       artifactsViewedIds: state.artifactsViewedIds,
       criticalSinceSeconds: state.criticalSinceSeconds,
     }),

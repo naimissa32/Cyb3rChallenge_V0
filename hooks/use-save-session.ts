@@ -45,6 +45,7 @@ export function useSaveSession(): { saved: boolean; error: string | null } {
       outcome,
       skillProfile: debriefData.skillProfile,
       actionLog: debriefData.actionLog,
+      terminalCommandLog: debriefData.terminalCommandLog,
       actualSequence: debriefData.actualSequence,
       optimalSequence: debriefData.optimalSequence,
       // Include scenario data for auto-persist
