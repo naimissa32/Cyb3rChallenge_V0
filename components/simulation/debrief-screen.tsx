@@ -12,7 +12,9 @@ import { SkillRadar } from "@/components/simulation/skill-radar"
 import { DecisionTimeline } from "@/components/simulation/decision-timeline"
 import { PerformanceCard } from "@/components/simulation/performance-card"
 import { useSaveSession } from "@/hooks/use-save-session"
-import type { ActionId, ActionExecutionLog, DecisionQuality } from "@/types/simulation"
+import { shareCertificate } from "@/lib/simulation/certificate-renderer"
+import type { CertificateData } from "@/lib/simulation/certificate-renderer"
+import type { ActionId, ActionExecutionLog, DecisionQuality, SkillProfile } from "@/types/simulation"
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -26,6 +28,20 @@ function getLevelBadge(pct: number): { label: string; color: string; border: str
   if (pct >= 80) return { label: "EXPERT", color: "text-green-400", border: "border-green-500/40" }
   if (pct >= 60) return { label: "PROFICIENT", color: "text-amber-400", border: "border-amber-500/40" }
   return { label: "DEVELOPING", color: "text-zinc-400", border: "border-zinc-500/40" }
+}
+
+const SKILL_LABELS: Record<keyof SkillProfile, string> = {
+  speed: "Velocidad",
+  methodology: "Metodología",
+  riskAssessment: "Evaluación de Riesgo",
+  technicalDepth: "Profundidad Técnica",
+  communication: "Comunicación",
+}
+
+function getDominantSkill(profile: SkillProfile): string {
+  const entries = Object.entries(profile) as [keyof SkillProfile, number][]
+  const best = entries.reduce((a, b) => (b[1] > a[1] ? b : a))
+  return SKILL_LABELS[best[0]]
 }
 
 // ─── Action Feedback Item ────────────────────────────────────────────────────
@@ -92,17 +108,45 @@ function FeedbackItem({ entry, actionLabel, feedback }: FeedbackItemProps): Reac
 
 interface CertificateProps {
   level: string
+  levelColor: string
   category: string
   title: string
+  dominantSkill: string
+  score: number
+  maxScore: number
 }
 
-function SkillCertificate({ level, category, title }: CertificateProps): React.ReactElement {
+function SkillCertificate({ level, levelColor, category, title, dominantSkill, score, maxScore }: CertificateProps): React.ReactElement {
+  const pct = Math.round((score / maxScore) * 100)
   return (
-    <div className="border border-white/10 rounded-lg bg-gradient-to-br from-[#0d0d0f] to-[#080810] p-5 flex flex-col items-center gap-2 text-center">
-      <p className="font-mono text-[9px] text-zinc-600 tracking-[3px] uppercase">Certificado</p>
-      <p className="font-mono text-sm text-zinc-200 font-medium">{title}</p>
-      <p className="font-mono text-xs text-green-400">Incident Response — Nivel {level}</p>
-      <p className="font-mono text-[10px] text-zinc-500">{category}</p>
+    <div className="border border-white/10 rounded-lg bg-gradient-to-br from-[#0d0d0f] to-[#080810] p-6 text-center relative overflow-hidden">
+      {/* Subtle accent line */}
+      <div className={cn("absolute top-0 left-0 right-0 h-[2px]", levelColor === "text-green-400" ? "bg-green-500/40" : levelColor === "text-amber-400" ? "bg-amber-500/40" : "bg-zinc-500/40")} />
+
+      <p className="font-mono text-[9px] text-zinc-600 tracking-[4px] uppercase mb-3">Certificado de competencia</p>
+
+      <p className={cn("font-mono text-2xl font-bold mb-1", levelColor)}>{level}</p>
+      <p className="font-mono text-sm text-zinc-200 font-medium mb-1">{title}</p>
+      <p className="font-mono text-xs text-zinc-500 mb-4">Incident Response · {category}</p>
+
+      <div className="flex justify-center gap-8 border-t border-white/5 pt-4">
+        <div>
+          <p className="font-mono text-[9px] text-zinc-600 uppercase">Score</p>
+          <p className="font-mono text-sm text-zinc-300">{score}<span className="text-zinc-600">/{maxScore}</span></p>
+        </div>
+        <div>
+          <p className="font-mono text-[9px] text-zinc-600 uppercase">Rendimiento</p>
+          <p className="font-mono text-sm text-zinc-300">{pct}%</p>
+        </div>
+        <div>
+          <p className="font-mono text-[9px] text-zinc-600 uppercase">Fortaleza</p>
+          <p className="font-mono text-sm text-green-400">{dominantSkill}</p>
+        </div>
+      </div>
+
+      <p className="font-mono text-[9px] text-zinc-700 mt-4">
+        {new Date().toLocaleDateString("es-AR", { year: "numeric", month: "long", day: "numeric" })} · cyb3rchallenge.com
+      </p>
     </div>
   )
 }
@@ -174,31 +218,25 @@ export function DebriefScreen(): React.ReactElement {
   }, [scenario, resetSimulation, setScenario, router])
 
   const handleShare = useCallback(async () => {
-    const el = document.getElementById("performance-card")
-    if (!el) { toast.info("Card no disponible"); return }
+    if (!scenario || !profile) { toast.info("Datos no disponibles"); return }
     try {
-      // Dynamic import — html2canvas is an optional dependency for share feature
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const html2canvas = (await import("html2canvas" as string)).default as (
-        el: HTMLElement,
-        opts?: Record<string, unknown>
-      ) => Promise<HTMLCanvasElement>
-      const canvas = await html2canvas(el, { backgroundColor: "#060608", scale: 2 })
-      canvas.toBlob((blob: Blob | null) => {
-        if (!blob) return
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement("a")
-        link.href = url
-        link.download = `cyb3r-${scenario?.id ?? "result"}.png`
-        link.click()
-        URL.revokeObjectURL(url)
-        toast.success("Imagen descargada")
-      })
+      const certData: CertificateData = {
+        playerName: "Challenger",
+        scenarioTitle: scenario.title,
+        category: scenario.category ?? "Security",
+        level: badge.label as CertificateData["level"],
+        score,
+        maxScore: maxPossibleScore,
+        timeSec: debriefData?.totalTimeSeconds ?? 0,
+        dominantSkill: getDominantSkill(profile),
+        date: new Date().toLocaleDateString("es-AR", { year: "numeric", month: "long", day: "numeric" }),
+      }
+      const result = await shareCertificate(certData)
+      toast.success(result === "shared" ? "Resultado compartido" : "Certificado descargado")
     } catch {
-      // html2canvas not installed or failed — graceful fallback
-      toast.info("Función de compartir disponible próximamente")
+      toast.info("No se pudo generar el certificado")
     }
-  }, [scenario?.id])
+  }, [scenario, profile, badge.label, score, maxPossibleScore, debriefData?.totalTimeSeconds])
 
   return (
     <div
@@ -292,8 +330,12 @@ export function DebriefScreen(): React.ReactElement {
         <DebriefSection title="Certificación" id="cert-heading">
           <SkillCertificate
             level={badge.label}
+            levelColor={badge.color}
             category={scenario?.category ?? "Security"}
             title={scenario?.title ?? "Challenge"}
+            dominantSkill={profile ? getDominantSkill(profile) : "—"}
+            score={score}
+            maxScore={maxPossibleScore}
           />
         </DebriefSection>
 
