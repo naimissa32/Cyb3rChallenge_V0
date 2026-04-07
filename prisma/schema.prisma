@@ -150,3 +150,66 @@ model ConversationSession {
   @@index([expiresAt])
   @@map("conversation_sessions")
 }
+
+// ─── Simulation Persistence ──────────────────────────────────────────────────
+
+model SimulationScenario {
+  id          String   @id @default(cuid())
+  slug        String   @unique // kebab-case identifier from LLM (scenario.id)
+  title       String
+  subtitle    String
+  narrative   String
+  difficulty  String   // easy | medium | hard
+  category    String   // e.g. "IAM · Cloud"
+  role        String?  // ciso | security-engineer | soc-analyst | student
+  sector      String?
+  data        String   // Full Scenario JSON (the complete LLM output)
+  creatorId   String?
+  status      String   @default("generated") // generated | curated | archived
+  playCount   Int      @default(0)
+  avgScore    Float?   // Running average score across all sessions
+  avgTimeSec  Float?   // Running average completion time
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  sessions SimulationSession[]
+
+  @@index([creatorId])
+  @@index([status])
+  @@index([difficulty])
+  @@index([category])
+  @@index([playCount])
+  @@map("simulation_scenarios")
+}
+
+model SimulationSession {
+  id          String   @id @default(cuid())
+  scenarioId  String
+  userId      String
+  score       Int
+  maxScore    Int      // Max possible score for normalization
+  timeSec     Int      // Total elapsed seconds
+  difficulty  String   // easy | medium | hard
+  outcome     String   // success | failed | timeout
+  // SkillProfile (denormalized for fast queries)
+  speed       Int      // 0-100
+  methodology Int      // 0-100
+  riskAssess  Int      // 0-100
+  techDepth   Int      // 0-100
+  communication Int    // 0-100
+  // Detailed data
+  actionLog   String   // JSON: ActionExecutionLog[]
+  actualSeq   String   // JSON: ActionId[] (execution order)
+  optimalSeq  String   // JSON: ActionId[] (ideal order)
+  // Percentile (computed async after enough data)
+  scorePctl   Float?   // Score percentile within same scenario+difficulty
+  createdAt   DateTime @default(now())
+
+  scenario SimulationScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([scenarioId])
+  @@index([userId, createdAt])
+  @@index([scenarioId, difficulty])
+  @@map("simulation_sessions")
+}

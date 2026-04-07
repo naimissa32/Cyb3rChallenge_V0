@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 import { SkillRadar } from "@/components/simulation/skill-radar"
 import { DecisionTimeline } from "@/components/simulation/decision-timeline"
 import { PerformanceCard } from "@/components/simulation/performance-card"
+import { useSaveSession } from "@/hooks/use-save-session"
 import type { ActionId, ActionExecutionLog, DecisionQuality } from "@/types/simulation"
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -143,6 +144,9 @@ export function DebriefScreen(): React.ReactElement {
   const resetSimulation = useSimulationStore((s) => s.resetSimulation)
   const debriefData = useSimulationStore((s) => s.debriefData)
   const actions = useSimulationStore((s) => s.actions)
+
+  // Auto-save session to DB (best-effort, fires once)
+  useSaveSession()
 
   const isFailed = isGameOver && gameOverReason !== null && gameOverReason !== "success"
 
