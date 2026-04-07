@@ -344,46 +344,52 @@ export const useSimulationStore = create<State>()(
         if (s.pendingTerminalAction === actionId) s.pendingTerminalAction = null
       })
 
-      // Security Lead contextual feedback based on decision quality + next step guidance
+      // Security Lead contextual feedback — gives narrative context, never the answer
       const feedbackEffects: Effect[] = []
       const actionFeedback = state.scenario?.actionFeedback?.[actionId]
 
-      // Find what actions will be available after this one executes (for next step hint)
-      const nextAvailable = state.actions
-        .filter((a) => a.id !== actionId && a.id !== "status" && (a.state === "available" || a.state === "recommended"))
-        .map((a) => a.label)
+      // Narrative context hints based on what the action revealed (not what to do next)
+      const CONTEXT_HINTS_OPTIMAL = [
+        " Tenemos nueva información sobre el incidente. Pensá cuál es la prioridad ahora.",
+        " Esto nos abre el panorama. ¿Qué nos falta para tener el cuadro completo?",
+        " Buen progreso. Revisá lo que descubrimos y decidí cómo seguimos.",
+        " La situación evoluciona. ¿Qué necesitamos saber antes de actuar?",
+      ]
+      const CONTEXT_HINTS_PREMATURE = [
+        " Todavía hay piezas que no encajan. Necesitamos más datos antes de avanzar.",
+        " Sin el contexto completo podemos empeorar la situación. ¿Qué nos falta?",
+        " El equipo necesita que prioricemos la investigación antes de tomar acción.",
+      ]
+      const CONTEXT_HINTS_ACCEPTABLE = [
+        " No era la movida ideal, pero seguimos en juego. Pensá qué priorizar ahora.",
+        " Avanzamos, aunque el enfoque podría haber sido otro. ¿Cómo continuamos?",
+      ]
 
-      // Build next step hint — checks unlock effects for newly available actions
-      const unlockTargets = effects
-        .filter((e): e is Effect & { type: "unlock-action" } => e.type === "unlock-action")
-        .map((e) => state.actions.find((a) => a.id === e.actionId)?.label)
-        .filter(Boolean) as string[]
-
-      const nextHint = unlockTargets.length > 0
-        ? ` Ahora podemos ${unlockTargets[0]?.toLowerCase()}.`
-        : nextAvailable.length > 0
-          ? ` Revisá las opciones disponibles.`
-          : ""
+      // Pick a pseudo-random hint based on action log length (deterministic per action)
+      const hintIdx = state.actionLog.length
 
       if (quality === "premature" && !penaltyEffects.some((e) => e.type === "chat")) {
         const msg = actionFeedback?.prematureFeedback ?? "Nos adelantamos. Necesitábamos más contexto antes de esta acción."
+        const hint = CONTEXT_HINTS_PREMATURE[hintIdx % CONTEXT_HINTS_PREMATURE.length]!
         feedbackEffects.push({
           type: "chat",
-          message: { role: "security-lead", text: `⚠ ${msg}${nextHint}`, timestamp: "now" },
+          message: { role: "security-lead", text: `⚠ ${msg}${hint}`, timestamp: "now" },
         })
       } else if (quality === "optimal") {
         const msg = actionFeedback?.correctFeedback ?? "Buen movimiento, justo lo que necesitábamos."
+        const hint = CONTEXT_HINTS_OPTIMAL[hintIdx % CONTEXT_HINTS_OPTIMAL.length]!
         feedbackEffects.push({
           type: "chat",
-          message: { role: "security-lead", text: `✓ ${msg}${nextHint}`, timestamp: "now" },
+          message: { role: "security-lead", text: `✓ ${msg}${hint}`, timestamp: "now" },
         })
       } else if (quality === "acceptable") {
         const base = actionFeedback
           ? actionFeedback.correctFeedback
           : "Avanzamos, aunque había una opción más efectiva."
+        const hint = CONTEXT_HINTS_ACCEPTABLE[hintIdx % CONTEXT_HINTS_ACCEPTABLE.length]!
         feedbackEffects.push({
           type: "chat",
-          message: { role: "security-lead", text: `${base}${nextHint}`, timestamp: "now" },
+          message: { role: "security-lead", text: `${base}${hint}`, timestamp: "now" },
         })
       }
 
