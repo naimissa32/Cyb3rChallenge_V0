@@ -58,6 +58,7 @@ export function TopBar() {
   const threatLevel = useSimulationStore((s) => s.threatLevel)
   const elapsedSeconds = useSimulationStore((s) => s.elapsedSeconds)
   const screen = useSimulationStore((s) => s.screen)
+  const actions = useSimulationStore((s) => s.actions)
   const actionLog = useSimulationStore((s) => s.actionLog)
   const criticalSinceSeconds = useSimulationStore((s) => s.criticalSinceSeconds)
 
@@ -104,6 +105,10 @@ export function TopBar() {
   const criticalCountdown = threatLevel === "critical" && criticalSinceSeconds !== null
     ? Math.max(0, 90 - (elapsedSeconds - criticalSinceSeconds))
     : null
+
+  // Action progress
+  const totalActions = actions.filter((a) => a.id !== "status").length
+  const executedActions = actions.filter((a) => a.state === "executed" && a.id !== "status").length
 
   const countdown = totalDuration > 0
     ? formatCountdown(elapsedSeconds, totalDuration)
@@ -158,10 +163,15 @@ export function TopBar() {
         </div>
       )}
 
-      {/* Timer */}
+      {/* Timer + inactivity warning */}
       <div className="flex items-center gap-1.5 px-4 h-full border-r border-white/5 flex-shrink-0">
         <span className="text-white/25">⏱</span>
         <span className={cn(timerClass, isIdle && "animate-pulse")}>{countdown}</span>
+        {isIdle && (
+          <span className="font-mono text-[9px] text-amber-400/70 animate-pulse ml-1 hidden sm:inline">
+            IDLE
+          </span>
+        )}
       </div>
 
       {/* Threat level */}
@@ -185,12 +195,27 @@ export function TopBar() {
           />
         </span>
         <span className={cn("font-semibold tracking-widest", threat.classes)}>{threat.label}</span>
-        {criticalCountdown !== null && criticalCountdown < 60 && (
-          <span className="font-mono text-[10px] text-red-400 animate-pulse ml-1">
+        {criticalCountdown !== null && (
+          <span className={cn(
+            "font-mono text-red-400 ml-1.5 tabular-nums",
+            criticalCountdown < 30
+              ? "text-[11px] font-bold animate-pulse"
+              : "text-[10px]"
+          )}>
             {formatCountdown(0, criticalCountdown)}
           </span>
         )}
       </div>
+
+      {/* Action progress */}
+      {totalActions > 0 && (
+        <div className="items-center gap-1.5 px-3 h-full border-r border-white/5 flex-shrink-0 hidden lg:flex">
+          <span className="text-white/25 text-[10px]">ACTS</span>
+          <span className="font-mono text-[10px] text-zinc-400 tabular-nums">
+            {executedActions}/{totalActions}
+          </span>
+        </div>
+      )}
 
       {/* Score */}
       <div className="relative flex items-center gap-1.5 px-4 h-full border-r border-white/5 flex-shrink-0">
