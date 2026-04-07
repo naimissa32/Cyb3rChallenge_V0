@@ -264,6 +264,13 @@ async function callGenerateObject(
     data: { provider: providerKey, promptLength: prompt.length },
   })
 
+  // OpenAI strict JSON Schema mode rejects z.record(), z.discriminatedUnion(),
+  // and deeply nested anyOf. Disable strict mode for OpenAI — the Zod schema
+  // still validates the output post-generation.
+  const openaiOptions = providerKey === "openai"
+    ? { providerOptions: { openai: { strictJsonSchema: false } } }
+    : {}
+
   const result = await generateObject({
     model,
     schema: scenarioSchema,
@@ -274,6 +281,7 @@ async function callGenerateObject(
     maxOutputTokens: SCENARIO_MAX_TOKENS,
     temperature: 0.7,
     maxRetries: 2,
+    ...openaiOptions,
   })
 
   logger.info(LogCategory.LLM, "generate_object", "generateObject completed", {
