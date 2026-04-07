@@ -9,6 +9,7 @@ import type { CompleteResearchResult } from "@/types/research"
 import type { ScenarioGenerationInput, Scenario } from "@/types/simulation"
 import { buildScenarioPrompt } from "@/lib/simulation/scenario-prompt-builder"
 import { parseScenarioResponse, generateScenarioRetryPrompt } from "@/lib/simulation/scenario-parser"
+import { validateScenarioQuality } from "@/lib/simulation/scenario-quality-validator"
 import { generateChallengeWithOpenAI, isOpenAIConfigured } from "@/lib/llm/openai-client"
 import { generateChallengeWithAnthropic, isAnthropicConfigured } from "@/lib/llm/anthropic-client"
 import { logger, LogCategory } from "@/lib/utils/logger"
@@ -134,10 +135,35 @@ export async function generateScenario(
       scenario = await parseScenarioResponse(retryResponse)
     }
 
+    // Step 5: Quality validation — errors are fatal, warnings are logged
+    const qualityIssues = validateScenarioQuality(scenario)
+    const errors = qualityIssues.filter((i) => i.level === "error")
+    const warnings = qualityIssues.filter((i) => i.level === "warning")
+
+    if (warnings.length > 0) {
+      logger.warn(LogCategory.LLM, "generate_scenario", "Scenario quality warnings", {
+        data: { warnings: warnings.map((w) => w.message) },
+      })
+    }
+
+    if (errors.length > 0) {
+      const errorSummary = errors.map((e) => `${e.code}: ${e.message}`).join("; ")
+      logger.error(LogCategory.LLM, "generate_scenario", "Scenario failed quality validation", {
+        error: new Error(errorSummary),
+        data: { errors: errors.map((e) => ({ code: e.code, message: e.message })) },
+      })
+      throw new Error(`Scenario quality validation failed: ${errorSummary}`)
+    }
+
     const duration = Date.now() - startTime
     logger.info(LogCategory.LLM, "generate_scenario", "Scenario generation completed", {
       duration,
-      data: { provider: usedProvider, scenarioId: scenario.id, nodeCount: scenario.nodes.length },
+      data: {
+        provider: usedProvider,
+        scenarioId: scenario.id,
+        nodeCount: scenario.nodes.length,
+        qualityWarnings: warnings.length,
+      },
     })
 
     return { success: true, scenario, provider: usedProvider }

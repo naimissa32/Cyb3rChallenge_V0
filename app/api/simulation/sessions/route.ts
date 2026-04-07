@@ -10,6 +10,7 @@ import { prisma } from "@/lib/db/client"
 import { getCurrentUser } from "@/lib/middleware/auth"
 import { stringifyJsonField } from "@/lib/db/helpers"
 import { createSuccessResponse, createErrorResponse, ApiErrorCode } from "@/types/api"
+import { recomputePercentiles } from "@/lib/simulation/percentile-calculator"
 import { saveSessionSchema, sessionHistoryQuerySchema } from "@/lib/validations/simulation"
 import type { SessionSummary } from "@/types/simulation-api"
 
@@ -100,6 +101,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         avgScore: aggregates._avg.score,
         avgTimeSec: aggregates._avg.timeSec,
       },
+    })
+
+    // Recompute percentiles for this scenario+difficulty bucket (non-blocking)
+    recomputePercentiles(scenario.id, input.difficulty).catch(() => {
+      // Silently swallow — percentile computation is best-effort
     })
 
     return NextResponse.json(
