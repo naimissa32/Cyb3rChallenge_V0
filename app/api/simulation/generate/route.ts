@@ -108,7 +108,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     // Generation phase
-    const result = await generateScenario(input, research, "auto")
+    const result = await generateScenario(input, research, { preferredProvider: "auto" })
 
     if (!result.success || !result.scenario) {
       logger.error(LogCategory.API, "simulation_generate_post", "Scenario generation failed", {

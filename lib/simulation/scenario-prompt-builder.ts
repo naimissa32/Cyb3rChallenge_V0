@@ -7,18 +7,27 @@
  */
 
 import type { ValidatedInformation } from "@/types/research"
-import type { ScenarioGenerationInput } from "@/types/simulation"
+import type { ScenarioGenerationInput, SkillProfile } from "@/types/simulation"
+import { computeAdaptiveHints } from "@/lib/simulation/adaptive-difficulty"
+
+/** Options for adaptive scenario generation */
+export interface PromptBuildOptions {
+  /** User's recent skill profiles for adaptive difficulty (newest first) */
+  userProfiles?: SkillProfile[]
+}
 
 /**
  * Build the full prompt for scenario generation.
  *
  * @param input - User-provided generation parameters
  * @param research - Validated threat intelligence from the research phase
+ * @param options - Optional adaptive difficulty hints
  * @returns Complete prompt string to send to the LLM
  */
 export function buildScenarioPrompt(
   input: ScenarioGenerationInput,
-  research: ValidatedInformation
+  research: ValidatedInformation,
+  options?: PromptBuildOptions
 ): string {
   const sections = [
     buildRoleSystemSection(input),
@@ -29,6 +38,15 @@ export function buildScenarioPrompt(
     buildUserRequestSection(input),
     buildSchemaSection(),
   ]
+
+  // Inject adaptive difficulty section if user has enough history
+  if (options?.userProfiles && options.userProfiles.length > 0) {
+    const hints = computeAdaptiveHints(options.userProfiles)
+    if (hints.hasEnoughData && hints.promptSection) {
+      // Insert adaptive section after difficulty section (index 3 → position 4)
+      sections.splice(4, 0, hints.promptSection)
+    }
+  }
 
   return sections.join("\n\n")
 }

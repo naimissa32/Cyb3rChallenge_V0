@@ -6,7 +6,7 @@
  */
 
 import type { CompleteResearchResult } from "@/types/research"
-import type { ScenarioGenerationInput, Scenario } from "@/types/simulation"
+import type { ScenarioGenerationInput, Scenario, SkillProfile } from "@/types/simulation"
 import { buildScenarioPrompt } from "@/lib/simulation/scenario-prompt-builder"
 import { parseScenarioResponse, generateScenarioRetryPrompt } from "@/lib/simulation/scenario-parser"
 import { validateScenarioQuality } from "@/lib/simulation/scenario-quality-validator"
@@ -25,19 +25,27 @@ export interface ScenarioGenerationResult {
   provider?: "openai" | "anthropic"
 }
 
+export interface GenerateScenarioOptions {
+  /** Which LLM provider to try first */
+  preferredProvider?: "openai" | "anthropic" | "auto"
+  /** User's recent skill profiles for adaptive difficulty (newest first) */
+  userProfiles?: SkillProfile[]
+}
+
 /**
  * Generate a simulation scenario from threat intelligence + user input.
  *
  * @param input - User-provided topic, platform, difficulty, and category
  * @param research - Complete research result from the research agent
- * @param preferredProvider - Which LLM provider to try first
+ * @param options - Provider preference and adaptive difficulty data
  * @returns Generation result with scenario or error
  */
 export async function generateScenario(
   input: ScenarioGenerationInput,
   research: CompleteResearchResult,
-  preferredProvider: "openai" | "anthropic" | "auto" = "auto"
+  options: GenerateScenarioOptions = {}
 ): Promise<ScenarioGenerationResult> {
+  const { preferredProvider = "auto", userProfiles } = options
   const startTime = Date.now()
 
   logger.info(LogCategory.LLM, "generate_scenario", "Starting scenario generation", {
@@ -47,11 +55,12 @@ export async function generateScenario(
       sector: input.sector,
       difficulty: input.difficulty,
       preferredProvider,
+      hasAdaptiveData: (userProfiles?.length ?? 0) >= 3,
     },
   })
 
   try {
-    // Step 1: Build prompt
+    // Step 1: Build prompt (with adaptive difficulty if user has history)
     const validated = research.validated
     if (!validated) {
       return {
@@ -60,7 +69,7 @@ export async function generateScenario(
       }
     }
 
-    const prompt = buildScenarioPrompt(input, validated)
+    const prompt = buildScenarioPrompt(input, validated, { userProfiles })
 
     logger.info(LogCategory.LLM, "build_scenario_prompt", "Scenario prompt built", {
       data: { promptLength: prompt.length },
