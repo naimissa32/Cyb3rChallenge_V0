@@ -111,7 +111,7 @@ const attackerEventSchema = z.object({
   effects: z.array(effectSchema),
 })
 
-const actionEffectsSchema = z.record(actionIdSchema, z.array(effectSchema))
+const actionEffectsSchema = z.record(z.string(), z.array(effectSchema))
 
 const actionFeedbackEntrySchema = z.object({
   correctFeedback: z.string(),
@@ -144,7 +144,7 @@ export const scenarioSchema = z.object({
   actionEffects: actionEffectsSchema,
   // Gameplay enhancement fields
   optimalSequence: z.array(actionIdSchema).nullable(),
-  actionFeedback: z.record(actionIdSchema, actionFeedbackEntrySchema).nullable(),
+  actionFeedback: z.record(z.string(), actionFeedbackEntrySchema).nullable(),
 })
 
 /** Inferred type from the Zod schema */
