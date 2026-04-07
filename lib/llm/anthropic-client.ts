@@ -241,6 +241,18 @@ export async function generateChallengeWithAnthropic(
         },
       })
 
+      // Detect truncation — stop_reason "max_tokens" means the response was cut off
+      if (response.stop_reason === 'max_tokens') {
+        logger.warn(LogCategory.LLM, 'anthropic_truncation', 'Response truncated by max_tokens', {
+          data: {
+            model,
+            maxTokens,
+            outputTokens: response.usage?.output_tokens,
+            stopReason: response.stop_reason,
+          },
+        })
+      }
+
       // Extract text content from response
       const content = response.content.find(
         (block): block is Anthropic.TextBlock => block.type === 'text'

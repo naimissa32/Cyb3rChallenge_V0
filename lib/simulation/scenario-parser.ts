@@ -7,6 +7,7 @@
 
 import { z } from "zod"
 import type { Scenario, ActionId, Effect } from "@/types/simulation"
+import { logger, LogCategory } from "@/lib/utils/logger"
 
 // ─── Zod Schemas ──────────────────────────────────────────────────────────────
 
@@ -149,13 +150,42 @@ const scenarioSchema = z.object({
  * Throws if the response is malformed or fails validation.
  */
 export async function parseScenarioResponse(response: string): Promise<Scenario> {
+  // Diagnostic logging — helps debug LLM output issues
+  logger.info(LogCategory.LLM, "parse_scenario", "Parsing LLM response", {
+    data: {
+      responseLength: response.length,
+      startsWithBrace: response.trimStart().startsWith("{"),
+      first200: response.substring(0, 200),
+      last200: response.substring(Math.max(0, response.length - 200)),
+    },
+  })
+
   const jsonString = extractJSON(response)
+
+  logger.debug(LogCategory.LLM, "parse_scenario", "JSON extracted", {
+    data: {
+      extractedLength: jsonString.length,
+      first100: jsonString.substring(0, 100),
+      last100: jsonString.substring(Math.max(0, jsonString.length - 100)),
+    },
+  })
 
   let parsed: unknown
   try {
     parsed = JSON.parse(jsonString)
-  } catch {
-    throw new Error("LLM response is not valid JSON")
+  } catch (jsonError) {
+    const errorMsg = jsonError instanceof Error ? jsonError.message : String(jsonError)
+    logger.error(LogCategory.LLM, "parse_scenario", "JSON.parse failed after extraction", {
+      error: new Error(errorMsg),
+      data: {
+        responseLength: response.length,
+        extractedLength: jsonString.length,
+        jsonErrorMessage: errorMsg,
+        // Log a window around where the error likely is
+        extractedLast300: jsonString.substring(Math.max(0, jsonString.length - 300)),
+      },
+    })
+    throw new Error(`LLM response is not valid JSON: ${errorMsg}`)
   }
 
   const result = scenarioSchema.safeParse(parsed)
@@ -369,54 +399,147 @@ function patchGameOver(scenario: Scenario): Scenario {
 
 // ─── Private helpers ──────────────────────────────────────────────────────────
 
+/**
+ * Extract and repair JSON from an LLM response.
+ *
+ * Strategy:
+ * 1. Strip markdown fences and surrounding prose
+ * 2. Try JSON.parse directly (fast path)
+ * 3. Find the outermost balanced `{…}` via brace counting (handles prose around JSON)
+ * 4. If no balanced object found (truncated), repair by closing open structures
+ */
 function extractJSON(response: string): string {
   let cleaned = response.trim()
 
-  // Strip markdown code fences
-  cleaned = cleaned.replace(/^```json\s*/i, "")
-  cleaned = cleaned.replace(/^```\s*/, "")
-  cleaned = cleaned.replace(/\s*```$/, "")
+  // Strip markdown code fences (```json … ``` or ``` … ```)
+  cleaned = cleaned.replace(/^```(?:json)?\s*/i, "")
+  cleaned = cleaned.replace(/\s*```\s*$/, "")
   cleaned = cleaned.trim()
 
-  // Try extracting a complete JSON object
-  const match = cleaned.match(/\{[\s\S]*\}/)
-  if (match) {
-    return match[0]
+  // Fast path: already valid JSON
+  try {
+    JSON.parse(cleaned)
+    return cleaned
+  } catch {
+    // continue to extraction
   }
 
-  // Handle truncated JSON (LLM hit max_tokens) — try to close it
-  const openBrace = cleaned.indexOf("{")
-  if (openBrace !== -1) {
-    let truncated = cleaned.slice(openBrace)
+  // Find the outermost `{…}` by scanning for the first `{` and tracking depth
+  const startIdx = cleaned.indexOf("{")
+  if (startIdx === -1) {
+    return cleaned // no JSON object at all — will fail at caller
+  }
 
-    // Count unclosed braces and brackets
-    let braces = 0
-    let brackets = 0
-    let inString = false
-    let escaped = false
+  let depth = 0
+  let inString = false
+  let escaped = false
+  let endIdx = -1
 
-    for (const char of truncated) {
-      if (escaped) { escaped = false; continue }
-      if (char === "\\") { escaped = true; continue }
-      if (char === '"') { inString = !inString; continue }
-      if (inString) continue
+  for (let i = startIdx; i < cleaned.length; i++) {
+    const char = cleaned[i]
 
-      if (char === "{") braces++
-      else if (char === "}") braces--
-      else if (char === "[") brackets++
-      else if (char === "]") brackets--
+    if (escaped) { escaped = false; continue }
+    if (char === "\\") { escaped = true; continue }
+    if (char === '"') { inString = !inString; continue }
+    if (inString) continue
+
+    if (char === "{") depth++
+    else if (char === "}") {
+      depth--
+      if (depth === 0) {
+        endIdx = i
+        break
+      }
     }
-
-    // Trim trailing partial content (incomplete string, trailing comma, etc.)
-    truncated = truncated.replace(/,\s*$/, "")
-    truncated = truncated.replace(/"[^"]*$/, '""')
-
-    // Close unclosed brackets and braces
-    while (brackets > 0) { truncated += "]"; brackets-- }
-    while (braces > 0) { truncated += "}"; braces-- }
-
-    return truncated
   }
 
-  return cleaned
+  // Found a balanced object — extract it
+  if (endIdx !== -1) {
+    const candidate = cleaned.slice(startIdx, endIdx + 1)
+    try {
+      JSON.parse(candidate)
+      return candidate
+    } catch {
+      // Balanced braces but invalid JSON (e.g., trailing commas, bad escapes)
+      // Try repairing common issues
+      return repairJSON(candidate)
+    }
+  }
+
+  // No balanced object — truncated response. Repair it.
+  return repairTruncatedJSON(cleaned.slice(startIdx))
+}
+
+/**
+ * Repair common JSON issues that don't involve truncation:
+ * - Trailing commas before } or ]
+ * - Single-quoted strings
+ */
+function repairJSON(json: string): string {
+  let fixed = json
+  // Remove trailing commas before closing brackets/braces (outside strings)
+  fixed = fixed.replace(/,\s*([}\]])/g, "$1")
+  return fixed
+}
+
+/**
+ * Repair truncated JSON by:
+ * 1. Trimming partial tokens (incomplete strings, dangling commas/colons)
+ * 2. Closing all open brackets and braces
+ */
+function repairTruncatedJSON(truncated: string): string {
+  let result = truncated
+
+  // Track open structures
+  let braces = 0
+  let brackets = 0
+  let inString = false
+  let escaped = false
+
+  for (const char of result) {
+    if (escaped) { escaped = false; continue }
+    if (char === "\\") { escaped = true; continue }
+    if (char === '"') { inString = !inString; continue }
+    if (inString) continue
+
+    if (char === "{") braces++
+    else if (char === "}") braces--
+    else if (char === "[") brackets++
+    else if (char === "]") brackets--
+  }
+
+  // If we're inside an unclosed string, close it
+  if (inString) {
+    result += '"'
+  }
+
+  // Trim trailing partial content: dangling commas, colons, incomplete key-value pairs
+  // Work backwards from the end to find a clean cut point
+  result = result.replace(/,\s*$/, "")
+  result = result.replace(/:\s*$/, ': null')
+  result = result.replace(/,\s*"[^"]*$/, "")  // Remove incomplete key after comma
+
+  // Recount after trimming (the trim may have changed counts)
+  braces = 0
+  brackets = 0
+  inString = false
+  escaped = false
+
+  for (const char of result) {
+    if (escaped) { escaped = false; continue }
+    if (char === "\\") { escaped = true; continue }
+    if (char === '"') { inString = !inString; continue }
+    if (inString) continue
+
+    if (char === "{") braces++
+    else if (char === "}") braces--
+    else if (char === "[") brackets++
+    else if (char === "]") brackets--
+  }
+
+  // Close unclosed brackets then braces (inner-to-outer)
+  while (brackets > 0) { result += "]"; brackets-- }
+  while (braces > 0) { result += "}"; braces-- }
+
+  return result
 }

@@ -14,9 +14,9 @@ import { generateChallengeWithOpenAI, isOpenAIConfigured } from "@/lib/llm/opena
 import { generateChallengeWithAnthropic, isAnthropicConfigured } from "@/lib/llm/anthropic-client"
 import { logger, LogCategory } from "@/lib/utils/logger"
 
-// Scenarios target ~8K tokens of JSON output. Budget set to 10K (2K headroom).
-// Haiku generates ~500 tok/s → ~16s for 8K tokens.
-const SCENARIO_MAX_TOKENS = 10000
+// Scenarios target ~8K tokens of JSON output. Budget 12K to handle adaptive
+// difficulty sections and complex scenarios without truncation.
+const SCENARIO_MAX_TOKENS = 12000
 
 export interface ScenarioGenerationResult {
   success: boolean
@@ -119,25 +119,37 @@ export async function generateScenario(
     } catch (parseError) {
       const parseMessage = parseError instanceof Error ? parseError.message : String(parseError)
 
-      // Don't retry if the output was truncated — same token limit will truncate again
-      if (parseMessage.includes("not valid JSON") && rawResponse.length > SCENARIO_MAX_TOKENS * 3) {
-        throw new Error(`Scenario JSON was truncated (response too large). Try a simpler topic.`)
+      logger.warn(LogCategory.LLM, "generate_scenario", "Scenario parse failed", {
+        data: {
+          error: parseMessage,
+          responseLength: rawResponse.length,
+          responseFirst300: rawResponse.substring(0, 300),
+          responseLast300: rawResponse.substring(Math.max(0, rawResponse.length - 300)),
+          startsWithBrace: rawResponse.trimStart().startsWith("{"),
+        },
+      })
+
+      // Don't retry if the output was clearly too large — same limit will truncate again
+      if (parseMessage.includes("not valid JSON") && rawResponse.length > SCENARIO_MAX_TOKENS * 4) {
+        throw new Error(`Scenario JSON was truncated (${rawResponse.length} chars). Try a simpler topic.`)
       }
 
       const retryHint = generateScenarioRetryPrompt(parseMessage)
 
-      logger.warn(LogCategory.LLM, "generate_scenario", "Scenario parse failed, retrying with Sonnet", {
-        data: { error: parseMessage, retryHint: retryHint.substring(0, 200) },
+      logger.info(LogCategory.LLM, "generate_scenario", "Retrying with Sonnet", {
+        data: { retryHint: retryHint.substring(0, 200) },
       })
 
       // Retry with Sonnet (more capable at structured JSON) and corrective instructions
+      // Use higher token limit for retry to avoid truncation
+      const RETRY_MAX_TOKENS = 14000
       const retryPrompt = `${prompt}\n\n${retryHint}`
       const SONNET_MODEL = "claude-sonnet-4-5-20250929"
       const retryResponse = usedProvider === "anthropic"
         ? await generateChallengeWithAnthropic(
             retryPrompt,
-            `Generate the complete scenario JSON. CRITICAL: single valid JSON object. Do not truncate.`,
-            SCENARIO_MAX_TOKENS,
+            `Generate the complete scenario JSON. CRITICAL: Output ONLY a single valid JSON object. No markdown, no explanation, no text before or after the JSON. Do not truncate.`,
+            RETRY_MAX_TOKENS,
             SONNET_MODEL
           )
         : await callProvider(usedProvider, retryPrompt)
@@ -229,7 +241,7 @@ async function callProvider(provider: "openai" | "anthropic", prompt: string): P
   const HAIKU_MODEL = "claude-haiku-4-5-20251001"
   return generateChallengeWithAnthropic(
     prompt,
-    `Generate the complete scenario JSON. CRITICAL: The entire response must be a single valid JSON object. Do not truncate.`,
+    `Output ONLY a single valid JSON object. No markdown fences, no explanation, no text before or after. The entire response must be parseable by JSON.parse().`,
     SCENARIO_MAX_TOKENS,
     HAIKU_MODEL
   )
