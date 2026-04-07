@@ -1,21 +1,21 @@
 /**
  * Scenario Parser
  *
- * Parses and validates LLM JSON responses into a Scenario object.
- * Supports dynamic ActionIds — no hardcoded action chains.
+ * Zod schemas for scenario validation + post-generation normalization.
+ * With Vercel AI SDK, JSON extraction is no longer needed — `generateObject`
+ * handles structured output via tool_use (Anthropic) or json_schema (OpenAI).
  */
 
 import { z } from "zod"
 import type { Scenario, ActionId, Effect } from "@/types/simulation"
-import { logger, LogCategory } from "@/lib/utils/logger"
 
-// ─── Zod Schemas ──────────────────────────────────────────────────────────────
+// ─── Zod Schemas (exported for use by generateObject) ────────────────────────
 
-const nodekindSchema = z.enum(["attacker", "identity", "compute", "role", "data", "unknown"])
-const nodeStateSchema = z.enum(["hidden", "unknown", "suspicious", "compromised", "contained", "safe"])
-const edgeKindSchema = z.enum(["credential-leak", "assume-role", "lateral-movement", "trust-exploit", "api-call"])
-const edgeStateSchema = z.enum(["hidden", "discovered", "active", "blocked"])
-const actionIdSchema = z.enum([
+export const nodekindSchema = z.enum(["attacker", "identity", "compute", "role", "data", "unknown"])
+export const nodeStateSchema = z.enum(["hidden", "unknown", "suspicious", "compromised", "contained", "safe"])
+export const edgeKindSchema = z.enum(["credential-leak", "assume-role", "lateral-movement", "trust-exploit", "api-call"])
+export const edgeStateSchema = z.enum(["hidden", "discovered", "active", "blocked"])
+export const actionIdSchema = z.enum([
   "assess-alert",
   "collect-evidence",
   "analyze-indicators",
@@ -119,7 +119,11 @@ const actionFeedbackEntrySchema = z.object({
   skillTested: z.string().min(1),
 })
 
-const scenarioSchema = z.object({
+/**
+ * Main Zod schema for scenario validation.
+ * Used by `generateObject()` in the AI SDK to force structured output.
+ */
+export const scenarioSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1).max(100),
   subtitle: z.string().min(1),
@@ -143,67 +147,28 @@ const scenarioSchema = z.object({
   actionFeedback: z.record(actionIdSchema, actionFeedbackEntrySchema).nullish(),
 })
 
+/** Inferred type from the Zod schema */
+export type ScenarioRaw = z.infer<typeof scenarioSchema>
+
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /**
- * Parse and validate raw LLM JSON response into a Scenario.
- * Throws if the response is malformed or fails validation.
+ * Normalize and patch a validated scenario object.
+ * Called after `generateObject` returns the raw structured output.
+ *
+ * Applies:
+ * 1. Progressive revelation (hide nodes/edges, limit available actions)
+ * 2. Unlock chain patching (ensure all actions are reachable)
+ * 3. Game-over injection (ensure success condition exists)
  */
-export async function parseScenarioResponse(response: string): Promise<Scenario> {
-  // Diagnostic logging — helps debug LLM output issues
-  logger.info(LogCategory.LLM, "parse_scenario", "Parsing LLM response", {
-    data: {
-      responseLength: response.length,
-      startsWithBrace: response.trimStart().startsWith("{"),
-      first200: response.substring(0, 200),
-      last200: response.substring(Math.max(0, response.length - 200)),
-    },
-  })
-
-  const jsonString = extractJSON(response)
-
-  logger.debug(LogCategory.LLM, "parse_scenario", "JSON extracted", {
-    data: {
-      extractedLength: jsonString.length,
-      first100: jsonString.substring(0, 100),
-      last100: jsonString.substring(Math.max(0, jsonString.length - 100)),
-    },
-  })
-
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(jsonString)
-  } catch (jsonError) {
-    const errorMsg = jsonError instanceof Error ? jsonError.message : String(jsonError)
-    logger.error(LogCategory.LLM, "parse_scenario", "JSON.parse failed after extraction", {
-      error: new Error(errorMsg),
-      data: {
-        responseLength: response.length,
-        extractedLength: jsonString.length,
-        jsonErrorMessage: errorMsg,
-        // Log a window around where the error likely is
-        extractedLast300: jsonString.substring(Math.max(0, jsonString.length - 300)),
-      },
-    })
-    throw new Error(`LLM response is not valid JSON: ${errorMsg}`)
-  }
-
-  const result = scenarioSchema.safeParse(parsed)
-  if (!result.success) {
-    const issues = result.error.issues
-      .slice(0, 5)
-      .map((i) => `${i.path.join(".")}: ${i.message}`)
-      .join("; ")
-    throw new Error(`Scenario validation failed: ${issues}`)
-  }
-
-  const normalized = normalizeForProgressiveReveal(result.data as Scenario)
-  const patched = patchUnlockChain(patchGameOver(normalized))
-  return patched
+export function normalizeAndPatchScenario(raw: ScenarioRaw): Scenario {
+  const scenario = raw as Scenario
+  const normalized = normalizeForProgressiveReveal(scenario)
+  return patchUnlockChain(patchGameOver(normalized))
 }
 
 /**
- * Generate a retry prompt when scenario parsing fails.
+ * Generate a retry prompt when scenario generation fails.
  */
 export function generateScenarioRetryPrompt(error: string): string {
   return `The previous response had validation errors: ${error}
@@ -216,9 +181,8 @@ Please regenerate the scenario ensuring:
 5. "actionEffects" has an entry for every ActionId
 6. All nodeId and edgeId values inside actionEffects match the ids defined in "nodes" and "edges"
 7. All enum values match the allowed values exactly (no typos)
-8. The response is a single valid JSON object with no markdown or extra text
-9. Progressive revelation: nodes start "hidden" (entry point: "unknown"), edges start "hidden", max 2 actions "available"
-10. document-findings must include { "type": "game-over", "reason": "success" }`
+8. Progressive revelation: nodes start "hidden" (entry point: "unknown"), edges start "hidden", max 2 actions "available"
+9. document-findings must include { "type": "game-over", "reason": "success" }`
 }
 
 // ─── Progressive Revelation Normalization ────────────────────────────────────
@@ -293,9 +257,6 @@ function normalizeForProgressiveReveal(scenario: Scenario): Scenario {
 
 // ─── Gameplay correctness patches ────────────────────────────────────────────
 
-/**
- * Standard unlock predecessors for the generic IR action chain.
- */
 const STANDARD_UNLOCKERS: Partial<Record<ActionId, ActionId[]>> = {
   "collect-evidence":    ["assess-alert"],
   "analyze-indicators":  ["assess-alert", "collect-evidence"],
@@ -375,10 +336,6 @@ function patchUnlockChain(scenario: Scenario): Scenario {
   return { ...scenario, actionEffects: patchedEffects as Scenario["actionEffects"] }
 }
 
-/**
- * Ensure the scenario has at least one game-over: success condition.
- * Injects into document-findings if missing.
- */
 function patchGameOver(scenario: Scenario): Scenario {
   const hasSuccessGameOver = Object.values(scenario.actionEffects).some((effects) =>
     effects.some((e) => e.type === "game-over" && e.reason === "success")
@@ -386,7 +343,6 @@ function patchGameOver(scenario: Scenario): Scenario {
 
   if (hasSuccessGameOver) return scenario
 
-  // Inject into document-findings (final action in the generic chain)
   const target: ActionId = "document-findings"
   const existing: Effect[] = [...(scenario.actionEffects[target] ?? [])]
   const patchedEffects = {
@@ -395,151 +351,4 @@ function patchGameOver(scenario: Scenario): Scenario {
   }
 
   return { ...scenario, actionEffects: patchedEffects }
-}
-
-// ─── Private helpers ──────────────────────────────────────────────────────────
-
-/**
- * Extract and repair JSON from an LLM response.
- *
- * Strategy:
- * 1. Strip markdown fences and surrounding prose
- * 2. Try JSON.parse directly (fast path)
- * 3. Find the outermost balanced `{…}` via brace counting (handles prose around JSON)
- * 4. If no balanced object found (truncated), repair by closing open structures
- */
-function extractJSON(response: string): string {
-  let cleaned = response.trim()
-
-  // Strip markdown code fences (```json … ``` or ``` … ```)
-  cleaned = cleaned.replace(/^```(?:json)?\s*/i, "")
-  cleaned = cleaned.replace(/\s*```\s*$/, "")
-  cleaned = cleaned.trim()
-
-  // Fast path: already valid JSON
-  try {
-    JSON.parse(cleaned)
-    return cleaned
-  } catch {
-    // continue to extraction
-  }
-
-  // Find the outermost `{…}` by scanning for the first `{` and tracking depth
-  const startIdx = cleaned.indexOf("{")
-  if (startIdx === -1) {
-    return cleaned // no JSON object at all — will fail at caller
-  }
-
-  let depth = 0
-  let inString = false
-  let escaped = false
-  let endIdx = -1
-
-  for (let i = startIdx; i < cleaned.length; i++) {
-    const char = cleaned[i]
-
-    if (escaped) { escaped = false; continue }
-    if (char === "\\") { escaped = true; continue }
-    if (char === '"') { inString = !inString; continue }
-    if (inString) continue
-
-    if (char === "{") depth++
-    else if (char === "}") {
-      depth--
-      if (depth === 0) {
-        endIdx = i
-        break
-      }
-    }
-  }
-
-  // Found a balanced object — extract it
-  if (endIdx !== -1) {
-    const candidate = cleaned.slice(startIdx, endIdx + 1)
-    try {
-      JSON.parse(candidate)
-      return candidate
-    } catch {
-      // Balanced braces but invalid JSON (e.g., trailing commas, bad escapes)
-      // Try repairing common issues
-      return repairJSON(candidate)
-    }
-  }
-
-  // No balanced object — truncated response. Repair it.
-  return repairTruncatedJSON(cleaned.slice(startIdx))
-}
-
-/**
- * Repair common JSON issues that don't involve truncation:
- * - Trailing commas before } or ]
- * - Single-quoted strings
- */
-function repairJSON(json: string): string {
-  let fixed = json
-  // Remove trailing commas before closing brackets/braces (outside strings)
-  fixed = fixed.replace(/,\s*([}\]])/g, "$1")
-  return fixed
-}
-
-/**
- * Repair truncated JSON by:
- * 1. Trimming partial tokens (incomplete strings, dangling commas/colons)
- * 2. Closing all open brackets and braces
- */
-function repairTruncatedJSON(truncated: string): string {
-  let result = truncated
-
-  // Track open structures
-  let braces = 0
-  let brackets = 0
-  let inString = false
-  let escaped = false
-
-  for (const char of result) {
-    if (escaped) { escaped = false; continue }
-    if (char === "\\") { escaped = true; continue }
-    if (char === '"') { inString = !inString; continue }
-    if (inString) continue
-
-    if (char === "{") braces++
-    else if (char === "}") braces--
-    else if (char === "[") brackets++
-    else if (char === "]") brackets--
-  }
-
-  // If we're inside an unclosed string, close it
-  if (inString) {
-    result += '"'
-  }
-
-  // Trim trailing partial content: dangling commas, colons, incomplete key-value pairs
-  // Work backwards from the end to find a clean cut point
-  result = result.replace(/,\s*$/, "")
-  result = result.replace(/:\s*$/, ': null')
-  result = result.replace(/,\s*"[^"]*$/, "")  // Remove incomplete key after comma
-
-  // Recount after trimming (the trim may have changed counts)
-  braces = 0
-  brackets = 0
-  inString = false
-  escaped = false
-
-  for (const char of result) {
-    if (escaped) { escaped = false; continue }
-    if (char === "\\") { escaped = true; continue }
-    if (char === '"') { inString = !inString; continue }
-    if (inString) continue
-
-    if (char === "{") braces++
-    else if (char === "}") braces--
-    else if (char === "[") brackets++
-    else if (char === "]") brackets--
-  }
-
-  // Close unclosed brackets then braces (inner-to-outer)
-  while (brackets > 0) { result += "]"; brackets-- }
-  while (braces > 0) { result += "}"; braces-- }
-
-  return result
 }
