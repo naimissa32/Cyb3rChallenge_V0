@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import { useSimulationStore } from "@/store/simulation-store"
+import { isTutorialScenario } from "@/lib/simulation/tutorial-scenario"
 import type { SaveSessionInput } from "@/lib/validations/simulation"
 
 /**
@@ -22,6 +23,8 @@ export function useSaveSession(): { saved: boolean; error: string | null } {
 
   useEffect(() => {
     if (screen !== "debrief" || !debriefData || !scenario || savedRef.current) return
+    // Don't persist tutorial sessions — they're for learning mechanics, not measurement
+    if (isTutorialScenario(scenario.id)) return
 
     savedRef.current = true
 
