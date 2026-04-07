@@ -40,83 +40,83 @@ const terminalEntrySchema = z.object({
 
 const chatMessageSchema = z.object({
   role: chatRoleSchema,
-  roleLabel: z.string().nullish(),
-  text: z.string().min(1),
-  timestamp: z.string().min(1),
-  highlight: z.array(z.string()).nullish(),
+  roleLabel: z.string().nullable(),
+  text: z.string(),
+  timestamp: z.string(),
+  highlight: z.array(z.string()).nullable(),
 })
 
 const effectSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("node-state"), nodeId: z.string().min(1), state: nodeStateSchema }),
-  z.object({ type: z.literal("edge-state"), edgeId: z.string().min(1), state: edgeStateSchema }),
+  z.object({ type: z.literal("node-state"), nodeId: z.string(), state: nodeStateSchema }),
+  z.object({ type: z.literal("edge-state"), edgeId: z.string(), state: edgeStateSchema }),
   z.object({ type: z.literal("score"), delta: z.number() }),
   z.object({ type: z.literal("threat"), delta: z.number() }),
   z.object({ type: z.literal("chat"), message: chatMessageSchema }),
   z.object({ type: z.literal("unlock-action"), actionId: actionIdSchema }),
   z.object({ type: z.literal("lock-action"), actionId: actionIdSchema }),
   z.object({ type: z.literal("recommend-action"), actionId: actionIdSchema }),
-  z.object({ type: z.literal("unlock-artifact"), artifactId: z.string().min(1) }),
+  z.object({ type: z.literal("unlock-artifact"), artifactId: z.string() }),
   z.object({ type: z.literal("advance-stage") }),
-  z.object({ type: z.literal("game-over"), reason: z.string().min(1) }),
+  z.object({ type: z.literal("game-over"), reason: z.string() }),
 ])
 
 const simNodeSchema = z.object({
-  id: z.string().min(1),
+  id: z.string(),
   kind: nodekindSchema,
-  label: z.string().min(1),
-  sublabel: z.string().nullish(),
+  label: z.string(),
+  sublabel: z.string().nullable(),
   state: nodeStateSchema,
-  icon: z.string().min(1),
-  metadata: z.record(z.coerce.string()).nullish(),
+  icon: z.string(),
+  metadata: z.record(z.string()).nullable(),
 })
 
 const simEdgeSchema = z.object({
-  id: z.string().min(1),
-  source: z.string().min(1),
-  target: z.string().min(1),
+  id: z.string(),
+  source: z.string(),
+  target: z.string(),
   kind: edgeKindSchema,
-  label: z.string().nullish(),
+  label: z.string().nullable(),
   state: edgeStateSchema,
 })
 
 const gameActionSchema = z.object({
   id: actionIdSchema,
-  label: z.string().min(1),
-  description: z.string().min(1),
-  command: z.string().min(1),
-  terminalOutput: z.array(terminalEntrySchema).default([]),
-  targetNodeId: z.string().nullish(),
+  label: z.string(),
+  description: z.string(),
+  command: z.string(),
+  terminalOutput: z.array(terminalEntrySchema),
+  targetNodeId: z.string().nullable(),
   state: actionStateSchema,
 })
 
 const artifactSchema = z.object({
-  id: z.string().min(1),
+  id: z.string(),
   kind: artifactKindSchema,
-  title: z.string().min(1),
-  content: z.string().min(1),
+  title: z.string(),
+  content: z.string(),
   visibleOnStart: z.boolean(),
 })
 
 const stageSchema = z.object({
   id: stageIdSchema,
-  label: z.string().min(1),
-  objective: z.string().min(1),
-  durationSeconds: z.number().int().min(0),
+  label: z.string(),
+  objective: z.string(),
+  durationSeconds: z.number(),
 })
 
 const attackerEventSchema = z.object({
-  id: z.string().min(1),
-  triggerAfterSeconds: z.number().int().min(0),
-  triggerIfStageIs: stageIdSchema.nullish(),
-  effects: z.array(effectSchema).min(1),
+  id: z.string(),
+  triggerAfterSeconds: z.number(),
+  triggerIfStageIs: stageIdSchema.nullable(),
+  effects: z.array(effectSchema),
 })
 
 const actionEffectsSchema = z.record(actionIdSchema, z.array(effectSchema))
 
 const actionFeedbackEntrySchema = z.object({
-  correctFeedback: z.string().min(1),
-  prematureFeedback: z.string().min(1),
-  skillTested: z.string().min(1),
+  correctFeedback: z.string(),
+  prematureFeedback: z.string(),
+  skillTested: z.string(),
 })
 
 /**
@@ -124,27 +124,27 @@ const actionFeedbackEntrySchema = z.object({
  * Used by `generateObject()` in the AI SDK to force structured output.
  */
 export const scenarioSchema = z.object({
-  id: z.string().min(1),
-  title: z.string().min(1).max(100),
-  subtitle: z.string().min(1),
-  narrative: z.string().min(50),
+  id: z.string(),
+  title: z.string(),
+  subtitle: z.string(),
+  narrative: z.string(),
   difficulty: z.enum(["easy", "medium", "hard"]),
-  category: z.string().min(1),
-  estimatedMinutes: z.string().min(1),
-  scope: z.string().nullish(),
-  criticalNodeId: z.string().nullish(),
-  objectives: z.array(z.string().min(1)).min(1),
-  stages: z.array(stageSchema).min(5).max(5),
-  nodes: z.array(simNodeSchema).min(2),
-  edges: z.array(simEdgeSchema).min(1),
-  actions: z.array(gameActionSchema).min(1),
-  artifacts: z.array(artifactSchema).min(1),
-  attackerEvents: z.array(attackerEventSchema).min(1),
-  initialChat: z.array(chatMessageSchema).min(1),
+  category: z.string(),
+  estimatedMinutes: z.string(),
+  scope: z.string().nullable(),
+  criticalNodeId: z.string().nullable(),
+  objectives: z.array(z.string()),
+  stages: z.array(stageSchema),
+  nodes: z.array(simNodeSchema),
+  edges: z.array(simEdgeSchema),
+  actions: z.array(gameActionSchema),
+  artifacts: z.array(artifactSchema),
+  attackerEvents: z.array(attackerEventSchema),
+  initialChat: z.array(chatMessageSchema),
   actionEffects: actionEffectsSchema,
-  // Gameplay enhancement fields (optional)
-  optimalSequence: z.array(actionIdSchema).nullish(),
-  actionFeedback: z.record(actionIdSchema, actionFeedbackEntrySchema).nullish(),
+  // Gameplay enhancement fields
+  optimalSequence: z.array(actionIdSchema).nullable(),
+  actionFeedback: z.record(actionIdSchema, actionFeedbackEntrySchema).nullable(),
 })
 
 /** Inferred type from the Zod schema */
