@@ -215,8 +215,8 @@ function normalizeForProgressiveReveal(scenario: Scenario): Scenario {
   // Normalize edges
   const edges = scenario.edges.map((e) => ({ ...e, state: "hidden" as const }))
 
-  // Difficulty-based action normalization
-  const MAX_AVAILABLE = difficulty === "hard" ? 3 : 2
+  // Difficulty-based action normalization — always show up to 3 actions
+  const MAX_AVAILABLE = 3
   let availableCount = 0
   const actions = scenario.actions.map((a) => {
     if (a.state === "executed" || a.state === "locked") return a

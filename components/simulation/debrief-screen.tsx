@@ -15,24 +15,10 @@ import type { ActionId, ActionExecutionLog, DecisionQuality } from "@/types/simu
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-const SKILL_LABELS: Record<string, string> = {
-  speed: "Velocidad",
-  methodology: "Metodología",
-  riskAssessment: "Evaluación de Riesgo",
-  technicalDepth: "Profundidad Técnica",
-  communication: "Comunicación",
-}
-
 const QUALITY_CONFIG: Record<DecisionQuality, { label: string; color: string; bg: string }> = {
   optimal: { label: "ÓPTIMA", color: "text-green-400", bg: "bg-green-500/10" },
   acceptable: { label: "ACEPTABLE", color: "text-amber-400", bg: "bg-amber-500/10" },
   premature: { label: "PREMATURA", color: "text-red-400", bg: "bg-red-500/10" },
-}
-
-function formatTime(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = seconds % 60
-  return `${m}:${s.toString().padStart(2, "0")}`
 }
 
 function getLevelBadge(pct: number): { label: string; color: string; border: string } {
@@ -120,6 +106,30 @@ function SkillCertificate({ level, category, title }: CertificateProps): React.R
   )
 }
 
+// ─── Section wrapper with green accent border ────────────────────────────────
+
+function DebriefSection({
+  title,
+  id,
+  children,
+}: {
+  title: string
+  id: string
+  children: React.ReactNode
+}): React.ReactElement {
+  return (
+    <section
+      className="border-l-2 border-green-500/30 pl-6 flex flex-col gap-4"
+      aria-labelledby={id}
+    >
+      <h2 id={id} className="font-mono text-[11px] text-zinc-500 tracking-[3px] uppercase">
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
 // ─── Main component ──────────────────────────────────────────────────────────
 
 export function DebriefScreen(): React.ReactElement {
@@ -143,13 +153,7 @@ export function DebriefScreen(): React.ReactElement {
   const scorePct = Math.round((score / maxPossibleScore) * 100)
   const badge = getLevelBadge(scorePct)
 
-  // Find dominant and weakest skill
   const profile = debriefData?.skillProfile
-  const skillEntries = profile
-    ? Object.entries(profile).map(([key, val]) => ({ key, val: val as number, label: SKILL_LABELS[key] ?? key }))
-    : []
-  const dominant = skillEntries.length > 0 ? skillEntries.reduce((a, b) => (a.val > b.val ? a : b)) : null
-  const weakest = skillEntries.length > 0 ? skillEntries.reduce((a, b) => (a.val < b.val ? a : b)) : null
 
   // Action label lookup
   const actionLabelMap: Record<string, string> = {}
@@ -200,14 +204,14 @@ export function DebriefScreen(): React.ReactElement {
           "radial-gradient(ellipse at 90% 10%, rgba(34,197,94,0.06) 0%, transparent 50%)",
       }}
     >
-      <div className="max-w-4xl mx-auto px-6 py-10 flex flex-col gap-8">
+      <div className="max-w-3xl mx-auto px-6 py-12 flex flex-col gap-12">
 
-        {/* Header */}
-        <header className="flex flex-col gap-3">
-          <p className="font-mono text-sm text-zinc-500 tracking-widest uppercase">
+        {/* Header — clear hierarchy */}
+        <header className="flex flex-col gap-2">
+          <p className="font-mono text-[10px] text-zinc-600 tracking-[3px] uppercase">
             Incident Debrief
           </p>
-          <h1 className="font-mono text-2xl font-bold text-zinc-100 leading-tight">
+          <h1 className="font-mono text-3xl font-bold text-zinc-100 leading-tight">
             {scenario?.title ?? "Debrief"}
           </h1>
           {isFailed ? (
@@ -220,14 +224,13 @@ export function DebriefScreen(): React.ReactElement {
             </span>
           )}
           {isFailed && gameOverReason && (
-            <p className="font-sans text-sm text-red-400/80">{gameOverReason}</p>
+            <p className="font-sans text-sm text-red-400/80 mt-1">{gameOverReason}</p>
           )}
         </header>
 
-        {/* 1. Performance Card */}
-        <section aria-labelledby="perf-heading">
-          <h2 id="perf-heading" className="sr-only">Performance</h2>
-          {profile && (
+        {/* 1. Performance Card — full-width */}
+        {profile && (
+          <DebriefSection title="Rendimiento" id="perf-heading">
             <PerformanceCard
               score={score}
               maxPossibleScore={maxPossibleScore}
@@ -238,58 +241,34 @@ export function DebriefScreen(): React.ReactElement {
               category={scenario?.category ?? "Security"}
               title={scenario?.title ?? "Challenge"}
             />
-          )}
-        </section>
+          </DebriefSection>
+        )}
 
         {/* 2. Decision Timeline */}
         {debriefData && debriefData.actionLog.length > 0 && (
-          <section
-            className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6 flex flex-col gap-4"
-            aria-labelledby="timeline-heading"
-          >
-            <h2 id="timeline-heading" className="font-mono text-xs text-zinc-500 tracking-widest uppercase">
-              Timeline de Decisiones
-            </h2>
-            <DecisionTimeline
-              actionLog={debriefData.actionLog}
-              optimalSequence={debriefData.optimalSequence}
-              totalTimeSeconds={debriefData.totalTimeSeconds}
-            />
-          </section>
+          <DebriefSection title="Timeline de Decisiones" id="timeline-heading">
+            <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6">
+              <DecisionTimeline
+                actionLog={debriefData.actionLog}
+                optimalSequence={debriefData.optimalSequence}
+                totalTimeSeconds={debriefData.totalTimeSeconds}
+              />
+            </div>
+          </DebriefSection>
         )}
 
         {/* 3. Skill Radar */}
         {profile && (
-          <section
-            className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6 flex flex-col gap-4"
-            aria-labelledby="radar-heading"
-          >
-            <h2 id="radar-heading" className="font-mono text-xs text-zinc-500 tracking-widest uppercase">
-              Perfil de Habilidades
-            </h2>
-            <SkillRadar profile={profile} />
-            <div className="flex flex-wrap gap-4 justify-center">
-              {skillEntries.map(({ key, val, label }) => (
-                <div key={key} className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] text-zinc-500">{label}:</span>
-                  <span className={cn("font-mono text-xs", val >= 70 ? "text-green-400" : val >= 40 ? "text-amber-400" : "text-red-400")}>
-                    {val}
-                  </span>
-                </div>
-              ))}
+          <DebriefSection title="Perfil de Habilidades" id="radar-heading">
+            <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6">
+              <SkillRadar profile={profile} />
             </div>
-          </section>
+          </DebriefSection>
         )}
 
         {/* 4. Feedback por Acción */}
         {debriefData && debriefData.actionLog.length > 0 && (
-          <section
-            className="flex flex-col gap-4"
-            aria-labelledby="feedback-heading"
-          >
-            <h2 id="feedback-heading" className="font-mono text-xs text-zinc-500 tracking-widest uppercase">
-              Feedback por Acción
-            </h2>
+          <DebriefSection title="Feedback por Acción" id="feedback-heading">
             <div className="flex flex-col gap-2">
               {debriefData.actionLog
                 .filter((entry) => entry.actionId !== "status")
@@ -302,18 +281,17 @@ export function DebriefScreen(): React.ReactElement {
                   />
                 ))}
             </div>
-          </section>
+          </DebriefSection>
         )}
 
         {/* 5. Skill Certificate */}
-        <section aria-labelledby="cert-heading">
-          <h2 id="cert-heading" className="sr-only">Certificado</h2>
+        <DebriefSection title="Certificación" id="cert-heading">
           <SkillCertificate
             level={badge.label}
             category={scenario?.category ?? "Security"}
             title={scenario?.title ?? "Challenge"}
           />
-        </section>
+        </DebriefSection>
 
         {/* 6. CTAs */}
         <footer className="flex flex-wrap items-center gap-3 pt-2 pb-4">

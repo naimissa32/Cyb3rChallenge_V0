@@ -160,19 +160,29 @@ Each entry is { "kind": "command"|"output"|"warn"|"error"|"system"|"blank"|"high
 - "warn": warning indicators (⚠)
 - "error": critical findings (🔴)
 - "highlight": key discoveries (→)
-- "blank": empty line for spacing`
+- "blank": empty line for spacing
+
+### COMPETENCY-TESTING ACTION DESIGN (mandatory):
+Each action available at a decision point must test a SPECIFIC competency. When 3 actions are available simultaneously:
+- All 3 must look plausible to a junior analyst
+- Each tests a different skill: one tests methodology (correct IR process), one tests risk assessment (premature containment temptation), one tests technical depth (deeper investigation)
+- The OPTIMAL action has a subtle reason to be correct — it follows the IR methodology for the current phase
+- The ACCEPTABLE action is reasonable but not ideal — a competent analyst might choose it
+- The PREMATURE action SEEMS urgent and tempting but skips a critical step — a common real-world mistake
+- NEVER create obviously wrong options. Every action must have a scenario-logical justification.
+- Example: After collecting evidence, "analyze-indicators" (optimal: methodology), "map-attack" (acceptable: jumps ahead), "contain-primary" (premature: skips analysis entirely)`
 }
 
 function buildDifficultySection(difficulty: "easy" | "medium" | "hard"): string {
   const configs: Record<string, string> = {
     easy: `## DIFFICULTY: EASY — Guided Experience
-ACTION AVAILABILITY: Start with 2 actions available. Each action unlocks exactly 1 next action (linear chain). Include "recommend-action" effects to mark the next best step with ★.
+ACTION AVAILABILITY: Start with 3 actions available. Each action unlocks exactly 1 next action (linear chain). Include "recommend-action" effects to mark the next best step with ★.
 STAGE DURATIONS: Add 50% extra time to each stage.
 DECISION DESIGN: Clear best path. Player should feel guided but still make choices.
 OPTIMAL SEQUENCE: The sequence should follow the standard IR chain with no branching.`,
 
     medium: `## DIFFICULTY: MEDIUM — Real Decisions
-ACTION AVAILABILITY: Start with 2 actions available. Each action unlocks 2-3 next actions (branching paths). Do NOT include "recommend-action" effects — the player must decide without guidance.
+ACTION AVAILABILITY: Start with 3 actions available. Each action unlocks 2-3 next actions (branching paths). Do NOT include "recommend-action" effects — the player must decide without guidance.
 STAGE DURATIONS: Standard durations.
 DECISION DESIGN: After analyze-indicators, both map-attack AND assess-impact should be available simultaneously. Only ONE is optimal at that point (usually map-attack because it reveals full scope before impact assessment). Create 2-3 moments where multiple valid-looking options compete.
 OPTIMAL SEQUENCE: Must reflect the genuinely best decision at each branch point.`,

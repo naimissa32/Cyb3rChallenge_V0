@@ -14,18 +14,28 @@ const QUALITY_COLOR: Record<string, string> = {
   premature:  "#f87171", // red-400
 }
 
+const ACTION_LABELS: Record<string, string> = {
+  "assess-alert": "Evaluar",
+  "collect-evidence": "Evidencia",
+  "analyze-indicators": "Analizar",
+  "map-attack": "Mapear",
+  "assess-impact": "Impacto",
+  "contain-primary": "Contener",
+  "contain-secondary": "Contener 2",
+  "eradicate-root": "Erradicar",
+  "verify-recover": "Verificar",
+  "document-findings": "Documentar",
+  "status": "Status",
+}
+
 const SVG_W = 900
-const SVG_H = 120
-const AXIS_Y = 72
-const PAD_X = 40
+const SVG_H = 140
+const AXIS_Y = 80
+const PAD_X = 50
 const TRACK_W = SVG_W - PAD_X * 2
 
 function timeToX(seconds: number, total: number): number {
   return PAD_X + (seconds / Math.max(total, 1)) * TRACK_W
-}
-
-function shortLabel(id: ActionId): string {
-  return id.slice(0, 3).toUpperCase()
 }
 
 function formatMs(ms: number): string {
@@ -36,7 +46,7 @@ export function DecisionTimeline({
   actionLog,
   optimalSequence,
   totalTimeSeconds,
-}: DecisionTimelineProps) {
+}: DecisionTimelineProps): React.ReactElement {
   const optimalStep = TRACK_W / Math.max(optimalSequence.length - 1, 1)
 
   return (
@@ -58,11 +68,11 @@ export function DecisionTimeline({
         />
 
         {/* Axis labels */}
-        <text x={PAD_X} y={AXIS_Y + 16} fontSize={9} fill="#52525b" fontFamily="monospace" textAnchor="middle">
-          0s
+        <text x={PAD_X} y={AXIS_Y + 22} fontSize={10} fill="#52525b" fontFamily="monospace" textAnchor="middle">
+          0:00
         </text>
-        <text x={SVG_W - PAD_X} y={AXIS_Y + 16} fontSize={9} fill="#52525b" fontFamily="monospace" textAnchor="middle">
-          {totalTimeSeconds}s
+        <text x={SVG_W - PAD_X} y={AXIS_Y + 22} fontSize={10} fill="#52525b" fontFamily="monospace" textAnchor="middle">
+          {Math.floor(totalTimeSeconds / 60)}:{String(totalTimeSeconds % 60).padStart(2, "0")}
         </text>
 
         {/* Optimal sequence dashed reference line + ghost nodes */}
@@ -77,12 +87,12 @@ export function DecisionTimeline({
                   x2={x + optimalStep}
                   y2={AXIS_Y}
                   stroke="#22c55e"
-                  strokeWidth={0.8}
-                  strokeDasharray="4 4"
-                  opacity={0.2}
+                  strokeWidth={1.5}
+                  strokeDasharray="6 4"
+                  opacity={0.35}
                 />
               )}
-              <circle cx={x} cy={AXIS_Y} r={4} fill="none" stroke="#22c55e" strokeWidth={0.8} opacity={0.25} />
+              <circle cx={x} cy={AXIS_Y} r={5} fill="none" stroke="#22c55e" strokeWidth={1} opacity={0.3} />
             </g>
           )
         })}
@@ -91,7 +101,7 @@ export function DecisionTimeline({
         {actionLog.map((entry, i) => {
           const x = timeToX(entry.executedAtSeconds, totalTimeSeconds)
           const color = QUALITY_COLOR[entry.quality] ?? "#71717a"
-          const label = shortLabel(entry.actionId)
+          const label = ACTION_LABELS[entry.actionId] ?? entry.actionId
           const time = formatMs(entry.responseTimeMs)
 
           return (
@@ -99,27 +109,27 @@ export function DecisionTimeline({
               {/* Action label above */}
               <text
                 x={x}
-                y={AXIS_Y - 18}
-                fontSize={8}
+                y={AXIS_Y - 24}
+                fontSize={10}
                 fill={color}
                 fontFamily="monospace"
                 textAnchor="middle"
-                opacity={0.9}
+                fontWeight="500"
               >
                 {label}
               </text>
 
               {/* Connector tick */}
-              <line x1={x} y1={AXIS_Y - 10} x2={x} y2={AXIS_Y - 7} stroke={color} strokeWidth={1} opacity={0.5} />
+              <line x1={x} y1={AXIS_Y - 14} x2={x} y2={AXIS_Y - 8} stroke={color} strokeWidth={1} opacity={0.6} />
 
-              {/* Node circle */}
-              <circle cx={x} cy={AXIS_Y} r={6} fill={color} opacity={0.9} />
+              {/* Node circle — 7px radius */}
+              <circle cx={x} cy={AXIS_Y} r={7} fill={color} opacity={0.9} />
 
               {/* Response time below */}
               <text
                 x={x}
-                y={AXIS_Y + 18}
-                fontSize={8}
+                y={AXIS_Y + 22}
+                fontSize={9}
                 fill="#a1a1aa"
                 fontFamily="monospace"
                 textAnchor="middle"
@@ -132,20 +142,20 @@ export function DecisionTimeline({
       </svg>
 
       {/* Legend */}
-      <div className="flex gap-4 mt-1 px-1" aria-label="Legend">
+      <div className="flex gap-4 mt-2 px-1" aria-label="Legend">
         {(["optimal", "acceptable", "premature"] as const).map((q) => (
           <span key={q} className="flex items-center gap-1.5 text-[10px] font-mono text-zinc-400">
             <span
-              className="inline-block size-2 rounded-full"
+              className="inline-block size-2.5 rounded-full"
               style={{ backgroundColor: QUALITY_COLOR[q] }}
               aria-hidden="true"
             />
-            {q}
+            {q === "optimal" ? "Óptima" : q === "acceptable" ? "Aceptable" : "Prematura"}
           </span>
         ))}
         <span className="flex items-center gap-1.5 text-[10px] font-mono text-zinc-600">
-          <span className="inline-block w-4 border-t border-dashed border-green-500/30" aria-hidden="true" />
-          optimal path
+          <span className="inline-block w-5 border-t-2 border-dashed border-green-500/40" aria-hidden="true" />
+          camino óptimo
         </span>
       </div>
     </div>

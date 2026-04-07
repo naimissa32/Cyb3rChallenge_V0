@@ -39,6 +39,7 @@ function getBadge(percentage: number): {
   colorClass: string
   bgClass: string
   borderClass: string
+  glowColor: string
 } {
   if (percentage >= 80) {
     return {
@@ -46,6 +47,7 @@ function getBadge(percentage: number): {
       colorClass: "text-green-400",
       bgClass: "bg-green-500/10",
       borderClass: "border-green-500/30",
+      glowColor: "rgba(34,197,94,0.25)",
     }
   }
   if (percentage >= 60) {
@@ -54,6 +56,7 @@ function getBadge(percentage: number): {
       colorClass: "text-amber-400",
       bgClass: "bg-amber-500/10",
       borderClass: "border-amber-500/30",
+      glowColor: "rgba(245,158,11,0.2)",
     }
   }
   return {
@@ -61,6 +64,7 @@ function getBadge(percentage: number): {
     colorClass: "text-zinc-400",
     bgClass: "bg-zinc-500/10",
     borderClass: "border-zinc-500/30",
+    glowColor: "rgba(161,161,170,0.12)",
   }
 }
 
@@ -83,10 +87,17 @@ function formatTime(totalSeconds: number): string {
 }
 
 function getEstimatedSeconds(estimatedMinutes: string): number | null {
-  // Parse "15–20" or "15-20" or "15"
   const match = estimatedMinutes.match(/(\d+)/)
   if (!match) return null
   return parseInt(match[1], 10) * 60
+}
+
+function getMotivationalMessage(percentage: number): string {
+  if (percentage >= 90) return "Rendimiento excepcional"
+  if (percentage >= 75) return "Muy buen desempeño"
+  if (percentage >= 60) return "Buen progreso, seguí mejorando"
+  if (percentage >= 40) return "Base sólida para crecer"
+  return "Cada challenge te hace más fuerte"
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -100,7 +111,7 @@ export function PerformanceCard({
   difficulty,
   category,
   title,
-}: PerformanceCardProps) {
+}: PerformanceCardProps): React.ReactElement {
   const percentage =
     maxPossibleScore > 0 ? Math.round((score / maxPossibleScore) * 100) : 0
 
@@ -118,48 +129,67 @@ export function PerformanceCard({
   return (
     <div
       id="performance-card"
-      className="rounded-xl border border-white/10 bg-gradient-to-b from-[#0a0a0c] to-[#060608] p-6 w-[300px]"
+      className="w-full rounded-xl border border-white/10 bg-gradient-to-b from-[#0a0a0c] to-[#060608] p-8"
     >
       {/* Header — platform label */}
-      <div className="mb-5 flex items-center gap-1.5">
+      <div className="mb-6 flex items-center gap-1.5">
         <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
         <span className="font-mono text-[10px] uppercase tracking-widest text-green-500/70">
           Cyb3rChallenge
         </span>
       </div>
 
-      {/* Badge */}
-      <div className="mb-4 flex justify-center">
+      {/* Badge — big and prominent with glow */}
+      <div className="mb-6 flex justify-center">
         <div
           className={cn(
-            "rounded-full border px-5 py-1.5",
+            "rounded-full border px-8 py-3",
             badge.bgClass,
             badge.borderClass
           )}
+          style={{ boxShadow: `0 0 32px ${badge.glowColor}, 0 0 64px ${badge.glowColor}` }}
         >
-          <span className={cn("font-mono text-xl font-semibold tracking-wide", badge.colorClass)}>
+          <span className={cn("font-mono text-3xl font-bold tracking-wide", badge.colorClass)}>
             {badge.label}
           </span>
         </div>
       </div>
 
       {/* Title */}
-      <p className="mb-5 text-center font-mono text-xs text-zinc-500 leading-snug line-clamp-2">
+      <p className="mb-6 text-center font-mono text-xs text-zinc-500 leading-snug line-clamp-2">
         {title}
       </p>
 
-      {/* Dominant skill + improvement area */}
-      <div className="mb-5 space-y-1.5">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-zinc-600 uppercase tracking-wider font-mono w-20 shrink-0">
+      {/* Score — largest visual element */}
+      <div className="mb-2 text-center">
+        <span className="font-mono text-5xl font-bold text-white tabular-nums">
+          {score}
+        </span>
+        <span className="ml-2 font-mono text-lg text-zinc-500">pts</span>
+      </div>
+
+      {/* Motivational message instead of raw percentage */}
+      <p className="mb-1 text-center font-mono text-sm text-green-400/80">
+        {getMotivationalMessage(percentage)}
+      </p>
+      <p className="mb-6 text-center font-mono text-[10px] text-zinc-600">
+        {percentage}% del puntaje óptimo
+      </p>
+
+      {/* Fortaleza / Oportunidad with icons */}
+      <div className="mb-6 space-y-2">
+        <div className="flex items-center gap-3">
+          <span className="text-green-400 text-sm flex-shrink-0">▲</span>
+          <span className="text-[10px] text-zinc-600 uppercase tracking-wider font-mono w-24 shrink-0">
             Fortaleza
           </span>
-          <span className="text-xs font-mono text-green-500 font-medium">
+          <span className="text-xs font-mono text-green-400 font-medium">
             {SKILL_LABELS[dominantKey]}
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-zinc-600 uppercase tracking-wider font-mono w-20 shrink-0">
+        <div className="flex items-center gap-3">
+          <span className="text-amber-400 text-sm flex-shrink-0">△</span>
+          <span className="text-[10px] text-zinc-600 uppercase tracking-wider font-mono w-24 shrink-0">
             Oportunidad
           </span>
           <span className="text-xs font-mono text-zinc-400">
@@ -169,21 +199,10 @@ export function PerformanceCard({
       </div>
 
       {/* Divider */}
-      <div className="mb-5 h-px bg-white/5" />
-
-      {/* Score */}
-      <div className="mb-3 text-center">
-        <span className="font-mono text-3xl font-bold text-white tabular-nums">
-          {score}
-        </span>
-        <span className="ml-1 font-mono text-sm text-zinc-500">pts</span>
-        <p className="mt-0.5 font-mono text-xs text-zinc-500">
-          {percentage}% del óptimo
-        </p>
-      </div>
+      <div className="mb-6 h-px bg-white/5" />
 
       {/* Time */}
-      <div className="mb-5 text-center">
+      <div className="mb-6 text-center">
         <span className="font-mono text-sm text-zinc-300">
           Completado en{" "}
           <span className="text-white font-medium">{formattedTime}</span>

@@ -314,8 +314,34 @@ export const useSimulationStore = create<State>()(
         s.actionLog.push(logEntry)
       })
 
+      // Security Lead contextual feedback based on decision quality
+      const feedbackEffects: Effect[] = []
+      const actionFeedback = state.scenario?.actionFeedback?.[actionId]
+      if (quality === "premature" && !penaltyEffects.some((e) => e.type === "chat")) {
+        // Premature: explain why wrong (only if penalty didn't already add a chat)
+        const msg = actionFeedback?.prematureFeedback ?? "Esa acción fue prematura. Revisá los pasos previos."
+        feedbackEffects.push({
+          type: "chat",
+          message: { role: "security-lead", text: `⚠ ${msg}`, timestamp: "now" },
+        })
+      } else if (quality === "optimal") {
+        const msg = actionFeedback?.correctFeedback ?? "Buen movimiento. Exactamente lo que necesitábamos."
+        feedbackEffects.push({
+          type: "chat",
+          message: { role: "security-lead", text: `✓ ${msg}`, timestamp: "now" },
+        })
+      } else if (quality === "acceptable") {
+        const msg = actionFeedback
+          ? `Aceptable. ${actionFeedback.correctFeedback}`
+          : "OK, avanzamos. Había una opción más efectiva en este punto."
+        feedbackEffects.push({
+          type: "chat",
+          message: { role: "security-lead", text: msg, timestamp: "now" },
+        })
+      }
+
       // Pass action label as source so score entries show the action name
-      get().applyEffects([...effects, ...penaltyEffects, ...speedBonusEffects], action.label)
+      get().applyEffects([...effects, ...penaltyEffects, ...speedBonusEffects, ...feedbackEffects], action.label)
     },
 
     // ─── Execute terminal command ─────────────────────────────────────────────

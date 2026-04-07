@@ -57,7 +57,7 @@ interface ActionCardProps {
   onSoundLocked: () => void
 }
 
-function ActionCard({ action, onHint, onSoundClick, onSoundLocked }: ActionCardProps) {
+function ActionCard({ action, onHint, onSoundClick, onSoundLocked, index }: ActionCardProps & { index: number }) {
   const config = STATE_CONFIG[action.state]
 
   function handleClick() {
@@ -80,7 +80,8 @@ function ActionCard({ action, onHint, onSoundClick, onSoundLocked }: ActionCardP
           handleClick()
         }
       }}
-      className={cn("rounded-md p-3", config.containerClass)}
+      className={cn("rounded-md p-3 animate-action-in", config.containerClass)}
+      style={{ animationDelay: `${index * 50}ms` }}
       aria-disabled={!config.clickable}
       title={action.state === "locked" ? "Complete previous actions to unlock" : undefined}
     >
@@ -172,10 +173,11 @@ export function ActionPanel() {
             </p>
           ) : (
             <div className="flex flex-col gap-2">
-              {actions.map((action) => (
+              {actions.map((action, i) => (
                 <ActionCard
                   key={action.id}
                   action={action}
+                  index={i}
                   onHint={hintAction}
                   onSoundClick={() => play("click")}
                   onSoundLocked={() => play("locked")}
