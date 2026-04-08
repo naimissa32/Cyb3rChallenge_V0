@@ -25,7 +25,8 @@ const openai = new OpenAI({
  */
 export async function generateChallengeWithOpenAI(
   prompt: string,
-  researchData?: string
+  researchData?: string,
+  maxTokens: number = 4000
 ): Promise<string> {
   const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     {
@@ -52,7 +53,7 @@ export async function generateChallengeWithOpenAI(
         messages,
         response_format: { type: 'json_object' }, // Force JSON output
         temperature: 0.7, // Balance creativity and accuracy
-        max_tokens: 4000, // Enough for full challenge
+        max_tokens: maxTokens,
       })
 
       const content = response.choices[0]?.message?.content

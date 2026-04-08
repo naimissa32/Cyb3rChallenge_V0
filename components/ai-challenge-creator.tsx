@@ -51,7 +51,7 @@ export function AIChallengeCreator() {
 
   const handleLaunchChallenge = () => {
     if (input.trim()) {
-      router.push(`/create-challenge?prompt=${encodeURIComponent(input)}`)
+      router.push(`/simulation/create?prompt=${encodeURIComponent(input)}`)
     }
   }
 

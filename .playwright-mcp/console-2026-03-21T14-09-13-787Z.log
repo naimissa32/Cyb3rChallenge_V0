@@ -1,0 +1,10 @@
+[     447ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15258:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15130:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15246:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15230:20 @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297
+[  187866ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15258:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15130:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15246:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15230:20 @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297

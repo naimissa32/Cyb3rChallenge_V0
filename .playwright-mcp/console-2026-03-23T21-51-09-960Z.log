@@ -1,0 +1,26 @@
+[     974ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15185:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15057:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15173:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15157:20 @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:2297
+[   19222ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[   19224ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[   19225ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[   19227ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[   19229ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[   19291ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[   19439ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[   19441ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[   19442ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[   19455ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[   19456ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/challenge-theme.mp3:0
+[   43296ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[   43298ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[   43317ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[   43330ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[   43342ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[   43385ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[   43454ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[   43455ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[   43470ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[   43482ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0

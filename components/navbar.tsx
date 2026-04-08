@@ -4,16 +4,41 @@ import type React from "react"
 
 import { useState } from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Menu, X } from "lucide-react"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { NavbarUserMenu } from "@/components/navbar-user-menu"
+import { cn } from "@/lib/utils"
 
-export function Navbar() {
+// ─── Nav link with active state ──────────────────────────────────────────────
+
+function NavLink({ href, children }: { href: string; children: React.ReactNode }): React.ReactElement {
+  const pathname = usePathname()
+  const isActive = pathname.startsWith(href)
+
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "text-sm transition-colors",
+        isActive
+          ? "text-green-400"
+          : "text-muted-foreground hover:text-foreground"
+      )}
+    >
+      {children}
+    </Link>
+  )
+}
+
+// ─── Component ───────────────────────────────────────────────────────────────
+
+export function Navbar(): React.ReactElement {
   const [isOpen, setIsOpen] = useState(false)
   const { user, loading } = useAuth()
 
-  const handleSmoothScroll = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+  const handleSmoothScroll = (e: React.MouseEvent<HTMLAnchorElement>, href: string): void => {
     e.preventDefault()
     const targetId = href.replace("#", "")
     const element = document.getElementById(targetId)
@@ -30,25 +55,16 @@ export function Navbar() {
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-8">
-          <Link href="/" className="flex items-center gap-2">
-            
+          <Link href={user ? "/simulation/dashboard" : "/"} className="flex items-center gap-2">
             <span className="text-lg font-semibold tracking-tight font-mono">Cyb3rChallenge</span>
           </Link>
           <nav className="hidden items-center gap-6 md:flex">
             {user ? (
               <>
-                <Link
-                  href="/challenges"
-                  className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  Challenges
-                </Link>
-                <Link
-                  href="/create-challenge"
-                  className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  Create
-                </Link>
+                <NavLink href="/simulation/dashboard">Dashboard</NavLink>
+                <NavLink href="/simulation/library">Library</NavLink>
+                <NavLink href="/simulation/create">Simulate</NavLink>
+                <NavLink href="/news">Threat Feed</NavLink>
               </>
             ) : (
               <>
@@ -73,6 +89,9 @@ export function Navbar() {
                 >
                   How It Works
                 </a>
+                <Link href="/news" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+                  Threat Feed
+                </Link>
                 <a
                   href="#features"
                   onClick={(e) => handleSmoothScroll(e, "#features")}
@@ -121,7 +140,38 @@ export function Navbar() {
       {isOpen && (
         <div className="border-t border-border/40 bg-background md:hidden">
           <nav className="flex flex-col gap-4 px-4 py-6">
-            {!user && (
+            {user ? (
+              <>
+                <Link
+                  href="/simulation/dashboard"
+                  className="text-sm text-muted-foreground py-1"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Dashboard
+                </Link>
+                <Link
+                  href="/simulation/library"
+                  className="text-sm text-muted-foreground py-1"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Library
+                </Link>
+                <Link
+                  href="/simulation/create"
+                  className="text-sm text-muted-foreground py-1"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Simulate
+                </Link>
+                <Link
+                  href="/news"
+                  className="text-sm text-muted-foreground py-1"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Threat Feed
+                </Link>
+              </>
+            ) : (
               <>
                 <a
                   href="#problems"
@@ -144,6 +194,13 @@ export function Navbar() {
                 >
                   How It Works
                 </a>
+                <Link
+                  href="/news"
+                  className="text-sm text-muted-foreground cursor-pointer"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Threat Feed
+                </Link>
                 <a
                   href="#features"
                   onClick={(e) => handleSmoothScroll(e, "#features")}
@@ -167,28 +224,18 @@ export function Navbar() {
                 </a>
               </>
             )}
-            <div className="flex flex-col gap-2 pt-4">
+            <div className="flex flex-col gap-2 pt-4 border-t border-border/40">
               {loading ? (
                 <div className="h-8 w-8 animate-pulse rounded-full bg-muted" />
               ) : user ? (
                 <>
                   <Link
-                    href="/challenges"
+                    href="/simulation/profile"
                     className="text-sm text-muted-foreground py-1"
                     onClick={() => setIsOpen(false)}
                   >
-                    Challenges
+                    Skill Profile
                   </Link>
-                  <Link
-                    href="/create-challenge"
-                    className="text-sm text-muted-foreground py-1"
-                    onClick={() => setIsOpen(false)}
-                  >
-                    Create
-                  </Link>
-                  <Button variant="ghost" size="sm" asChild>
-                    <Link href="/profile">Profile</Link>
-                  </Button>
                   <form action="/auth/signout" method="POST">
                     <Button type="submit" variant="ghost" size="sm" className="w-full justify-start">
                       Log out

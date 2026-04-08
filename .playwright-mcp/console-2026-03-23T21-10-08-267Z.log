@@ -1,0 +1,64 @@
+[     698ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15185:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15057:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15173:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15157:20 @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:2297
+[   18494ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[   18496ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[   18497ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[   18499ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[   18513ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[   18583ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[   18661ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[   18668ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[   18670ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[   18675ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[   18707ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/challenge-theme.mp3:0
+[   81292ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[   81293ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[   81333ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[   81346ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[   81350ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[   81390ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[   81461ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[   81462ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[   81483ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[   81500ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[  267538ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15185:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15057:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15173:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules__pnpm_ffae3e30._.js:15157:20 @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_978ede2c._.js:2297
+[  270323ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[  270324ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[  270325ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[  270327ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[  270333ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[  270362ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[  270475ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[  270483ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[  270484ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[  270486ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[  270507ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/challenge-theme.mp3:0
+[  274218ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[  274219ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[  274221ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[  274230ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[  274234ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[  274275ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/click.mp3:0
+[  274340ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/locked.mp3:0
+[  274341ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/keystroke.mp3:0
+[  274345ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/execute.mp3:0
+[  274345ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/ui/success.mp3:0
+[  802598ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878
+[  803601ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878
+[  804604ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878
+[  805607ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878
+[  806611ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878
+[  811619ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878
+[  816629ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878
+[  821636ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878
+[  826662ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878
+[  831689ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878
+[  836797ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878
+[  841892ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=dNC7x_eUg8dDFYCh41fSl' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/bccd8_next_dist_client_07c86e71._.js:10878

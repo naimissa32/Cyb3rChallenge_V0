@@ -7,8 +7,9 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { logger, LogCategory } from '@/lib/utils/logger'
 
-const DEFAULT_MODEL = 'claude-sonnet-4-5-20250929' // Claude Sonnet 4.5 (latest version)
-const DEFAULT_TIMEOUT = 30000 // 30 seconds
+const DEFAULT_MODEL = 'claude-sonnet-4-5-20250929' // Claude Sonnet 4.5 — for challenges
+const HAIKU_MODEL = 'claude-haiku-4-5-20251001'    // Claude Haiku 4.5 — for scenarios (5-10x faster)
+const DEFAULT_TIMEOUT = 60000 // 60 seconds
 const MAX_RETRIES = 3
 
 /**
@@ -116,9 +117,13 @@ function getAnthropicClient(): Anthropic | null {
  * @param researchData - Optional research data for RAG
  * @returns Generated challenge as JSON string
  */
+export { HAIKU_MODEL }
+
 export async function generateChallengeWithAnthropic(
   prompt: string,
-  researchData?: string
+  researchData?: string,
+  maxTokens: number = 4000,
+  model: string = DEFAULT_MODEL
 ): Promise<string> {
   // Get current API key and create client dynamically (priority: ANTHROPIC_API_KEY_2 > ANTHROPIC_API_KEY)
   const currentRawKey = getApiKeyFromEnv()
@@ -165,7 +170,8 @@ export async function generateChallengeWithAnthropic(
 
   logger.debug(LogCategory.LLM, 'anthropic_request', 'Preparing Anthropic API request', {
     data: {
-      model: DEFAULT_MODEL,
+      model,
+      maxTokens,
       systemMessageLength: systemMessage.length,
       userMessageLength: userMessage.length,
       hasResearchData: !!researchData,
@@ -205,7 +211,7 @@ export async function generateChallengeWithAnthropic(
       // Log the exact key being sent (for debugging - remove in production)
       logger.debug(LogCategory.LLM, 'anthropic_request', 'Sending request to Anthropic API', {
         data: {
-          model: DEFAULT_MODEL,
+          model,
           keyLength: currentKey.length,
           keyFirstChars: currentKey.substring(0, 15),
           keyLastChars: currentKey.substring(currentKey.length - 10),
@@ -213,8 +219,8 @@ export async function generateChallengeWithAnthropic(
       })
 
       const response = await anthropic.messages.create({
-        model: DEFAULT_MODEL,
-        max_tokens: 4000,
+        model,
+        max_tokens: maxTokens,
         system: systemMessage,
         messages: [
           {
@@ -235,9 +241,21 @@ export async function generateChallengeWithAnthropic(
         },
       })
 
+      // Detect truncation — stop_reason "max_tokens" means the response was cut off
+      if (response.stop_reason === 'max_tokens') {
+        logger.warn(LogCategory.LLM, 'anthropic_truncation', 'Response truncated by max_tokens', {
+          data: {
+            model,
+            maxTokens,
+            outputTokens: response.usage?.output_tokens,
+            stopReason: response.stop_reason,
+          },
+        })
+      }
+
       // Extract text content from response
       const content = response.content.find(
-        (block): block is Anthropic.MessageParam.TextBlock => block.type === 'text'
+        (block): block is Anthropic.TextBlock => block.type === 'text'
       )
 
       if (!content || !content.text) {
@@ -304,7 +322,7 @@ export async function generateChallengeWithAnthropic(
           }
           
           // Rate limit (temporal) - retry with exponential backoff
-          const retryAfter = error.response?.headers?.['retry-after']
+          const retryAfter = (error as { headers?: Record<string, string> }).headers?.['retry-after']
           const waitTime = retryAfter 
             ? parseInt(retryAfter) * 1000 
             : Math.pow(2, attempt) * 1000

@@ -156,3 +156,19 @@
   /* speed from 1.5s to 0.5s (3x faster) */
   animation: moveFloor 0.5s linear infinite;
 }
+
+/* Action panel card entry animation */
+@keyframes actionIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-action-in {
+  animation: actionIn 200ms ease-out both;
+}

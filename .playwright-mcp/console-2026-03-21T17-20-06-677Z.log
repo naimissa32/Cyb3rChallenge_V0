@@ -1,0 +1,221 @@
+[    1098ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15258:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15130:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15246:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15230:20 @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297
+[  898314ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/challenge-theme.mp3:0
+[ 1061883ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15258:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15130:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15246:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15230:20 @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297
+[ 1064006ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/challenge-theme.mp3:0
+[ 1142259ms] [WARNING] Error getting user: AuthSessionMissingError: Auth session missing!
+    at http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15258:32
+    at SupabaseAuthClient._useSession (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15130:26)
+    at async SupabaseAuthClient._getUser (http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15246:20)
+    at async http://localhost:3000/_next/static/chunks/node_modules_14801115._.js:15230:20 @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297
+[ 1151957ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/challenge-theme.mp3:0
+[ 1924474ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/audio/challenge-theme.mp3:0
+[ 2010546ms] [ERROR] ./components/simulation/attack-graph.tsx:7:1
+Module not found: Can't resolve '@xyflow/react'
+   5 |
+   6 | // 2. Third-party
+>  7 | import {
+     | ^^^^^^^^
+>  8 |   ReactFlow,
+     | ^^^^^^^^^^^^
+>  9 |   Background,
+     | ^^^^^^^^^^^^
+> 10 |   BackgroundVariant,
+     | ^^^^^^^^^^^^
+> 11 |   MarkerType,
+     | ^^^^^^^^^^^^
+> 12 | } from "@xyflow/react"
+     | ^^^^^^^^^^^^^^^^^^^^^^^
+  13 | import type { Node, Edge, NodeTypes, EdgeTypes } from "@xyflow/react"
+  14 | import "@xyflow/react/dist/style.css"
+  15 |
+
+Import traces:
+  Client Component Browser:
+    ./components/simulation/attack-graph.tsx [Client Component Browser]
+    ./components/simulation/simulation-shell.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./components/simulation/attack-graph.tsx [Client Component SSR]
+    ./components/simulation/simulation-shell.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 2010546ms] [ERROR] ./components/simulation/edges/particle-edge.tsx:7:1
+Module not found: Can't resolve '@xyflow/react'
+   5 |
+   6 | // 2. Third-party
+>  7 | import { getBezierPath, EdgeLabelRenderer } from "@xyflow/react"
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   8 | import type { EdgeProps } from "@xyflow/react"
+   9 |
+  10 | // 3. Internal
+
+Import traces:
+  Client Component Browser:
+    ./components/simulation/edges/particle-edge.tsx [Client Component Browser]
+    ./components/simulation/attack-graph.tsx [Client Component Browser]
+    ./components/simulation/simulation-shell.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./components/simulation/edges/particle-edge.tsx [Client Component SSR]
+    ./components/simulation/attack-graph.tsx [Client Component SSR]
+    ./components/simulation/simulation-shell.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 2010547ms] [ERROR] ./components/simulation/nodes/simulation-node.tsx:7:1
+Module not found: Can't resolve '@xyflow/react'
+   5 |
+   6 | // 2. Third-party
+>  7 | import { Handle, Position } from "@xyflow/react"
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   8 | import type { NodeProps, Node } from "@xyflow/react"
+   9 |
+  10 | // 3. Internal
+
+Import traces:
+  Client Component Browser:
+    ./components/simulation/nodes/simulation-node.tsx [Client Component Browser]
+    ./components/simulation/attack-graph.tsx [Client Component Browser]
+    ./components/simulation/simulation-shell.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./components/simulation/nodes/simulation-node.tsx [Client Component SSR]
+    ./components/simulation/attack-graph.tsx [Client Component SSR]
+    ./components/simulation/simulation-shell.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 2010547ms] [ERROR] ./components/simulation/attack-graph.tsx:14:1
+Module not found: Can't resolve '@xyflow/react/dist/style.css'
+  12 | } from "@xyflow/react"
+  13 | import type { Node, Edge, NodeTypes, EdgeTypes } from "@xyflow/react"
+> 14 | import "@xyflow/react/dist/style.css"
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  15 |
+  16 | // 3. Internal
+  17 | import { useSimulationStore } from "@/store/simulation-store"
+
+Import traces:
+  Client Component Browser:
+    ./components/simulation/attack-graph.tsx [Client Component Browser]
+    ./components/simulation/simulation-shell.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./components/simulation/attack-graph.tsx [Client Component SSR]
+    ./components/simulation/simulation-shell.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 2010547ms] [ERROR] ./store/simulation-store.ts:5:1
+Module not found: Can't resolve 'immer'
+  3 | import { create } from "zustand"
+  4 | import { immer } from "zustand/middleware/immer"
+> 5 | import { enableMapSet } from "immer"
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  6 |
+  7 | enableMapSet()
+  8 | import { ACTION_EFFECTS, PREMATURE_ACTION_PENALTIES } from "@/lib/simulation/action-effects"
+
+Import traces:
+  Client Component Browser:
+    ./store/simulation-store.ts [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./store/simulation-store.ts [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 2010547ms] [ERROR] ./store/simulation-store.ts:3:1
+Module not found: Can't resolve 'zustand'
+  1 | "use client"
+  2 |
+> 3 | import { create } from "zustand"
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  4 | import { immer } from "zustand/middleware/immer"
+  5 | import { enableMapSet } from "immer"
+  6 |
+
+Import traces:
+  Client Component Browser:
+    ./store/simulation-store.ts [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./store/simulation-store.ts [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 2010547ms] [ERROR] ./store/simulation-store.ts:4:1
+Module not found: Can't resolve 'zustand/middleware/immer'
+  2 |
+  3 | import { create } from "zustand"
+> 4 | import { immer } from "zustand/middleware/immer"
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  5 | import { enableMapSet } from "immer"
+  6 |
+  7 | enableMapSet()
+
+Import traces:
+  Client Component Browser:
+    ./store/simulation-store.ts [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Client Component Browser]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./store/simulation-store.ts [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Client Component SSR]
+    ./components/simulation/simulation-controller.tsx [Server Component]
+    ./app/play/[scenarioId]/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 2023977ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
+[ 2024979ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
+[ 2025982ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
+[ 2026985ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
+[ 2027989ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
+[ 2032995ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
+[ 2038003ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
+[ 2043015ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
+[ 2048041ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
+[ 2053101ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
+[ 2058251ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
+[ 2063326ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=nF-Mvr45AZpSJdnWmtyOt' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_17643121._.js:10878
