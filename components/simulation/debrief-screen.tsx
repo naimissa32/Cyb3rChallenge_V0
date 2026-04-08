@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import type React from "react"
 
 import { toast } from "sonner"
@@ -372,20 +373,32 @@ export function DebriefScreen(): React.ReactElement {
             Jugar de nuevo
           </button>
 
-          <button
-            type="button"
-            disabled
-            title="Próximamente"
-            aria-disabled="true"
+          <Link
+            href="/simulation/create"
             className={cn(
               "inline-flex items-center gap-2 px-5 py-2.5",
-              "font-mono text-sm text-zinc-600",
-              "border border-white/5 rounded-sm",
-              "bg-zinc-900/50 cursor-not-allowed"
+              "font-mono text-sm text-zinc-300",
+              "border border-white/10 rounded-sm",
+              "bg-white/[0.03]",
+              "transition-all duration-200",
+              "hover:bg-white/[0.06] hover:border-white/20"
             )}
           >
-            Próximo escenario
-          </button>
+            Nuevo challenge
+          </Link>
+
+          <Link
+            href="/simulation/dashboard"
+            className={cn(
+              "inline-flex items-center gap-2 px-5 py-2.5",
+              "font-mono text-sm text-zinc-500",
+              "border border-white/5 rounded-sm",
+              "transition-all duration-200",
+              "hover:text-zinc-300 hover:border-white/10"
+            )}
+          >
+            Dashboard
+          </Link>
         </footer>
       </div>
     </div>

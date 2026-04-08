@@ -177,41 +177,45 @@ function TypewriterText({ text, highlight, slow, onComplete }: TypewriterTextPro
   )
 }
 
-// ─── Inline Action Card (non-clickable reference card) ────────────────────────
+// ─── Executed action chip (compact, single-line) ─────────────────────────────
+
+function ExecutedChip({ action }: { action: GameAction }): React.ReactElement {
+  const command = action.command ?? action.id
+  return (
+    <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-green-500/[0.04] border border-green-500/10">
+      <span className="font-mono text-[9px] text-green-600/60">✓</span>
+      <span className="font-mono text-[10px] text-zinc-600 truncate max-w-[180px]">{command}</span>
+    </span>
+  )
+}
+
+// ─── Inline Action Card (available/recommended — prominent) ──────────────────
 
 function InlineActionCard({ action }: { action: GameAction }): React.ReactElement {
   const command       = action.command ?? action.id
   const isRecommended = action.state === "recommended"
-  const isExecuted    = action.state === "executed"
 
   return (
     <div
       className={cn(
-        "rounded-md border px-3 py-2.5 transition-all duration-200",
-        isRecommended && "border-green-500/40 bg-green-500/[0.07] shadow-[0_0_12px_rgba(34,197,94,0.08)]",
-        !isRecommended && !isExecuted && "border-white/10 bg-white/[0.02] hover:border-white/15",
-        isExecuted && "border-white/[0.04] opacity-30"
+        "rounded-md border-l-2 px-3 py-2.5 transition-all duration-200",
+        isRecommended
+          ? "border-l-green-400 bg-green-500/[0.07] shadow-[0_0_20px_rgba(34,197,94,0.06)]"
+          : "border-l-green-500/40 bg-white/[0.02] hover:bg-green-500/[0.04] hover:border-l-green-400"
       )}
     >
       <div className="flex items-center justify-between gap-2 mb-1">
-        {/* Command name — prominent */}
-        <p className={cn(
-          "font-mono text-[12px] font-semibold leading-tight",
-          isExecuted ? "text-zinc-600 line-through" : "text-zinc-50"
-        )}>
-          {isExecuted && <span className="text-green-600/70 mr-1.5">✓</span>}
-          {!isExecuted && <span className={cn("mr-1.5", isRecommended ? "text-green-400" : "text-zinc-600")}>›</span>}
+        <p className="font-mono text-[12px] font-semibold text-zinc-50 leading-tight">
+          <span className={cn("mr-1.5", isRecommended ? "text-green-400" : "text-green-500/50")}>›</span>
           {command}
         </p>
-        {/* REC badge */}
         {isRecommended && (
           <span className="flex-shrink-0 font-mono text-[9px] tracking-widest text-green-400 bg-green-500/15 border border-green-500/30 px-1.5 py-0.5 rounded">
             REC
           </span>
         )}
       </div>
-      {/* Description */}
-      <p className="font-sans text-[11px] text-zinc-500 leading-relaxed pl-4">
+      <p className="font-sans text-[11px] text-zinc-400 leading-relaxed pl-4">
         {action.description}
       </p>
     </div>
@@ -399,22 +403,41 @@ export function IncidentChat() {
             ))}
 
             {/* Action cards — appear after lead message finishes */}
-            {cardsVisible && displayActions.length > 0 && (
-              <div className="mt-2 mb-4 animate-cards-in">
-                <div className="flex items-center gap-2 mb-2.5">
-                  <div className="h-px flex-1 bg-white/5" />
-                  <p className="font-mono text-[9px] text-zinc-500 tracking-[2px] uppercase">
-                    Próximos pasos
-                  </p>
-                  <div className="h-px flex-1 bg-white/5" />
+            {cardsVisible && displayActions.length > 0 && (() => {
+              const executed   = displayActions.filter((a) => a.state === "executed")
+              const actionable = displayActions.filter((a) => a.state === "available" || a.state === "recommended")
+
+              return (
+                <div className="mt-2 mb-4 animate-cards-in">
+                  {/* Executed actions — compact chips row */}
+                  {executed.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-3">
+                      {executed.map((action) => (
+                        <ExecutedChip key={action.id} action={action} />
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Available/recommended actions — prominent cards */}
+                  {actionable.length > 0 && (
+                    <>
+                      <div className="flex items-center gap-2 mb-2.5">
+                        <div className="h-px flex-1 bg-white/5" />
+                        <p className="font-mono text-[9px] text-zinc-500 tracking-[2px] uppercase">
+                          Próximos pasos
+                        </p>
+                        <div className="h-px flex-1 bg-white/5" />
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        {actionable.map((action) => (
+                          <InlineActionCard key={action.id} action={action} />
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
-                <div className="flex flex-col gap-2">
-                  {displayActions.map((action) => (
-                    <InlineActionCard key={action.id} action={action} />
-                  ))}
-                </div>
-              </div>
-            )}
+              )
+            })()}
           </>
         )}
       </div>
