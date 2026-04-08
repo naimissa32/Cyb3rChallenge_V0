@@ -67,7 +67,7 @@ const simNodeSchema = z.object({
   sublabel: z.string().nullable(),
   state: nodeStateSchema,
   icon: z.string(),
-  metadata: z.record(z.string()).nullable(),
+  metadata: z.array(z.object({ key: z.string(), value: z.string() })).nullable(),
 })
 
 const simEdgeSchema = z.object({
@@ -111,7 +111,19 @@ const attackerEventSchema = z.object({
   effects: z.array(effectSchema),
 })
 
-const actionEffectsSchema = z.record(z.string(), z.array(effectSchema))
+const actionEffectsSchema = z.object({
+  "assess-alert": z.array(effectSchema),
+  "collect-evidence": z.array(effectSchema),
+  "analyze-indicators": z.array(effectSchema),
+  "map-attack": z.array(effectSchema),
+  "assess-impact": z.array(effectSchema),
+  "contain-primary": z.array(effectSchema),
+  "contain-secondary": z.array(effectSchema),
+  "eradicate-root": z.array(effectSchema),
+  "verify-recover": z.array(effectSchema),
+  "document-findings": z.array(effectSchema),
+  "status": z.array(effectSchema),
+})
 
 const actionFeedbackEntrySchema = z.object({
   correctFeedback: z.string(),
@@ -144,7 +156,12 @@ export const scenarioSchema = z.object({
   actionEffects: actionEffectsSchema,
   // Gameplay enhancement fields
   optimalSequence: z.array(actionIdSchema).nullable(),
-  actionFeedback: z.record(z.string(), actionFeedbackEntrySchema).nullable(),
+  actionFeedback: z.array(z.object({
+    actionId: z.string(),
+    correctFeedback: z.string(),
+    prematureFeedback: z.string(),
+    skillTested: z.string(),
+  })).nullable(),
 })
 
 /** Inferred type from the Zod schema */
@@ -162,7 +179,27 @@ export type ScenarioRaw = z.infer<typeof scenarioSchema>
  * 3. Game-over injection (ensure success condition exists)
  */
 export function normalizeAndPatchScenario(raw: ScenarioRaw): Scenario {
-  const scenario = raw as Scenario
+  // Convert LLM-friendly formats to internal types:
+  // 1. metadata: array of {key,value} → Record<string, string>
+  const nodes = raw.nodes.map((n) => ({
+    ...n,
+    metadata: n.metadata
+      ? Object.fromEntries(n.metadata.map((m) => [m.key, m.value]))
+      : null,
+  }))
+
+  // 2. actionEffects: explicit object is structurally compatible with Record<ActionId, Effect[]>
+  // 3. actionFeedback: array of entries → Record<ActionId, entry>
+  const actionFeedback = raw.actionFeedback
+    ? Object.fromEntries(
+        raw.actionFeedback.map((f) => [
+          f.actionId,
+          { correctFeedback: f.correctFeedback, prematureFeedback: f.prematureFeedback, skillTested: f.skillTested },
+        ])
+      )
+    : undefined
+
+  const scenario = { ...raw, nodes, actionFeedback } as unknown as Scenario
   const normalized = normalizeForProgressiveReveal(scenario)
   return patchUnlockChain(patchGameOver(normalized))
 }
