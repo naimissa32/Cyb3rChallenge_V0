@@ -1,31 +1,21 @@
 /**
  * Scenario Parser
  *
- * Zod schemas for scenario validation + post-generation normalization.
- * With Vercel AI SDK, JSON extraction is no longer needed — `generateObject`
- * handles structured output via tool_use (Anthropic) or json_schema (OpenAI).
- *
- * IMPORTANT — Provider schema constraints:
- * - Anthropic tool_use: max 16 parameters with union types (nullable/anyOf)
- * - Anthropic tool_use: minItems only supports 0 or 1
- * - Anthropic tool_use: additionalProperties must be false (no z.record())
- * - OpenAI strict mode: all properties must be required, no additionalProperties
- *
- * Strategy: ZERO nullable fields, ZERO discriminatedUnion. Use empty strings,
- * empty arrays, and zeros for "not applicable" values. Convert to internal
- * types (with null/undefined) in normalizeAndPatchScenario.
+ * Parses and validates LLM JSON responses into a Scenario object.
+ * Supports dynamic ActionIds — no hardcoded action chains.
  */
 
 import { z } from "zod"
-import type { Scenario, ActionId, Effect, ChatMessage } from "@/types/simulation"
+import type { Scenario, ActionId, Effect } from "@/types/simulation"
+import { logger, LogCategory } from "@/lib/utils/logger"
 
-// ─── Zod Schemas (exported for use by generateObject) ────────────────────────
+// ─── Zod Schemas ──────────────────────────────────────────────────────────────
 
-export const nodekindSchema = z.enum(["attacker", "identity", "compute", "role", "data", "unknown"])
-export const nodeStateSchema = z.enum(["hidden", "unknown", "suspicious", "compromised", "contained", "safe"])
-export const edgeKindSchema = z.enum(["credential-leak", "assume-role", "lateral-movement", "trust-exploit", "api-call"])
-export const edgeStateSchema = z.enum(["hidden", "discovered", "active", "blocked"])
-export const actionIdSchema = z.enum([
+const nodekindSchema = z.enum(["attacker", "identity", "compute", "role", "data", "unknown"])
+const nodeStateSchema = z.enum(["hidden", "unknown", "suspicious", "compromised", "contained", "safe"])
+const edgeKindSchema = z.enum(["credential-leak", "assume-role", "lateral-movement", "trust-exploit", "api-call"])
+const edgeStateSchema = z.enum(["hidden", "discovered", "active", "blocked"])
+const actionIdSchema = z.enum([
   "assess-alert",
   "collect-evidence",
   "analyze-indicators",
@@ -43,296 +33,177 @@ const stageIdSchema = z.enum(["alert", "investigation", "discovery", "containmen
 const artifactKindSchema = z.enum(["cloudtrail", "trust-policy", "timeline", "terminal-output"])
 const chatRoleSchema = z.enum(["security-lead", "iam-team", "cloud-ops", "threat-intel"])
 
-const effectTypeSchema = z.enum([
-  "node-state", "edge-state", "score", "threat", "chat",
-  "unlock-action", "lock-action", "recommend-action",
-  "unlock-artifact", "advance-stage", "game-over",
-])
-
 const terminalEntrySchema = z.object({
   kind: z.enum(["command", "output", "warn", "error", "system", "blank", "highlight"]),
   text: z.string(),
 })
 
-// Chat message — no nullable fields (use empty string / empty array)
 const chatMessageSchema = z.object({
   role: chatRoleSchema,
-  roleLabel: z.string(),        // empty string if not applicable
-  text: z.string(),
-  timestamp: z.string(),
-  highlight: z.array(z.string()), // empty array if none
+  roleLabel: z.string().nullish(),
+  text: z.string().min(1),
+  timestamp: z.string().min(1),
+  highlight: z.array(z.string()).nullish(),
 })
 
-// Effect — FLAT object instead of discriminatedUnion to avoid anyOf explosion.
-// All fields present; unused fields get empty string / 0 / empty array.
-// Converted to the internal discriminated Effect type in normalizeAndPatchScenario.
-const effectSchema = z.object({
-  type: effectTypeSchema,
-  nodeId: z.string(),           // for node-state
-  edgeId: z.string(),           // for edge-state
-  state: z.string(),            // for node-state / edge-state (enum value as string)
-  delta: z.number(),            // for score / threat
-  actionId: z.string(),         // for unlock-action / lock-action / recommend-action
-  artifactId: z.string(),       // for unlock-artifact
-  reason: z.string(),           // for game-over
-  // Inlined chat message fields (for type === "chat")
-  chatRole: z.string(),         // ChatRole value
-  chatRoleLabel: z.string(),
-  chatText: z.string(),
-  chatTimestamp: z.string(),
-  chatHighlight: z.array(z.string()),
-})
+const effectSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("node-state"), nodeId: z.string().min(1), state: nodeStateSchema }),
+  z.object({ type: z.literal("edge-state"), edgeId: z.string().min(1), state: edgeStateSchema }),
+  z.object({ type: z.literal("score"), delta: z.number() }),
+  z.object({ type: z.literal("threat"), delta: z.number() }),
+  z.object({ type: z.literal("chat"), message: chatMessageSchema }),
+  z.object({ type: z.literal("unlock-action"), actionId: actionIdSchema }),
+  z.object({ type: z.literal("lock-action"), actionId: actionIdSchema }),
+  z.object({ type: z.literal("recommend-action"), actionId: actionIdSchema }),
+  z.object({ type: z.literal("unlock-artifact"), artifactId: z.string().min(1) }),
+  z.object({ type: z.literal("advance-stage") }),
+  z.object({ type: z.literal("game-over"), reason: z.string().min(1) }),
+])
 
 const simNodeSchema = z.object({
-  id: z.string(),
+  id: z.string().min(1),
   kind: nodekindSchema,
-  label: z.string(),
-  sublabel: z.string(),         // empty string if none
+  label: z.string().min(1),
+  sublabel: z.string().nullish(),
   state: nodeStateSchema,
-  icon: z.string(),
-  metadata: z.array(z.object({ key: z.string(), value: z.string() })), // empty array if none
+  icon: z.string().min(1),
+  metadata: z.record(z.coerce.string()).nullish(),
 })
 
 const simEdgeSchema = z.object({
-  id: z.string(),
-  source: z.string(),
-  target: z.string(),
+  id: z.string().min(1),
+  source: z.string().min(1),
+  target: z.string().min(1),
   kind: edgeKindSchema,
-  label: z.string(),            // empty string if none
+  label: z.string().nullish(),
   state: edgeStateSchema,
 })
 
 const gameActionSchema = z.object({
   id: actionIdSchema,
-  label: z.string(),
-  description: z.string(),
-  command: z.string(),
-  terminalOutput: z.array(terminalEntrySchema),
-  targetNodeId: z.string(),     // empty string if none
+  label: z.string().min(1),
+  description: z.string().min(1),
+  command: z.string().min(1),
+  terminalOutput: z.array(terminalEntrySchema).default([]),
+  targetNodeId: z.string().nullish(),
   state: actionStateSchema,
 })
 
 const artifactSchema = z.object({
-  id: z.string(),
+  id: z.string().min(1),
   kind: artifactKindSchema,
-  title: z.string(),
-  content: z.string(),
+  title: z.string().min(1),
+  content: z.string().min(1),
   visibleOnStart: z.boolean(),
 })
 
 const stageSchema = z.object({
   id: stageIdSchema,
-  label: z.string(),
-  objective: z.string(),
-  durationSeconds: z.number(),
+  label: z.string().min(1),
+  objective: z.string().min(1),
+  durationSeconds: z.number().int().min(0),
 })
 
 const attackerEventSchema = z.object({
-  id: z.string(),
-  triggerAfterSeconds: z.number(),
-  triggerIfStageIs: z.string(), // StageId value or empty string for "no condition"
-  effects: z.array(effectSchema),
+  id: z.string().min(1),
+  triggerAfterSeconds: z.number().int().min(0),
+  triggerIfStageIs: stageIdSchema.nullish(),
+  effects: z.array(effectSchema).min(1),
 })
 
-const actionEffectsSchema = z.object({
-  "assess-alert": z.array(effectSchema),
-  "collect-evidence": z.array(effectSchema),
-  "analyze-indicators": z.array(effectSchema),
-  "map-attack": z.array(effectSchema),
-  "assess-impact": z.array(effectSchema),
-  "contain-primary": z.array(effectSchema),
-  "contain-secondary": z.array(effectSchema),
-  "eradicate-root": z.array(effectSchema),
-  "verify-recover": z.array(effectSchema),
-  "document-findings": z.array(effectSchema),
-  "status": z.array(effectSchema),
+const actionEffectsSchema = z.record(actionIdSchema, z.array(effectSchema))
+
+const actionFeedbackEntrySchema = z.object({
+  correctFeedback: z.string().min(1),
+  prematureFeedback: z.string().min(1),
+  skillTested: z.string().min(1),
 })
 
-/**
- * Main Zod schema for scenario validation.
- * Used by `generateObject()` in the AI SDK to force structured output.
- *
- * ZERO nullable fields, ZERO unions — fully compatible with Anthropic tool_use
- * and OpenAI strict JSON Schema mode.
- */
-export const scenarioSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  subtitle: z.string(),
-  narrative: z.string(),
+const scenarioSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1).max(100),
+  subtitle: z.string().min(1),
+  narrative: z.string().min(50),
   difficulty: z.enum(["easy", "medium", "hard"]),
-  category: z.string(),
-  estimatedMinutes: z.string(),
-  scope: z.string(),              // empty string if not applicable
-  criticalNodeId: z.string(),     // empty string if not applicable
-  objectives: z.array(z.string()),
-  stages: z.array(stageSchema),
-  nodes: z.array(simNodeSchema),
-  edges: z.array(simEdgeSchema),
-  actions: z.array(gameActionSchema),
-  artifacts: z.array(artifactSchema),
-  attackerEvents: z.array(attackerEventSchema),
-  initialChat: z.array(chatMessageSchema),
+  category: z.string().min(1),
+  estimatedMinutes: z.string().min(1),
+  scope: z.string().nullish(),
+  criticalNodeId: z.string().nullish(),
+  objectives: z.array(z.string().min(1)).min(1),
+  stages: z.array(stageSchema).min(5).max(5),
+  nodes: z.array(simNodeSchema).min(2),
+  edges: z.array(simEdgeSchema).min(1),
+  actions: z.array(gameActionSchema).min(1),
+  artifacts: z.array(artifactSchema).min(1),
+  attackerEvents: z.array(attackerEventSchema).min(1),
+  initialChat: z.array(chatMessageSchema).min(1),
   actionEffects: actionEffectsSchema,
-  // Gameplay enhancement fields — empty array/string means "not provided"
-  optimalSequence: z.array(actionIdSchema),
-  actionFeedback: z.array(z.object({
-    actionId: z.string(),
-    correctFeedback: z.string(),
-    prematureFeedback: z.string(),
-    skillTested: z.string(),
-  })),
+  // Gameplay enhancement fields (optional)
+  optimalSequence: z.array(actionIdSchema).nullish(),
+  actionFeedback: z.record(actionIdSchema, actionFeedbackEntrySchema).nullish(),
 })
-
-/** Inferred type from the Zod schema */
-export type ScenarioRaw = z.infer<typeof scenarioSchema>
-
-// ─── Flat effect → internal Effect conversion ─────────────────────────────────
-
-type FlatEffect = z.infer<typeof effectSchema>
-
-function convertFlatEffect(flat: FlatEffect): Effect {
-  switch (flat.type) {
-    case "node-state":
-      return { type: "node-state", nodeId: flat.nodeId, state: flat.state as Effect & { type: "node-state" } extends { state: infer S } ? S : never }
-    case "edge-state":
-      return { type: "edge-state", edgeId: flat.edgeId, state: flat.state as Effect & { type: "edge-state" } extends { state: infer S } ? S : never }
-    case "score":
-      return { type: "score", delta: flat.delta }
-    case "threat":
-      return { type: "threat", delta: flat.delta }
-    case "chat":
-      return {
-        type: "chat",
-        message: {
-          role: flat.chatRole as Omit<ChatMessage, "id">["role"],
-          roleLabel: flat.chatRoleLabel || undefined,
-          text: flat.chatText,
-          timestamp: flat.chatTimestamp,
-          highlight: flat.chatHighlight.length > 0 ? flat.chatHighlight : undefined,
-        },
-      }
-    case "unlock-action":
-      return { type: "unlock-action", actionId: flat.actionId as ActionId }
-    case "lock-action":
-      return { type: "lock-action", actionId: flat.actionId as ActionId }
-    case "recommend-action":
-      return { type: "recommend-action", actionId: flat.actionId as ActionId }
-    case "unlock-artifact":
-      return { type: "unlock-artifact", artifactId: flat.artifactId }
-    case "advance-stage":
-      return { type: "advance-stage" }
-    case "game-over":
-      return { type: "game-over", reason: flat.reason }
-    default:
-      return { type: "game-over", reason: "unknown-effect" }
-  }
-}
-
-function convertEffectsArray(flats: FlatEffect[]): Effect[] {
-  return flats.map(convertFlatEffect)
-}
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /**
- * Normalize and patch a validated scenario object.
- * Called after `generateObject` returns the raw structured output.
- *
- * Converts LLM-friendly flat schemas (no nullable, no unions) to the internal
- * Scenario type (with discriminated unions, optional fields, Record types).
+ * Parse and validate raw LLM JSON response into a Scenario.
+ * Throws if the response is malformed or fails validation.
  */
-export function normalizeAndPatchScenario(raw: ScenarioRaw): Scenario {
-  // 1. Convert nodes: metadata array → Record, empty string → undefined
-  const nodes = raw.nodes.map((n) => ({
-    id: n.id,
-    kind: n.kind,
-    label: n.label,
-    sublabel: n.sublabel || undefined,
-    state: n.state,
-    icon: n.icon,
-    metadata: n.metadata.length > 0
-      ? Object.fromEntries(n.metadata.map((m) => [m.key, m.value]))
-      : undefined,
-  }))
+export async function parseScenarioResponse(response: string): Promise<Scenario> {
+  // Diagnostic logging — helps debug LLM output issues
+  logger.info(LogCategory.LLM, "parse_scenario", "Parsing LLM response", {
+    data: {
+      responseLength: response.length,
+      startsWithBrace: response.trimStart().startsWith("{"),
+      first200: response.substring(0, 200),
+      last200: response.substring(Math.max(0, response.length - 200)),
+    },
+  })
 
-  // 2. Convert edges: empty string → undefined
-  const edges = raw.edges.map((e) => ({
-    ...e,
-    label: e.label || undefined,
-  }))
+  const jsonString = extractJSON(response)
 
-  // 3. Convert actions: empty string → undefined
-  const actions = raw.actions.map((a) => ({
-    ...a,
-    targetNodeId: a.targetNodeId || undefined,
-  }))
+  logger.debug(LogCategory.LLM, "parse_scenario", "JSON extracted", {
+    data: {
+      extractedLength: jsonString.length,
+      first100: jsonString.substring(0, 100),
+      last100: jsonString.substring(Math.max(0, jsonString.length - 100)),
+    },
+  })
 
-  // 4. Convert initialChat: flat → internal ChatMessage (without id)
-  const initialChat = raw.initialChat.map((m) => ({
-    role: m.role,
-    roleLabel: m.roleLabel || undefined,
-    text: m.text,
-    timestamp: m.timestamp,
-    highlight: m.highlight.length > 0 ? m.highlight : undefined,
-  }))
-
-  // 5. Convert actionEffects: flat effects → discriminated union Effects
-  const actionEffects: Partial<Record<ActionId, Effect[]>> = {}
-  for (const [key, flatEffects] of Object.entries(raw.actionEffects)) {
-    actionEffects[key as ActionId] = convertEffectsArray(flatEffects)
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(jsonString)
+  } catch (jsonError) {
+    const errorMsg = jsonError instanceof Error ? jsonError.message : String(jsonError)
+    logger.error(LogCategory.LLM, "parse_scenario", "JSON.parse failed after extraction", {
+      error: new Error(errorMsg),
+      data: {
+        responseLength: response.length,
+        extractedLength: jsonString.length,
+        jsonErrorMessage: errorMsg,
+        // Log a window around where the error likely is
+        extractedLast300: jsonString.substring(Math.max(0, jsonString.length - 300)),
+      },
+    })
+    throw new Error(`LLM response is not valid JSON: ${errorMsg}`)
   }
 
-  // 6. Convert attackerEvents: flat effects + empty string triggerIfStageIs → undefined
-  const attackerEvents = raw.attackerEvents.map((e) => ({
-    id: e.id,
-    triggerAfterSeconds: e.triggerAfterSeconds,
-    triggerIfStageIs: (e.triggerIfStageIs || undefined) as import("@/types/simulation").StageId | undefined,
-    effects: convertEffectsArray(e.effects),
-  }))
-
-  // 7. Convert actionFeedback: array → Record
-  const actionFeedback = raw.actionFeedback.length > 0
-    ? Object.fromEntries(
-        raw.actionFeedback.map((f) => [
-          f.actionId,
-          { correctFeedback: f.correctFeedback, prematureFeedback: f.prematureFeedback, skillTested: f.skillTested },
-        ])
-      )
-    : undefined
-
-  // 8. Convert optional strings
-  const optimalSequence = raw.optimalSequence.length > 0 ? raw.optimalSequence : undefined
-
-  const scenario: Scenario = {
-    id: raw.id,
-    title: raw.title,
-    subtitle: raw.subtitle,
-    narrative: raw.narrative,
-    difficulty: raw.difficulty,
-    category: raw.category,
-    estimatedMinutes: raw.estimatedMinutes,
-    objectives: raw.objectives,
-    stages: raw.stages,
-    nodes,
-    edges,
-    actions,
-    artifacts: raw.artifacts,
-    attackerEvents,
-    initialChat,
-    actionEffects,
-    scope: raw.scope || undefined,
-    criticalNodeId: raw.criticalNodeId || undefined,
-    optimalSequence,
-    actionFeedback,
+  const result = scenarioSchema.safeParse(parsed)
+  if (!result.success) {
+    const issues = result.error.issues
+      .slice(0, 5)
+      .map((i) => `${i.path.join(".")}: ${i.message}`)
+      .join("; ")
+    throw new Error(`Scenario validation failed: ${issues}`)
   }
 
-  const normalized = normalizeForProgressiveReveal(scenario)
-  return patchUnlockChain(patchGameOver(normalized))
+  const normalized = normalizeForProgressiveReveal(result.data as Scenario)
+  const patched = patchUnlockChain(patchGameOver(normalized))
+  return patched
 }
 
 /**
- * Generate a retry prompt when scenario generation fails.
+ * Generate a retry prompt when scenario parsing fails.
  */
 export function generateScenarioRetryPrompt(error: string): string {
   return `The previous response had validation errors: ${error}
@@ -345,10 +216,9 @@ Please regenerate the scenario ensuring:
 5. "actionEffects" has an entry for every ActionId
 6. All nodeId and edgeId values inside actionEffects match the ids defined in "nodes" and "edges"
 7. All enum values match the allowed values exactly (no typos)
-8. Progressive revelation: nodes start "hidden" (entry point: "unknown"), edges start "hidden", max 2 actions "available"
-9. document-findings must include { "type": "game-over", "reason": "success" }
-10. For unused fields in effects, use empty string "" or 0 — NEVER null or undefined
-11. For chat-type effects, fill chatRole, chatText, chatTimestamp; other effects use "" for chat fields`
+8. The response is a single valid JSON object with no markdown or extra text
+9. Progressive revelation: nodes start "hidden" (entry point: "unknown"), edges start "hidden", max 2 actions "available"
+10. document-findings must include { "type": "game-over", "reason": "success" }`
 }
 
 // ─── Progressive Revelation Normalization ────────────────────────────────────
@@ -423,6 +293,9 @@ function normalizeForProgressiveReveal(scenario: Scenario): Scenario {
 
 // ─── Gameplay correctness patches ────────────────────────────────────────────
 
+/**
+ * Standard unlock predecessors for the generic IR action chain.
+ */
 const STANDARD_UNLOCKERS: Partial<Record<ActionId, ActionId[]>> = {
   "collect-evidence":    ["assess-alert"],
   "analyze-indicators":  ["assess-alert", "collect-evidence"],
@@ -502,6 +375,10 @@ function patchUnlockChain(scenario: Scenario): Scenario {
   return { ...scenario, actionEffects: patchedEffects as Scenario["actionEffects"] }
 }
 
+/**
+ * Ensure the scenario has at least one game-over: success condition.
+ * Injects into document-findings if missing.
+ */
 function patchGameOver(scenario: Scenario): Scenario {
   const hasSuccessGameOver = Object.values(scenario.actionEffects).some((effects) =>
     effects.some((e) => e.type === "game-over" && e.reason === "success")
@@ -509,6 +386,7 @@ function patchGameOver(scenario: Scenario): Scenario {
 
   if (hasSuccessGameOver) return scenario
 
+  // Inject into document-findings (final action in the generic chain)
   const target: ActionId = "document-findings"
   const existing: Effect[] = [...(scenario.actionEffects[target] ?? [])]
   const patchedEffects = {
@@ -517,4 +395,151 @@ function patchGameOver(scenario: Scenario): Scenario {
   }
 
   return { ...scenario, actionEffects: patchedEffects }
+}
+
+// ─── Private helpers ──────────────────────────────────────────────────────────
+
+/**
+ * Extract and repair JSON from an LLM response.
+ *
+ * Strategy:
+ * 1. Strip markdown fences and surrounding prose
+ * 2. Try JSON.parse directly (fast path)
+ * 3. Find the outermost balanced `{…}` via brace counting (handles prose around JSON)
+ * 4. If no balanced object found (truncated), repair by closing open structures
+ */
+function extractJSON(response: string): string {
+  let cleaned = response.trim()
+
+  // Strip markdown code fences (```json … ``` or ``` … ```)
+  cleaned = cleaned.replace(/^```(?:json)?\s*/i, "")
+  cleaned = cleaned.replace(/\s*```\s*$/, "")
+  cleaned = cleaned.trim()
+
+  // Fast path: already valid JSON
+  try {
+    JSON.parse(cleaned)
+    return cleaned
+  } catch {
+    // continue to extraction
+  }
+
+  // Find the outermost `{…}` by scanning for the first `{` and tracking depth
+  const startIdx = cleaned.indexOf("{")
+  if (startIdx === -1) {
+    return cleaned // no JSON object at all — will fail at caller
+  }
+
+  let depth = 0
+  let inString = false
+  let escaped = false
+  let endIdx = -1
+
+  for (let i = startIdx; i < cleaned.length; i++) {
+    const char = cleaned[i]
+
+    if (escaped) { escaped = false; continue }
+    if (char === "\\") { escaped = true; continue }
+    if (char === '"') { inString = !inString; continue }
+    if (inString) continue
+
+    if (char === "{") depth++
+    else if (char === "}") {
+      depth--
+      if (depth === 0) {
+        endIdx = i
+        break
+      }
+    }
+  }
+
+  // Found a balanced object — extract it
+  if (endIdx !== -1) {
+    const candidate = cleaned.slice(startIdx, endIdx + 1)
+    try {
+      JSON.parse(candidate)
+      return candidate
+    } catch {
+      // Balanced braces but invalid JSON (e.g., trailing commas, bad escapes)
+      // Try repairing common issues
+      return repairJSON(candidate)
+    }
+  }
+
+  // No balanced object — truncated response. Repair it.
+  return repairTruncatedJSON(cleaned.slice(startIdx))
+}
+
+/**
+ * Repair common JSON issues that don't involve truncation:
+ * - Trailing commas before } or ]
+ * - Single-quoted strings
+ */
+function repairJSON(json: string): string {
+  let fixed = json
+  // Remove trailing commas before closing brackets/braces (outside strings)
+  fixed = fixed.replace(/,\s*([}\]])/g, "$1")
+  return fixed
+}
+
+/**
+ * Repair truncated JSON by:
+ * 1. Trimming partial tokens (incomplete strings, dangling commas/colons)
+ * 2. Closing all open brackets and braces
+ */
+function repairTruncatedJSON(truncated: string): string {
+  let result = truncated
+
+  // Track open structures
+  let braces = 0
+  let brackets = 0
+  let inString = false
+  let escaped = false
+
+  for (const char of result) {
+    if (escaped) { escaped = false; continue }
+    if (char === "\\") { escaped = true; continue }
+    if (char === '"') { inString = !inString; continue }
+    if (inString) continue
+
+    if (char === "{") braces++
+    else if (char === "}") braces--
+    else if (char === "[") brackets++
+    else if (char === "]") brackets--
+  }
+
+  // If we're inside an unclosed string, close it
+  if (inString) {
+    result += '"'
+  }
+
+  // Trim trailing partial content: dangling commas, colons, incomplete key-value pairs
+  // Work backwards from the end to find a clean cut point
+  result = result.replace(/,\s*$/, "")
+  result = result.replace(/:\s*$/, ': null')
+  result = result.replace(/,\s*"[^"]*$/, "")  // Remove incomplete key after comma
+
+  // Recount after trimming (the trim may have changed counts)
+  braces = 0
+  brackets = 0
+  inString = false
+  escaped = false
+
+  for (const char of result) {
+    if (escaped) { escaped = false; continue }
+    if (char === "\\") { escaped = true; continue }
+    if (char === '"') { inString = !inString; continue }
+    if (inString) continue
+
+    if (char === "{") braces++
+    else if (char === "}") braces--
+    else if (char === "[") brackets++
+    else if (char === "]") brackets--
+  }
+
+  // Close unclosed brackets then braces (inner-to-outer)
+  while (brackets > 0) { result += "]"; brackets-- }
+  while (braces > 0) { result += "}"; braces-- }
+
+  return result
 }

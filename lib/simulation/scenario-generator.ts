@@ -1,48 +1,22 @@
 /**
- * Scenario Generator V2
+ * Scenario Generator
  *
- * Uses Vercel AI SDK's `generateObject()` for structured output.
- * No more JSON extraction or manual parsing — the SDK forces valid JSON
- * via tool_use (Anthropic) or json_schema (OpenAI).
- *
- * Pipeline: prompt building → generateObject → normalize + patch → quality check
+ * Orchestrates the full pipeline: prompt building → LLM call → parsing.
+ * Follows the same pattern as lib/services/ai-llm-specialist.ts.
  */
 
-import { generateObject } from "ai"
-import { createAnthropic } from "@ai-sdk/anthropic"
-// import { createOpenAI } from "@ai-sdk/openai"  // OpenAI disabled — quota exceeded
 import type { CompleteResearchResult } from "@/types/research"
 import type { ScenarioGenerationInput, Scenario, SkillProfile } from "@/types/simulation"
 import { buildScenarioPrompt } from "@/lib/simulation/scenario-prompt-builder"
-import { scenarioSchema, normalizeAndPatchScenario, generateScenarioRetryPrompt } from "@/lib/simulation/scenario-parser"
+import { parseScenarioResponse, generateScenarioRetryPrompt } from "@/lib/simulation/scenario-parser"
 import { validateScenarioQuality } from "@/lib/simulation/scenario-quality-validator"
+import { generateChallengeWithOpenAI, isOpenAIConfigured } from "@/lib/llm/openai-client"
+import { generateChallengeWithAnthropic, isAnthropicConfigured } from "@/lib/llm/anthropic-client"
 import { logger, LogCategory } from "@/lib/utils/logger"
 
-// ─── Provider setup ──────────────────────────────────────────────────────────
-
-function getAnthropicKey(): string | undefined {
-  return process.env.ANTHROPIC_API_KEY_2 || process.env.ANTHROPIC_API_KEY
-}
-
-function isAnthropicAvailable(): boolean {
-  const key = getAnthropicKey()
-  return !!key && key.startsWith("sk-ant-")
-}
-
-// function isOpenAIAvailable(): boolean {
-//   return !!process.env.OPENAI_API_KEY
-// }
-
-// ─── Constants ───────────────────────────────────────────────────────────────
-
+// Scenarios target ~8K tokens of JSON output. Budget 12K to handle adaptive
+// difficulty sections and complex scenarios without truncation.
 const SCENARIO_MAX_TOKENS = 12000
-
-// Models
-const HAIKU_MODEL = "claude-haiku-4-5-20251001"
-const SONNET_MODEL = "claude-sonnet-4-5-20250929"
-// const OPENAI_MODEL = "gpt-4o"  // OpenAI disabled
-
-// ─── Public types ────────────────────────────────────────────────────────────
 
 export interface ScenarioGenerationResult {
   success: boolean
@@ -58,13 +32,13 @@ export interface GenerateScenarioOptions {
   userProfiles?: SkillProfile[]
 }
 
-// ─── Main generator ──────────────────────────────────────────────────────────
-
 /**
  * Generate a simulation scenario from threat intelligence + user input.
  *
- * Uses Vercel AI SDK `generateObject()` for guaranteed structured output.
- * Fallback: primary provider → retry with Sonnet → fallback provider.
+ * @param input - User-provided topic, platform, difficulty, and category
+ * @param research - Complete research result from the research agent
+ * @param options - Provider preference and adaptive difficulty data
+ * @returns Generation result with scenario or error
  */
 export async function generateScenario(
   input: ScenarioGenerationInput,
@@ -74,7 +48,7 @@ export async function generateScenario(
   const { preferredProvider = "auto", userProfiles } = options
   const startTime = Date.now()
 
-  logger.info(LogCategory.LLM, "generate_scenario", "Starting scenario generation (v2 — AI SDK)", {
+  logger.info(LogCategory.LLM, "generate_scenario", "Starting scenario generation", {
     data: {
       topic: input.topic,
       role: input.role,
@@ -86,7 +60,7 @@ export async function generateScenario(
   })
 
   try {
-    // Step 1: Validate research
+    // Step 1: Build prompt (with adaptive difficulty if user has history)
     const validated = research.validated
     if (!validated) {
       return {
@@ -95,13 +69,13 @@ export async function generateScenario(
       }
     }
 
-    // Step 2: Build prompt
     const prompt = buildScenarioPrompt(input, validated, { userProfiles })
+
     logger.info(LogCategory.LLM, "build_scenario_prompt", "Scenario prompt built", {
       data: { promptLength: prompt.length },
     })
 
-    // Step 3: Determine provider order
+    // Step 2: Determine provider
     const provider = resolveProvider(preferredProvider)
     if (!provider) {
       return {
@@ -110,32 +84,79 @@ export async function generateScenario(
       }
     }
 
-    // Step 4: Generate structured object — Haiku → Sonnet fallback
-    let raw: typeof scenarioSchema._type
-    const usedProvider: "anthropic" = "anthropic"
+    // Step 3: Call LLM with fallback
+    let rawResponse: string
+    let usedProvider: "openai" | "anthropic"
 
     try {
-      const result = await callGenerateObject(provider, prompt)
-      raw = result.object
+      rawResponse = await callProvider(provider, prompt)
+      usedProvider = provider
     } catch (primaryError) {
       const primaryMessage = primaryError instanceof Error ? primaryError.message : String(primaryError)
-      logger.warn(LogCategory.LLM, "generate_scenario", "Haiku failed, retrying with Sonnet", {
+      logger.warn(LogCategory.LLM, "generate_scenario", "Primary provider failed, trying fallback", {
         data: { provider, error: primaryMessage },
       })
 
-      const retryPrompt = `${prompt}\n\n${generateScenarioRetryPrompt(primaryMessage)}`
-      const result = await callGenerateObject("anthropic-sonnet", retryPrompt)
-      raw = result.object
+      const fallback = provider === "openai" ? "anthropic" : "openai"
+      const fallbackAvailable = fallback === "openai" ? isOpenAIConfigured() : isAnthropicConfigured()
+
+      if (!fallbackAvailable) {
+        throw new Error(`Provider ${provider} failed and no fallback is configured. Error: ${primaryMessage}`)
+      }
+
+      rawResponse = await callProvider(fallback, prompt)
+      usedProvider = fallback
     }
 
-    logger.info(LogCategory.LLM, "generate_scenario", "Structured object generated", {
-      data: { provider: usedProvider, title: raw.title, nodeCount: raw.nodes.length },
+    logger.info(LogCategory.LLM, "generate_scenario", "LLM call completed", {
+      data: { provider: usedProvider, responseLength: rawResponse.length },
     })
 
-    // Step 5: Normalize and patch
-    const scenario = normalizeAndPatchScenario(raw)
+    // Step 4: Parse and validate
+    let scenario: Scenario
+    try {
+      scenario = await parseScenarioResponse(rawResponse)
+    } catch (parseError) {
+      const parseMessage = parseError instanceof Error ? parseError.message : String(parseError)
 
-    // Step 6: Quality validation
+      logger.warn(LogCategory.LLM, "generate_scenario", "Scenario parse failed", {
+        data: {
+          error: parseMessage,
+          responseLength: rawResponse.length,
+          responseFirst300: rawResponse.substring(0, 300),
+          responseLast300: rawResponse.substring(Math.max(0, rawResponse.length - 300)),
+          startsWithBrace: rawResponse.trimStart().startsWith("{"),
+        },
+      })
+
+      // Don't retry if the output was clearly too large — same limit will truncate again
+      if (parseMessage.includes("not valid JSON") && rawResponse.length > SCENARIO_MAX_TOKENS * 4) {
+        throw new Error(`Scenario JSON was truncated (${rawResponse.length} chars). Try a simpler topic.`)
+      }
+
+      const retryHint = generateScenarioRetryPrompt(parseMessage)
+
+      logger.info(LogCategory.LLM, "generate_scenario", "Retrying with Sonnet", {
+        data: { retryHint: retryHint.substring(0, 200) },
+      })
+
+      // Retry with Sonnet (more capable at structured JSON) and corrective instructions
+      // Use higher token limit for retry to avoid truncation
+      const RETRY_MAX_TOKENS = 14000
+      const retryPrompt = `${prompt}\n\n${retryHint}`
+      const SONNET_MODEL = "claude-sonnet-4-5-20250929"
+      const retryResponse = usedProvider === "anthropic"
+        ? await generateChallengeWithAnthropic(
+            retryPrompt,
+            `Generate the complete scenario JSON. CRITICAL: Output ONLY a single valid JSON object. No markdown, no explanation, no text before or after the JSON. Do not truncate.`,
+            RETRY_MAX_TOKENS,
+            SONNET_MODEL
+          )
+        : await callProvider(usedProvider, retryPrompt)
+      scenario = await parseScenarioResponse(retryResponse)
+    }
+
+    // Step 5: Quality validation — errors are fatal, warnings are logged
     const qualityIssues = validateScenarioQuality(scenario)
     const errors = qualityIssues.filter((i) => i.level === "error")
     const warnings = qualityIssues.filter((i) => i.level === "warning")
@@ -182,63 +203,46 @@ export async function generateScenario(
 
 // ─── Private helpers ──────────────────────────────────────────────────────────
 
-type ProviderKey = "anthropic" | "anthropic-sonnet"
+function resolveProvider(preferred: "openai" | "anthropic" | "auto"): "openai" | "anthropic" | null {
+  // Anthropic first — Haiku is 5-10x faster than OpenAI for structured JSON generation
+  if (preferred === "auto") {
+    if (isAnthropicConfigured()) return "anthropic"
+    if (isOpenAIConfigured()) return "openai"
+    return null
+  }
 
-function resolveProvider(preferred: "openai" | "anthropic" | "auto"): ProviderKey | null {
-  // OpenAI fallback disabled — quota exceeded and strict JSON Schema
-  // incompatibilities with z.record()/z.discriminatedUnion(). Use Anthropic only.
-  if (isAnthropicAvailable()) return "anthropic"
+  if (preferred === "openai") {
+    if (isOpenAIConfigured()) return "openai"
+    if (isAnthropicConfigured()) return "anthropic"
+    return null
+  }
+
+  if (preferred === "anthropic") {
+    if (isAnthropicConfigured()) return "anthropic"
+    if (isOpenAIConfigured()) return "openai"
+    return null
+  }
+
   return null
 }
 
-function getModel(providerKey: ProviderKey) {
-  switch (providerKey) {
-    case "anthropic": {
-      const provider = createAnthropic({ apiKey: getAnthropicKey() })
-      return provider(HAIKU_MODEL)
-    }
-    case "anthropic-sonnet": {
-      const provider = createAnthropic({ apiKey: getAnthropicKey() })
-      return provider(SONNET_MODEL)
-    }
-    // case "openai": {
-    //   const provider = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
-    //   return provider(OPENAI_MODEL)
-    // }
+async function callProvider(provider: "openai" | "anthropic", prompt: string): Promise<string> {
+  if (provider === "openai") {
+    return generateChallengeWithOpenAI(
+      prompt,
+      `Generate the complete scenario JSON.`,
+      SCENARIO_MAX_TOKENS
+    )
   }
-}
 
-async function callGenerateObject(
-  providerKey: ProviderKey,
-  prompt: string
-): Promise<{ object: typeof scenarioSchema._type }> {
-  const model = getModel(providerKey)
-
-  logger.debug(LogCategory.LLM, "generate_object", "Calling generateObject", {
-    data: { provider: providerKey, promptLength: prompt.length },
-  })
-
-  const result = await generateObject({
-    model,
-    schema: scenarioSchema,
-    schemaName: "CyberSecurityScenario",
-    schemaDescription: "A complete cybersecurity incident response simulation scenario",
-    system: prompt,
-    prompt: "Generate the cybersecurity simulation scenario based on the instructions above.",
-    maxOutputTokens: SCENARIO_MAX_TOKENS,
-    temperature: 0.7,
-    maxRetries: 2,
-  })
-
-  logger.info(LogCategory.LLM, "generate_object", "generateObject completed", {
-    data: {
-      provider: providerKey,
-      finishReason: result.finishReason,
-      inputTokens: result.usage?.inputTokens,
-      outputTokens: result.usage?.outputTokens,
-      warnings: result.warnings?.map((w) => w.type) ?? [],
-    },
-  })
-
-  return { object: result.object }
+  // Haiku 4.5 for scenarios — 5-10x faster than Sonnet, prompt is well-structured enough.
+  // Post-generation patches (patchUnlockChain, patchGameOver) compensate for structural issues.
+  // Sonnet is used as retry fallback on parse failure.
+  const HAIKU_MODEL = "claude-haiku-4-5-20251001"
+  return generateChallengeWithAnthropic(
+    prompt,
+    `Output ONLY a single valid JSON object. No markdown fences, no explanation, no text before or after. The entire response must be parseable by JSON.parse().`,
+    SCENARIO_MAX_TOKENS,
+    HAIKU_MODEL
+  )
 }
