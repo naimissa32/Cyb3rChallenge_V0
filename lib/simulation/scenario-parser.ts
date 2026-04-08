@@ -4,10 +4,20 @@
  * Zod schemas for scenario validation + post-generation normalization.
  * With Vercel AI SDK, JSON extraction is no longer needed — `generateObject`
  * handles structured output via tool_use (Anthropic) or json_schema (OpenAI).
+ *
+ * IMPORTANT — Provider schema constraints:
+ * - Anthropic tool_use: max 16 parameters with union types (nullable/anyOf)
+ * - Anthropic tool_use: minItems only supports 0 or 1
+ * - Anthropic tool_use: additionalProperties must be false (no z.record())
+ * - OpenAI strict mode: all properties must be required, no additionalProperties
+ *
+ * Strategy: ZERO nullable fields, ZERO discriminatedUnion. Use empty strings,
+ * empty arrays, and zeros for "not applicable" values. Convert to internal
+ * types (with null/undefined) in normalizeAndPatchScenario.
  */
 
 import { z } from "zod"
-import type { Scenario, ActionId, Effect } from "@/types/simulation"
+import type { Scenario, ActionId, Effect, ChatMessage } from "@/types/simulation"
 
 // ─── Zod Schemas (exported for use by generateObject) ────────────────────────
 
@@ -33,41 +43,54 @@ const stageIdSchema = z.enum(["alert", "investigation", "discovery", "containmen
 const artifactKindSchema = z.enum(["cloudtrail", "trust-policy", "timeline", "terminal-output"])
 const chatRoleSchema = z.enum(["security-lead", "iam-team", "cloud-ops", "threat-intel"])
 
+const effectTypeSchema = z.enum([
+  "node-state", "edge-state", "score", "threat", "chat",
+  "unlock-action", "lock-action", "recommend-action",
+  "unlock-artifact", "advance-stage", "game-over",
+])
+
 const terminalEntrySchema = z.object({
   kind: z.enum(["command", "output", "warn", "error", "system", "blank", "highlight"]),
   text: z.string(),
 })
 
+// Chat message — no nullable fields (use empty string / empty array)
 const chatMessageSchema = z.object({
   role: chatRoleSchema,
-  roleLabel: z.string().nullable(),
+  roleLabel: z.string(),        // empty string if not applicable
   text: z.string(),
   timestamp: z.string(),
-  highlight: z.array(z.string()).nullable(),
+  highlight: z.array(z.string()), // empty array if none
 })
 
-const effectSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("node-state"), nodeId: z.string(), state: nodeStateSchema }),
-  z.object({ type: z.literal("edge-state"), edgeId: z.string(), state: edgeStateSchema }),
-  z.object({ type: z.literal("score"), delta: z.number() }),
-  z.object({ type: z.literal("threat"), delta: z.number() }),
-  z.object({ type: z.literal("chat"), message: chatMessageSchema }),
-  z.object({ type: z.literal("unlock-action"), actionId: actionIdSchema }),
-  z.object({ type: z.literal("lock-action"), actionId: actionIdSchema }),
-  z.object({ type: z.literal("recommend-action"), actionId: actionIdSchema }),
-  z.object({ type: z.literal("unlock-artifact"), artifactId: z.string() }),
-  z.object({ type: z.literal("advance-stage") }),
-  z.object({ type: z.literal("game-over"), reason: z.string() }),
-])
+// Effect — FLAT object instead of discriminatedUnion to avoid anyOf explosion.
+// All fields present; unused fields get empty string / 0 / empty array.
+// Converted to the internal discriminated Effect type in normalizeAndPatchScenario.
+const effectSchema = z.object({
+  type: effectTypeSchema,
+  nodeId: z.string(),           // for node-state
+  edgeId: z.string(),           // for edge-state
+  state: z.string(),            // for node-state / edge-state (enum value as string)
+  delta: z.number(),            // for score / threat
+  actionId: z.string(),         // for unlock-action / lock-action / recommend-action
+  artifactId: z.string(),       // for unlock-artifact
+  reason: z.string(),           // for game-over
+  // Inlined chat message fields (for type === "chat")
+  chatRole: z.string(),         // ChatRole value
+  chatRoleLabel: z.string(),
+  chatText: z.string(),
+  chatTimestamp: z.string(),
+  chatHighlight: z.array(z.string()),
+})
 
 const simNodeSchema = z.object({
   id: z.string(),
   kind: nodekindSchema,
   label: z.string(),
-  sublabel: z.string().nullable(),
+  sublabel: z.string(),         // empty string if none
   state: nodeStateSchema,
   icon: z.string(),
-  metadata: z.array(z.object({ key: z.string(), value: z.string() })).nullable(),
+  metadata: z.array(z.object({ key: z.string(), value: z.string() })), // empty array if none
 })
 
 const simEdgeSchema = z.object({
@@ -75,7 +98,7 @@ const simEdgeSchema = z.object({
   source: z.string(),
   target: z.string(),
   kind: edgeKindSchema,
-  label: z.string().nullable(),
+  label: z.string(),            // empty string if none
   state: edgeStateSchema,
 })
 
@@ -85,7 +108,7 @@ const gameActionSchema = z.object({
   description: z.string(),
   command: z.string(),
   terminalOutput: z.array(terminalEntrySchema),
-  targetNodeId: z.string().nullable(),
+  targetNodeId: z.string(),     // empty string if none
   state: actionStateSchema,
 })
 
@@ -107,7 +130,7 @@ const stageSchema = z.object({
 const attackerEventSchema = z.object({
   id: z.string(),
   triggerAfterSeconds: z.number(),
-  triggerIfStageIs: stageIdSchema.nullable(),
+  triggerIfStageIs: z.string(), // StageId value or empty string for "no condition"
   effects: z.array(effectSchema),
 })
 
@@ -125,15 +148,12 @@ const actionEffectsSchema = z.object({
   "status": z.array(effectSchema),
 })
 
-const actionFeedbackEntrySchema = z.object({
-  correctFeedback: z.string(),
-  prematureFeedback: z.string(),
-  skillTested: z.string(),
-})
-
 /**
  * Main Zod schema for scenario validation.
  * Used by `generateObject()` in the AI SDK to force structured output.
+ *
+ * ZERO nullable fields, ZERO unions — fully compatible with Anthropic tool_use
+ * and OpenAI strict JSON Schema mode.
  */
 export const scenarioSchema = z.object({
   id: z.string(),
@@ -143,8 +163,8 @@ export const scenarioSchema = z.object({
   difficulty: z.enum(["easy", "medium", "hard"]),
   category: z.string(),
   estimatedMinutes: z.string(),
-  scope: z.string().nullable(),
-  criticalNodeId: z.string().nullable(),
+  scope: z.string(),              // empty string if not applicable
+  criticalNodeId: z.string(),     // empty string if not applicable
   objectives: z.array(z.string()),
   stages: z.array(stageSchema),
   nodes: z.array(simNodeSchema),
@@ -154,18 +174,64 @@ export const scenarioSchema = z.object({
   attackerEvents: z.array(attackerEventSchema),
   initialChat: z.array(chatMessageSchema),
   actionEffects: actionEffectsSchema,
-  // Gameplay enhancement fields
-  optimalSequence: z.array(actionIdSchema).nullable(),
+  // Gameplay enhancement fields — empty array/string means "not provided"
+  optimalSequence: z.array(actionIdSchema),
   actionFeedback: z.array(z.object({
     actionId: z.string(),
     correctFeedback: z.string(),
     prematureFeedback: z.string(),
     skillTested: z.string(),
-  })).nullable(),
+  })),
 })
 
 /** Inferred type from the Zod schema */
 export type ScenarioRaw = z.infer<typeof scenarioSchema>
+
+// ─── Flat effect → internal Effect conversion ─────────────────────────────────
+
+type FlatEffect = z.infer<typeof effectSchema>
+
+function convertFlatEffect(flat: FlatEffect): Effect {
+  switch (flat.type) {
+    case "node-state":
+      return { type: "node-state", nodeId: flat.nodeId, state: flat.state as Effect & { type: "node-state" } extends { state: infer S } ? S : never }
+    case "edge-state":
+      return { type: "edge-state", edgeId: flat.edgeId, state: flat.state as Effect & { type: "edge-state" } extends { state: infer S } ? S : never }
+    case "score":
+      return { type: "score", delta: flat.delta }
+    case "threat":
+      return { type: "threat", delta: flat.delta }
+    case "chat":
+      return {
+        type: "chat",
+        message: {
+          role: flat.chatRole as Omit<ChatMessage, "id">["role"],
+          roleLabel: flat.chatRoleLabel || undefined,
+          text: flat.chatText,
+          timestamp: flat.chatTimestamp,
+          highlight: flat.chatHighlight.length > 0 ? flat.chatHighlight : undefined,
+        },
+      }
+    case "unlock-action":
+      return { type: "unlock-action", actionId: flat.actionId as ActionId }
+    case "lock-action":
+      return { type: "lock-action", actionId: flat.actionId as ActionId }
+    case "recommend-action":
+      return { type: "recommend-action", actionId: flat.actionId as ActionId }
+    case "unlock-artifact":
+      return { type: "unlock-artifact", artifactId: flat.artifactId }
+    case "advance-stage":
+      return { type: "advance-stage" }
+    case "game-over":
+      return { type: "game-over", reason: flat.reason }
+    default:
+      return { type: "game-over", reason: "unknown-effect" }
+  }
+}
+
+function convertEffectsArray(flats: FlatEffect[]): Effect[] {
+  return flats.map(convertFlatEffect)
+}
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
@@ -173,24 +239,60 @@ export type ScenarioRaw = z.infer<typeof scenarioSchema>
  * Normalize and patch a validated scenario object.
  * Called after `generateObject` returns the raw structured output.
  *
- * Applies:
- * 1. Progressive revelation (hide nodes/edges, limit available actions)
- * 2. Unlock chain patching (ensure all actions are reachable)
- * 3. Game-over injection (ensure success condition exists)
+ * Converts LLM-friendly flat schemas (no nullable, no unions) to the internal
+ * Scenario type (with discriminated unions, optional fields, Record types).
  */
 export function normalizeAndPatchScenario(raw: ScenarioRaw): Scenario {
-  // Convert LLM-friendly formats to internal types:
-  // 1. metadata: array of {key,value} → Record<string, string>
+  // 1. Convert nodes: metadata array → Record, empty string → undefined
   const nodes = raw.nodes.map((n) => ({
-    ...n,
-    metadata: n.metadata
+    id: n.id,
+    kind: n.kind,
+    label: n.label,
+    sublabel: n.sublabel || undefined,
+    state: n.state,
+    icon: n.icon,
+    metadata: n.metadata.length > 0
       ? Object.fromEntries(n.metadata.map((m) => [m.key, m.value]))
-      : null,
+      : undefined,
   }))
 
-  // 2. actionEffects: explicit object is structurally compatible with Record<ActionId, Effect[]>
-  // 3. actionFeedback: array of entries → Record<ActionId, entry>
-  const actionFeedback = raw.actionFeedback
+  // 2. Convert edges: empty string → undefined
+  const edges = raw.edges.map((e) => ({
+    ...e,
+    label: e.label || undefined,
+  }))
+
+  // 3. Convert actions: empty string → undefined
+  const actions = raw.actions.map((a) => ({
+    ...a,
+    targetNodeId: a.targetNodeId || undefined,
+  }))
+
+  // 4. Convert initialChat: flat → internal ChatMessage (without id)
+  const initialChat = raw.initialChat.map((m) => ({
+    role: m.role,
+    roleLabel: m.roleLabel || undefined,
+    text: m.text,
+    timestamp: m.timestamp,
+    highlight: m.highlight.length > 0 ? m.highlight : undefined,
+  }))
+
+  // 5. Convert actionEffects: flat effects → discriminated union Effects
+  const actionEffects: Partial<Record<ActionId, Effect[]>> = {}
+  for (const [key, flatEffects] of Object.entries(raw.actionEffects)) {
+    actionEffects[key as ActionId] = convertEffectsArray(flatEffects)
+  }
+
+  // 6. Convert attackerEvents: flat effects + empty string triggerIfStageIs → undefined
+  const attackerEvents = raw.attackerEvents.map((e) => ({
+    id: e.id,
+    triggerAfterSeconds: e.triggerAfterSeconds,
+    triggerIfStageIs: (e.triggerIfStageIs || undefined) as import("@/types/simulation").StageId | undefined,
+    effects: convertEffectsArray(e.effects),
+  }))
+
+  // 7. Convert actionFeedback: array → Record
+  const actionFeedback = raw.actionFeedback.length > 0
     ? Object.fromEntries(
         raw.actionFeedback.map((f) => [
           f.actionId,
@@ -199,7 +301,32 @@ export function normalizeAndPatchScenario(raw: ScenarioRaw): Scenario {
       )
     : undefined
 
-  const scenario = { ...raw, nodes, actionFeedback } as unknown as Scenario
+  // 8. Convert optional strings
+  const optimalSequence = raw.optimalSequence.length > 0 ? raw.optimalSequence : undefined
+
+  const scenario: Scenario = {
+    id: raw.id,
+    title: raw.title,
+    subtitle: raw.subtitle,
+    narrative: raw.narrative,
+    difficulty: raw.difficulty,
+    category: raw.category,
+    estimatedMinutes: raw.estimatedMinutes,
+    objectives: raw.objectives,
+    stages: raw.stages,
+    nodes,
+    edges,
+    actions,
+    artifacts: raw.artifacts,
+    attackerEvents,
+    initialChat,
+    actionEffects,
+    scope: raw.scope || undefined,
+    criticalNodeId: raw.criticalNodeId || undefined,
+    optimalSequence,
+    actionFeedback,
+  }
+
   const normalized = normalizeForProgressiveReveal(scenario)
   return patchUnlockChain(patchGameOver(normalized))
 }
@@ -219,7 +346,9 @@ Please regenerate the scenario ensuring:
 6. All nodeId and edgeId values inside actionEffects match the ids defined in "nodes" and "edges"
 7. All enum values match the allowed values exactly (no typos)
 8. Progressive revelation: nodes start "hidden" (entry point: "unknown"), edges start "hidden", max 2 actions "available"
-9. document-findings must include { "type": "game-over", "reason": "success" }`
+9. document-findings must include { "type": "game-over", "reason": "success" }
+10. For unused fields in effects, use empty string "" or 0 — NEVER null or undefined
+11. For chat-type effects, fill chatRole, chatText, chatTimestamp; other effects use "" for chat fields`
 }
 
 // ─── Progressive Revelation Normalization ────────────────────────────────────
