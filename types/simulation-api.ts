@@ -17,7 +17,7 @@ export interface ScenarioSummary {
   category: string
   role: string | null
   sector: string | null
-  status: "generated" | "curated" | "archived"
+  status: "generated" | "curated" | "catalog" | "archived"
   playCount: number
   avgScore: number | null
   avgTimeSec: number | null

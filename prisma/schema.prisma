@@ -151,6 +151,43 @@ model ConversationSession {
   @@map("conversation_sessions")
 }
 
+// ─── User Profile (Onboarding) ───────────────────────────────────────────────
+
+model UserProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique // Supabase Auth user ID
+  role           String   // defender | attacker | builder | risk-manager | learner | consultant
+  context        String   // enterprise | medium | startup | independent
+  stack          String[] // aws, gcp, azure, kubernetes, docker, linux, windows-ad, terraform, github-gitlab, splunk-siem, crowdstrike-edr, on-premise
+  experienceYears String  // less-than-1 | 1-to-3 | 3-to-5 | more-than-5
+  defaultDifficulty String @default("medium") // easy | medium | hard (derived from experience)
+  completedOnboarding Boolean @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+  @@map("user_profiles")
+}
+
+// ─── Subscription (tier tracking, no payment backend yet) ────────────────────
+
+model UserSubscription {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  tier          String   @default("free") // free | pro | team
+  status        String   @default("active") // active | canceled | past_due
+  provider      String?  // mercadopago | stripe (null for free)
+  externalId    String?  // External subscription ID from payment provider
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@index([tier])
+  @@map("user_subscriptions")
+}
+
 // ─── Simulation Persistence ──────────────────────────────────────────────────
 
 model SimulationScenario {
@@ -160,12 +197,23 @@ model SimulationScenario {
   subtitle    String
   narrative   String
   difficulty  String   // easy | medium | hard
-  category    String   // e.g. "IAM · Cloud"
+  category    String   // cloud | container | ransomware | network | identity | web-api | supply-chain | apt-zero-day
   role        String?  // ciso | security-engineer | soc-analyst | student
   sector      String?
   data        String   // Full Scenario JSON (the complete LLM output)
   creatorId   String?
-  status      String   @default("generated") // generated | curated | archived
+  status      String   @default("generated") // generated | curated | catalog | archived
+  isCatalog   Boolean  @default(false) // true = part of curated catalog, playable by free users
+  // Inspired-by metadata (news/CVE source)
+  inspiredCve      String?  // e.g. "CVE-2025-12345"
+  inspiredSource   String?  // e.g. "BleepingComputer"
+  inspiredUrl      String?  // URL to the original article
+  inspiredHeadline String?  // Original headline
+  // Tags for profile matching
+  tags             String[] // e.g. ["aws", "iam", "privilege-escalation"]
+  relevantStacks   String[] // matches UserProfile.stack
+  relevantRoles    String[] // matches UserProfile.role
+  // Stats
   playCount   Int      @default(0)
   avgScore    Float?   // Running average score across all sessions
   avgTimeSec  Float?   // Running average completion time
@@ -178,6 +226,7 @@ model SimulationScenario {
   @@index([status])
   @@index([difficulty])
   @@index([category])
+  @@index([isCatalog])
   @@index([playCount])
   @@map("simulation_scenarios")
 }

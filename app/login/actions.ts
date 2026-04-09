@@ -9,6 +9,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { prisma } from '@/lib/db/client'
 import { loginSchema } from '@/lib/validations/auth'
 
 export async function login(formData: FormData) {
@@ -47,8 +48,18 @@ export async function login(formData: FormData) {
 
   revalidatePath('/', 'layout')
 
-  // Redirect to home after successful login
-  // The client component (LoginForm) will handle window.location.href for full page reload
-  // to ensure cookies are immediately available when AuthContext initializes
-  redirect('/')
+  // Check if user has completed onboarding
+  const { data: { user } } = await supabase.auth.getUser()
+  if (user) {
+    const profile = await prisma.userProfile.findUnique({
+      where: { userId: user.id },
+      select: { completedOnboarding: true },
+    })
+
+    if (!profile || !profile.completedOnboarding) {
+      redirect('/onboarding')
+    }
+  }
+
+  redirect('/simulation/dashboard')
 }

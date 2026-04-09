@@ -2,9 +2,11 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
+import { ExternalLink } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import type { ScenarioSummary } from "@/types/simulation-api"
+import { CATALOG_CATEGORIES, CATEGORY_MAP } from "@/lib/catalog/categories"
+import type { CatalogChallenge, CatalogCategory } from "@/types/catalog"
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -16,10 +18,42 @@ const DIFFICULTY_CONFIG = {
 
 type DifficultyFilter = "all" | "easy" | "medium" | "hard"
 
+// ─── Inspired-By Badge ──────────────────────────────────────────────────────
+
+function InspiredBadge({ challenge }: { challenge: CatalogChallenge }): React.ReactElement | null {
+  const { inspiredBy } = challenge
+  if (!inspiredBy.source && !inspiredBy.cve) return null
+
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      {inspiredBy.cve && (
+        <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20">
+          {inspiredBy.cve}
+        </span>
+      )}
+      {inspiredBy.source && inspiredBy.sourceUrl ? (
+        <a
+          href={inspiredBy.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex items-center gap-1 font-mono text-[9px] text-zinc-500 hover:text-zinc-300 transition-colors"
+        >
+          {inspiredBy.source}
+          <ExternalLink className="h-2.5 w-2.5" />
+        </a>
+      ) : inspiredBy.source ? (
+        <span className="font-mono text-[9px] text-zinc-500">{inspiredBy.source}</span>
+      ) : null}
+    </div>
+  )
+}
+
 // ─── Featured Scenario Card ─────────────────────────────────────────────────
 
-function FeaturedCard({ scenario, onPlay }: { scenario: ScenarioSummary; onPlay: () => void }): React.ReactElement {
-  const diff = DIFFICULTY_CONFIG[scenario.difficulty]
+function FeaturedCard({ challenge, onPlay }: { challenge: CatalogChallenge; onPlay: () => void }): React.ReactElement {
+  const diff = DIFFICULTY_CONFIG[challenge.difficulty]
+  const catMeta = CATEGORY_MAP[challenge.category]
   return (
     <button
       type="button"
@@ -37,21 +71,27 @@ function FeaturedCard({ scenario, onPlay }: { scenario: ScenarioSummary; onPlay:
         <span className={cn("font-mono text-[9px] px-1.5 py-0.5 rounded border", diff.color, diff.bg, diff.border)}>
           {diff.label}
         </span>
+        {catMeta && (
+          <span className={cn("font-mono text-[9px] px-1.5 py-0.5 rounded bg-white/5 border border-white/10", catMeta.color)}>
+            {catMeta.label}
+          </span>
+        )}
       </div>
 
       <h2 className="font-mono text-lg text-zinc-100 font-bold group-hover:text-white transition-colors mb-1">
-        {scenario.title}
+        {challenge.title}
       </h2>
-      <p className="font-sans text-sm text-zinc-500 line-clamp-2 leading-relaxed mb-4">
-        {scenario.subtitle}
+      <p className="font-sans text-sm text-zinc-500 line-clamp-2 leading-relaxed mb-3">
+        {challenge.subtitle}
       </p>
 
-      <div className="flex items-center gap-4">
-        <span className="font-mono text-[10px] text-zinc-600">{scenario.category}</span>
-        {scenario.role && <span className="font-mono text-[10px] text-zinc-600">{scenario.role}</span>}
-        {scenario.playCount > 0 && (
+      <InspiredBadge challenge={challenge} />
+
+      <div className="flex items-center gap-4 mt-3">
+        <span className="font-mono text-[10px] text-zinc-600">~{challenge.estimatedMinutes} min</span>
+        {challenge.playCount > 0 && (
           <span className="font-mono text-[10px] text-zinc-600">
-            {scenario.playCount} {scenario.playCount === 1 ? "sesión" : "sesiones"}
+            {challenge.playCount} {challenge.playCount === 1 ? "sesión" : "sesiones"}
           </span>
         )}
         <span className="font-mono text-[10px] text-green-500/70 ml-auto group-hover:text-green-400 transition-colors">
@@ -64,8 +104,9 @@ function FeaturedCard({ scenario, onPlay }: { scenario: ScenarioSummary; onPlay:
 
 // ─── Scenario Card ──────────────────────────────────────────────────────────
 
-function ScenarioCard({ scenario, onPlay }: { scenario: ScenarioSummary; onPlay: () => void }): React.ReactElement {
-  const diff = DIFFICULTY_CONFIG[scenario.difficulty]
+function ScenarioCard({ challenge, onPlay }: { challenge: CatalogChallenge; onPlay: () => void }): React.ReactElement {
+  const diff = DIFFICULTY_CONFIG[challenge.difficulty]
+  const catMeta = CATEGORY_MAP[challenge.category]
   return (
     <button
       type="button"
@@ -74,7 +115,7 @@ function ScenarioCard({ scenario, onPlay }: { scenario: ScenarioSummary; onPlay:
     >
       <div className="flex items-start justify-between gap-2">
         <h3 className="font-mono text-sm text-zinc-200 font-medium leading-snug group-hover:text-zinc-100 line-clamp-2">
-          {scenario.title}
+          {challenge.title}
         </h3>
         <span className={cn("font-mono text-[9px] px-1.5 py-0.5 rounded border flex-shrink-0", diff.color, diff.bg, diff.border)}>
           {diff.label}
@@ -82,22 +123,24 @@ function ScenarioCard({ scenario, onPlay }: { scenario: ScenarioSummary; onPlay:
       </div>
 
       <p className="font-sans text-[11px] text-zinc-500 line-clamp-2 leading-relaxed">
-        {scenario.subtitle}
+        {challenge.subtitle}
       </p>
 
+      <InspiredBadge challenge={challenge} />
+
       <div className="flex items-center gap-3 mt-auto flex-wrap">
-        <span className="font-mono text-[10px] text-zinc-600">{scenario.category}</span>
-        {scenario.role && (
-          <span className="font-mono text-[10px] text-zinc-600">{scenario.role}</span>
+        {catMeta && (
+          <span className={cn("font-mono text-[10px]", catMeta.color)}>{catMeta.label}</span>
         )}
-        {scenario.playCount > 0 && (
+        <span className="font-mono text-[10px] text-zinc-600">~{challenge.estimatedMinutes} min</span>
+        {challenge.playCount > 0 && (
           <span className="font-mono text-[10px] text-zinc-600">
-            {scenario.playCount} {scenario.playCount === 1 ? "sesión" : "sesiones"}
+            {challenge.playCount} {challenge.playCount === 1 ? "sesión" : "sesiones"}
           </span>
         )}
-        {scenario.avgScore !== null && (
+        {challenge.avgScore !== null && (
           <span className="font-mono text-[10px] text-zinc-500">
-            ~{Math.round(scenario.avgScore)} pts
+            ~{Math.round(challenge.avgScore)} pts
           </span>
         )}
       </div>
@@ -109,61 +152,48 @@ function ScenarioCard({ scenario, onPlay }: { scenario: ScenarioSummary; onPlay:
 
 export default function ScenarioLibraryPage(): React.ReactElement {
   const router = useRouter()
-  const [scenarios, setScenarios] = useState<ScenarioSummary[]>([])
+  const [challenges, setChallenges] = useState<CatalogChallenge[]>([])
   const [loading, setLoading] = useState(true)
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>("all")
-  const [categoryFilter, setCategoryFilter] = useState<string>("all")
+  const [categoryFilter, setCategoryFilter] = useState<CatalogCategory | "all">("all")
   const [nextCursor, setNextCursor] = useState<string | undefined>()
 
-  const fetchScenarios = useCallback(async (cursor?: string): Promise<void> => {
+  const fetchChallenges = useCallback(async (cursor?: string): Promise<void> => {
     try {
       const params = new URLSearchParams({ limit: "20" })
       if (difficultyFilter !== "all") params.set("difficulty", difficultyFilter)
+      if (categoryFilter !== "all") params.set("category", categoryFilter)
       if (cursor) params.set("cursor", cursor)
 
-      const res = await fetch(`/api/simulation/scenarios?${params}`)
+      const res = await fetch(`/api/catalog?${params}`)
       if (!res.ok) return
 
       const data = await res.json()
       if (data.data) {
-        setScenarios((prev) => cursor ? [...prev, ...data.data.scenarios] : data.data.scenarios)
+        setChallenges((prev) => cursor ? [...prev, ...data.data.challenges] : data.data.challenges)
         setNextCursor(data.data.nextCursor)
       }
     } finally {
       setLoading(false)
     }
-  }, [difficultyFilter])
+  }, [difficultyFilter, categoryFilter])
 
   useEffect(() => {
     setLoading(true)
-    setScenarios([])
-    fetchScenarios()
-  }, [fetchScenarios])
+    setChallenges([])
+    fetchChallenges()
+  }, [fetchChallenges])
 
-  // Extract unique categories from loaded scenarios
-  const categories = useMemo(() => {
-    const cats = new Set(scenarios.map((s) => s.category))
-    return Array.from(cats).sort()
-  }, [scenarios])
-
-  // Filter by category client-side (difficulty is server-side)
-  const filteredScenarios = useMemo(() => {
-    if (categoryFilter === "all") return scenarios
-    return scenarios.filter((s) => s.category === categoryFilter)
-  }, [scenarios, categoryFilter])
-
-  // Pick featured scenario: most played curated, or most played overall
+  // Pick featured: most played, or first
   const featured = useMemo(() => {
-    if (filteredScenarios.length === 0) return null
-    const curated = filteredScenarios.filter((s) => s.status === "curated")
-    const pool = curated.length > 0 ? curated : filteredScenarios
-    return pool.reduce((best, s) => (s.playCount > best.playCount ? s : best), pool[0]!)
-  }, [filteredScenarios])
+    if (challenges.length === 0) return null
+    return challenges.reduce((best, c) => (c.playCount > best.playCount ? c : best), challenges[0]!)
+  }, [challenges])
 
-  const remainingScenarios = useMemo(() => {
-    if (!featured) return filteredScenarios
-    return filteredScenarios.filter((s) => s.id !== featured.id)
-  }, [filteredScenarios, featured])
+  const remainingChallenges = useMemo(() => {
+    if (!featured) return challenges
+    return challenges.filter((c) => c.id !== featured.id)
+  }, [challenges, featured])
 
   function handlePlay(slug: string): void {
     router.push(`/simulation/${slug}/brief`)
@@ -187,7 +217,7 @@ export default function ScenarioLibraryPage(): React.ReactElement {
             Challenges disponibles
           </h1>
           <p className="font-sans text-sm text-zinc-500 mt-1">
-            Escenarios de ciberseguridad generados por IA. Elegí uno para practicar Incident Response.
+            Escenarios de ciberseguridad basados en ataques reales. Elegí uno para practicar Incident Response.
           </p>
         </header>
 
@@ -212,35 +242,35 @@ export default function ScenarioLibraryPage(): React.ReactElement {
             ))}
           </div>
 
-          {/* Category filter */}
-          {categories.length > 1 && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-mono text-[9px] text-zinc-600">|</span>
+          {/* Category filter — 8 fixed catalog categories */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-mono text-[9px] text-zinc-600">|</span>
+            <button
+              type="button"
+              onClick={() => setCategoryFilter("all")}
+              className={cn(
+                "font-mono text-[10px] px-2 py-1 rounded-sm transition-colors",
+                categoryFilter === "all" ? "text-green-400" : "text-zinc-600 hover:text-zinc-400"
+              )}
+            >
+              Todas
+            </button>
+            {CATALOG_CATEGORIES.map((cat) => (
               <button
+                key={cat.id}
                 type="button"
-                onClick={() => setCategoryFilter("all")}
+                onClick={() => setCategoryFilter(cat.id)}
                 className={cn(
                   "font-mono text-[10px] px-2 py-1 rounded-sm transition-colors",
-                  categoryFilter === "all" ? "text-green-400" : "text-zinc-600 hover:text-zinc-400"
+                  categoryFilter === cat.id
+                    ? cat.color
+                    : "text-zinc-600 hover:text-zinc-400"
                 )}
               >
-                Todas
+                {cat.label}
               </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={cn(
-                    "font-mono text-[10px] px-2 py-1 rounded-sm transition-colors",
-                    categoryFilter === cat ? "text-green-400" : "text-zinc-600 hover:text-zinc-400"
-                  )}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          )}
+            ))}
+          </div>
         </div>
 
         {/* Content */}
@@ -248,10 +278,10 @@ export default function ScenarioLibraryPage(): React.ReactElement {
           <div className="py-20 text-center">
             <span className="font-mono text-sm text-zinc-500 animate-pulse">Cargando escenarios...</span>
           </div>
-        ) : filteredScenarios.length === 0 ? (
+        ) : challenges.length === 0 ? (
           <div className="py-20 text-center flex flex-col items-center gap-4">
             <p className="font-mono text-sm text-zinc-500">
-              {scenarios.length === 0 ? "No hay escenarios disponibles." : "No hay escenarios con estos filtros."}
+              No hay escenarios con estos filtros.
             </p>
             <a
               href="/simulation/create"
@@ -264,14 +294,14 @@ export default function ScenarioLibraryPage(): React.ReactElement {
           <>
             {/* Featured */}
             {featured && (
-              <FeaturedCard scenario={featured} onPlay={() => handlePlay(featured.slug)} />
+              <FeaturedCard challenge={featured} onPlay={() => handlePlay(featured.slug)} />
             )}
 
             {/* Grid */}
-            {remainingScenarios.length > 0 && (
+            {remainingChallenges.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {remainingScenarios.map((s) => (
-                  <ScenarioCard key={s.id} scenario={s} onPlay={() => handlePlay(s.slug)} />
+                {remainingChallenges.map((c) => (
+                  <ScenarioCard key={c.id} challenge={c} onPlay={() => handlePlay(c.slug)} />
                 ))}
               </div>
             )}
@@ -283,7 +313,7 @@ export default function ScenarioLibraryPage(): React.ReactElement {
           <div className="text-center">
             <button
               type="button"
-              onClick={() => fetchScenarios(nextCursor)}
+              onClick={() => fetchChallenges(nextCursor)}
               className="font-mono text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
             >
               Cargar más
