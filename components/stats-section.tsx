@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react"
 
 const stats = [
-  { value: "24+", label: "Challenges en el catálogo" },
-  { value: "8", label: "Categorías de amenazas" },
-  { value: "100%", label: "Gratuito para empezar" },
-  { value: "IA", label: "Generados con inteligencia artificial" },
+  { value: "24+", label: "Catalog Challenges" },
+  { value: "8", label: "Threat Categories" },
+  { value: "100%", label: "Free to Start" },
+  { value: "AI", label: "Powered Generation" },
 ]
 
 export function StatsSection() {

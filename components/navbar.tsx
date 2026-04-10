@@ -63,35 +63,11 @@ export function Navbar(): React.ReactElement {
               <>
                 <NavLink href="/simulation/dashboard">Dashboard</NavLink>
                 <NavLink href="/simulation/library">Library</NavLink>
-                <NavLink href="/simulation/create">Practicar</NavLink>
+                <NavLink href="/simulation/create">Create</NavLink>
                 <NavLink href="/news">Threat Feed</NavLink>
               </>
             ) : (
               <>
-                <a
-                  href="#problems"
-                  onClick={(e) => handleSmoothScroll(e, "#problems")}
-                  className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-                >
-                  Problems
-                </a>
-                <a
-                  href="#solution"
-                  onClick={(e) => handleSmoothScroll(e, "#solution")}
-                  className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-                >
-                  Solution
-                </a>
-                <a
-                  href="#how-it-works"
-                  onClick={(e) => handleSmoothScroll(e, "#how-it-works")}
-                  className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-                >
-                  How It Works
-                </a>
-                <Link href="/news" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-                  Threat Feed
-                </Link>
                 <a
                   href="#features"
                   onClick={(e) => handleSmoothScroll(e, "#features")}
@@ -105,13 +81,6 @@ export function Navbar(): React.ReactElement {
                   className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
                 >
                   Pricing
-                </a>
-                <a
-                  href="#enterprise"
-                  onClick={(e) => handleSmoothScroll(e, "#enterprise")}
-                  className="text-sm text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-                >
-                  Enterprise
                 </a>
               </>
             )}
@@ -161,7 +130,7 @@ export function Navbar(): React.ReactElement {
                   className="text-sm text-muted-foreground py-1"
                   onClick={() => setIsOpen(false)}
                 >
-                  Practicar
+                  Create
                 </Link>
                 <Link
                   href="/news"
@@ -173,34 +142,6 @@ export function Navbar(): React.ReactElement {
               </>
             ) : (
               <>
-                <a
-                  href="#problems"
-                  onClick={(e) => handleSmoothScroll(e, "#problems")}
-                  className="text-sm text-muted-foreground cursor-pointer"
-                >
-                  Problems
-                </a>
-                <a
-                  href="#solution"
-                  onClick={(e) => handleSmoothScroll(e, "#solution")}
-                  className="text-sm text-muted-foreground cursor-pointer"
-                >
-                  Solution
-                </a>
-                <a
-                  href="#how-it-works"
-                  onClick={(e) => handleSmoothScroll(e, "#how-it-works")}
-                  className="text-sm text-muted-foreground cursor-pointer"
-                >
-                  How It Works
-                </a>
-                <Link
-                  href="/news"
-                  className="text-sm text-muted-foreground cursor-pointer"
-                  onClick={() => setIsOpen(false)}
-                >
-                  Threat Feed
-                </Link>
                 <a
                   href="#features"
                   onClick={(e) => handleSmoothScroll(e, "#features")}
@@ -214,13 +155,6 @@ export function Navbar(): React.ReactElement {
                   className="text-sm text-muted-foreground cursor-pointer"
                 >
                   Pricing
-                </a>
-                <a
-                  href="#enterprise"
-                  onClick={(e) => handleSmoothScroll(e, "#enterprise")}
-                  className="text-sm text-muted-foreground cursor-pointer"
-                >
-                  Enterprise
                 </a>
               </>
             )}

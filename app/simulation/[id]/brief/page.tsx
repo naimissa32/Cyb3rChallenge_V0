@@ -18,11 +18,24 @@ export default function BriefPage(): React.ReactElement | null {
   const [error, setError] = useState(false)
 
   useEffect(() => {
-    // If store already has the scenario for this slug, nothing to do
+    // 1. Check Zustand store first
     if (scenario?.id === slug) return
 
-    // If store has a different scenario, clear and fetch
-    // If store is empty, fetch from API
+    // 2. Check sessionStorage as faster fallback
+    try {
+      const cached = sessionStorage.getItem("cyb3r-last-scenario")
+      if (cached) {
+        const parsed = JSON.parse(cached) as Scenario
+        if (parsed.id === slug) {
+          setScenario(parsed)
+          return
+        }
+      }
+    } catch {
+      // sessionStorage unavailable or parse error — continue to API fetch
+    }
+
+    // 3. Fetch from API
     async function fetchScenario(): Promise<void> {
       setLoading(true)
       try {
@@ -33,7 +46,16 @@ export default function BriefPage(): React.ReactElement | null {
         }
         const json = (await res.json()) as ApiResponse<{ scenario: Scenario }>
         if (json.success && json.data?.scenario) {
+          // 4. Save to both store AND sessionStorage
           setScenario(json.data.scenario)
+          try {
+            sessionStorage.setItem(
+              "cyb3r-last-scenario",
+              JSON.stringify(json.data.scenario)
+            )
+          } catch {
+            // sessionStorage quota exceeded or unavailable — ignore
+          }
         } else {
           setError(true)
         }

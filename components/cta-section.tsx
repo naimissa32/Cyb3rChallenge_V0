@@ -23,24 +23,24 @@ export function CTASection() {
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="font-mono text-3xl font-bold tracking-tight sm:text-4xl text-balance">
-            ¿Listo para entrenar?
+            Ready to practice?
           </h2>
           <p className="mt-4 text-lg text-white/50">
-            Empezá con challenges gratuitos del catálogo. Sin tarjeta de crédito, sin límites de tiempo.
+            Start with free challenges from the catalog. No credit card, no time limit.
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link
               href="/register"
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-500 px-6 py-3 text-sm font-semibold text-black transition-colors duration-200 hover:bg-green-400 w-full sm:w-auto"
             >
-              Empezar gratis
+              Start Free
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/simulation/library"
               className="inline-flex items-center justify-center rounded-lg border border-white/20 bg-transparent px-6 py-3 text-sm font-semibold text-white/70 transition-colors duration-200 hover:border-white/40 hover:text-white w-full sm:w-auto"
             >
-              Ver catálogo
+              Explore Challenges
             </Link>
           </div>
         </div>

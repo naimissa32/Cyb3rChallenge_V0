@@ -7,22 +7,22 @@ import { cn } from "@/lib/utils"
 const demoSteps = [
   {
     id: 1,
-    title: "Elegís un challenge del catálogo",
-    description: "Filtrá por categoría (ransomware, phishing, supply chain), dificultad o mood. Cada challenge está basado en amenazas reales documentadas.",
+    title: "Pick a challenge",
+    description: "Filter by category (ransomware, phishing, supply chain), difficulty, or mode. Every challenge is based on real documented threats.",
     icon: BookOpen,
     duration: 2500,
   },
   {
     id: 2,
-    title: "Vivís la simulación de IR",
-    description: "Tu Security Lead te presenta el incidente. Tomás decisiones en tiempo real: qué contener, a quién notificar, qué evidencia recolectar.",
+    title: "Run the simulation",
+    description: "Your Security Lead presents the incident. Make decisions in real time: what to contain, who to notify, what evidence to collect.",
     icon: Shield,
     duration: 2500,
   },
   {
     id: 3,
-    title: "Recibís tu Debrief y Skill Profile",
-    description: "Al terminar, ves tu score, la Decision Timeline completa y cómo evolucionaron tus 5 dimensiones de seguridad con esta simulación.",
+    title: "Get your debrief",
+    description: "See your score, the full Decision Timeline, and how your 5 security skill dimensions evolved from this simulation.",
     icon: BarChart3,
     duration: 2000,
   },
@@ -67,10 +67,10 @@ export function ChallengeDemo() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl lg:text-center mb-16">
           <h2 className="font-mono text-3xl font-bold tracking-tight sm:text-4xl text-balance mb-4">
-            Cómo funciona una simulación
+            How a simulation works
           </h2>
           <p className="text-lg text-muted-foreground">
-            Desde elegir el challenge hasta recibir tu debrief — todo en minutos, sin configuración previa
+            From picking a challenge to getting your debrief — everything in minutes, no setup required.
           </p>
         </div>
 
@@ -143,16 +143,16 @@ export function ChallengeDemo() {
                   <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-accent/10 mb-4">
                     <Play className="h-8 w-8 text-accent" />
                   </div>
-                  <h3 className="font-mono text-xl font-semibold">Ver cómo funciona</h3>
+                  <h3 className="font-mono text-xl font-semibold">See how it works</h3>
                   <p className="text-muted-foreground">
-                    Presioná play para ver el flujo completo de una simulación de IR
+                    Press play to walk through the full IR simulation flow.
                   </p>
                   <button
                     onClick={handlePlay}
                     className="mt-6 px-6 py-3 bg-accent hover:bg-accent/90 text-white rounded-lg font-medium transition-all duration-300 flex items-center gap-2 mx-auto"
                   >
                     <Play className="h-4 w-4" />
-                    Iniciar demo
+                    Start demo
                   </button>
                 </div>
               )}
@@ -189,22 +189,22 @@ export function ChallengeDemo() {
                   <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-accent/10 mb-4">
                     <CheckCircle2 className="h-8 w-8 text-accent" />
                   </div>
-                  <h3 className="font-mono text-xl font-semibold">Simulacion completada</h3>
+                  <h3 className="font-mono text-xl font-semibold">Simulation complete</h3>
                   <p className="text-muted-foreground max-w-md mx-auto">
-                    Tu equipo recibe el debrief completo con score, Decision Timeline y Skill Profile actualizado
+                    You receive a full debrief with your score, Decision Timeline, and updated Skill Profile.
                   </p>
                   <div className="flex gap-4 justify-center mt-6">
                     <button
                       onClick={handleReset}
                       className="px-6 py-3 border border-border hover:bg-card rounded-lg font-medium transition-all duration-300"
                     >
-                      Reiniciar
+                      Reset
                     </button>
                     <button
                       onClick={handlePlay}
                       className="px-6 py-3 bg-accent hover:bg-accent/90 text-white rounded-lg font-medium transition-all duration-300 flex items-center gap-2"
                     >
-                      Ver de nuevo
+                      Watch again
                       <ArrowRight className="h-4 w-4" />
                     </button>
                   </div>
@@ -215,16 +215,16 @@ export function ChallengeDemo() {
 
           <div className="mt-12 grid sm:grid-cols-3 gap-6">
             <div className="text-center p-6 rounded-lg border border-border/60 bg-card/30">
-              <p className="font-mono text-2xl font-bold text-accent mb-2">Sin setup</p>
-              <p className="text-sm text-muted-foreground">No VMs, no labs, no configuracion</p>
+              <p className="font-mono text-2xl font-bold text-accent mb-2">No setup</p>
+              <p className="text-sm text-muted-foreground">No VMs, no labs, no configuration</p>
             </div>
             <div className="text-center p-6 rounded-lg border border-border/60 bg-card/30">
-              <p className="font-mono text-2xl font-bold text-accent mb-2">CVEs reales</p>
-              <p className="text-sm text-muted-foreground">Escenarios basados en amenazas documentadas</p>
+              <p className="font-mono text-2xl font-bold text-accent mb-2">Real CVEs</p>
+              <p className="text-sm text-muted-foreground">Scenarios built on documented threats</p>
             </div>
             <div className="text-center p-6 rounded-lg border border-border/60 bg-card/30">
-              <p className="font-mono text-2xl font-bold text-accent mb-2">5 dimensiones</p>
-              <p className="text-sm text-muted-foreground">Skill Profile detallado post-simulacion</p>
+              <p className="font-mono text-2xl font-bold text-accent mb-2">5 dimensions</p>
+              <p className="text-sm text-muted-foreground">Detailed Skill Profile after each run</p>
             </div>
           </div>
         </div>

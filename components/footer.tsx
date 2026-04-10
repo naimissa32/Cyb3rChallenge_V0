@@ -1,16 +1,16 @@
 import Link from "next/link"
 
 const footerLinks = {
-  Producto: [
-    { label: "Catálogo", href: "/simulation/library" },
-    { label: "Pricing", href: "/billing" },
-    { label: "Noticias", href: "/simulation/news" },
+  Product: [
+    { label: "Challenges", href: "/simulation/library" },
+    { label: "Pricing", href: "#pricing" },
+    { label: "News", href: "/simulation/news" },
   ],
   Legal: [
-    { label: "Términos", href: "#" },
-    { label: "Privacidad", href: "#" },
+    { label: "Terms", href: "#" },
+    { label: "Privacy", href: "#" },
   ],
-  Contacto: [
+  Contact: [
     { label: "team@cyb3rchallenge.com", href: "mailto:team@cyb3rchallenge.com" },
   ],
 }
@@ -28,7 +28,7 @@ export function Footer() {
               <span className="text-lg font-semibold tracking-tight font-mono">Cyb3rChallenge</span>
             </Link>
             <p className="mt-4 max-w-xs text-sm text-muted-foreground">
-              El Duolingo de Incident Response. Entrenamiento en ciberseguridad gamificado, basado en amenazas reales y sin infraestructura compleja.
+              Practice incident response with AI-generated simulations based on real CVEs and active threats. No infrastructure required.
             </p>
           </div>
 
@@ -50,7 +50,7 @@ export function Footer() {
 
         <div className="mt-12 border-t border-border/40 pt-8">
           <p className="text-center text-sm text-muted-foreground">
-            © {new Date().getFullYear()} Cyb3rChallenge. Todos los derechos reservados.
+            &copy; {new Date().getFullYear()} Cyb3rChallenge. All rights reserved.
           </p>
         </div>
       </div>

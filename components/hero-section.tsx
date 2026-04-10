@@ -2,16 +2,21 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, Play, Shield } from "lucide-react"
+import { cn } from "@/lib/utils"
+import type { CatalogChallenge } from "@/types/catalog"
+import type { ApiResponse } from "@/types/api"
 
 export function HeroSection() {
   const [displayedText1, setDisplayedText1] = useState("")
   const [displayedText2, setDisplayedText2] = useState("")
   const [isTypingDone, setIsTypingDone] = useState(false)
+  const [featured, setFeatured] = useState<CatalogChallenge | null>(null)
 
-  const text1 = "Entrenate antes."
-  const text2 = "Las amenazas llegan."
+  const text1 = "Train before."
+  const text2 = "Threats arrive."
 
+  // Typewriter effect
   useEffect(() => {
     let currentIndex = 0
     const fullText = text1 + "|" + text2
@@ -32,16 +37,39 @@ export function HeroSection() {
     return () => clearInterval(typeInterval)
   }, [])
 
+  // Fetch a featured challenge for quick-start
+  useEffect(() => {
+    async function loadFeatured(): Promise<void> {
+      try {
+        const res = await fetch("/api/catalog?limit=1")
+        if (!res.ok) return
+        const json = (await res.json()) as ApiResponse<{ challenges: CatalogChallenge[] }>
+        if (json.success && json.data?.challenges?.[0]) {
+          setFeatured(json.data.challenges[0])
+        }
+      } catch {
+        // Silent fail — featured is optional
+      }
+    }
+    void loadFeatured()
+  }, [])
+
   return (
     <section className="relative overflow-hidden pt-16 pb-20 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-32">
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#2a2a2a_1px,transparent_1px),linear-gradient(to_bottom,#2a2a2a_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-25 [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
+      {/* Animated grid background — squares with subtle drift */}
+      <div
+        className="absolute inset-0 animate-grid-drift opacity-25 [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)]"
+        style={{
+          backgroundImage: `
+            linear-gradient(to right, #2a2a2a 1px, transparent 1px),
+            linear-gradient(to bottom, #2a2a2a 1px, transparent 1px)
+          `,
+          backgroundSize: "4rem 4rem",
+        }}
+      />
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl text-center">
-          <h2 className="font-mono text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance mb-6 leading-tight">
-            <span className="text-green-500">Cyb3rChallenge</span>
-          </h2>
-
           <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-green-500/25 bg-green-500/8 px-3 py-1 text-xs text-green-500/70 backdrop-blur-sm">
             <span className="relative flex h-1.5 w-1.5">
               <span className="absolute inline-flex h-full w-full animate-pulse rounded-full bg-green-500 opacity-50" />
@@ -52,7 +80,7 @@ export function HeroSection() {
 
           <h1 className="font-mono text-2xl font-bold tracking-tight sm:text-4xl lg:text-5xl relative leading-relaxed">
             <span className="invisible" aria-hidden="true">
-              <span className="text-balance">Entrenate antes. Las amenazas llegan.</span>
+              <span className="text-balance">Train before. Threats arrive.</span>
             </span>
 
             <span className="absolute inset-0 flex flex-col items-center justify-center">
@@ -77,23 +105,69 @@ export function HeroSection() {
             </span>
           </h1>
 
-          <p className="mx-auto mt-8 mb-10 max-w-2xl text-base text-white/80 sm:text-lg leading-loose font-semibold py-2">
-            Challenges de ciberseguridad generados por IA. Amenazas reales. Entrenamiento real.
+          <p className="mx-auto mt-8 mb-10 max-w-2xl text-base text-white/60 sm:text-lg leading-relaxed">
+            Practice incident response with AI-generated scenarios based on real CVEs and active threats.
           </p>
 
+          {/* Quick Start — Featured Challenge Card */}
+          {featured && (
+            <div className="mx-auto mb-10 max-w-lg">
+              <Link
+                href={`/simulation/${featured.slug}/brief`}
+                className={cn(
+                  "group flex items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-4",
+                  "transition-all duration-300 hover:border-green-500/40 hover:bg-green-500/5",
+                  "hover:shadow-[0_0_30px_rgba(34,197,94,0.08)]"
+                )}
+              >
+                {/* Play icon */}
+                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-md border border-green-500/20 bg-green-500/10 transition-colors group-hover:bg-green-500/20">
+                  <Play className="h-5 w-5 text-green-500 fill-green-500" />
+                </div>
+
+                {/* Challenge info */}
+                <div className="flex-1 text-left min-w-0">
+                  <p className="font-mono text-[10px] tracking-[2px] uppercase text-green-500/60">
+                    Start now
+                  </p>
+                  <p className="font-mono text-sm font-medium text-white truncate">
+                    {featured.title}
+                  </p>
+                  <div className="mt-0.5 flex items-center gap-2">
+                    <span className={cn(
+                      "font-mono text-[10px] uppercase",
+                      featured.difficulty === "easy" ? "text-green-400" :
+                      featured.difficulty === "medium" ? "text-amber-400" : "text-red-400"
+                    )}>
+                      {featured.difficulty}
+                    </span>
+                    <span className="text-white/20">·</span>
+                    <span className="font-mono text-[10px] text-white/30">
+                      {featured.category}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Arrow */}
+                <ArrowRight className="h-4 w-4 flex-shrink-0 text-white/20 transition-all group-hover:text-green-500 group-hover:translate-x-0.5" />
+              </Link>
+            </div>
+          )}
+
+          {/* Fallback CTAs (always visible) */}
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link
               href="/register"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-500 px-6 py-3 text-sm font-semibold text-black transition-colors duration-200 hover:bg-green-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black w-full sm:w-auto"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-500 px-6 py-3 text-sm font-semibold text-black transition-colors duration-200 hover:bg-green-400 w-full sm:w-auto"
             >
-              Empezar gratis
+              Start Free
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/simulation/library"
-              className="inline-flex items-center justify-center rounded-lg border border-white/20 bg-transparent px-6 py-3 text-sm font-semibold text-white/80 transition-colors duration-200 hover:border-white/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black w-full sm:w-auto"
+              className="inline-flex items-center justify-center rounded-lg border border-white/20 bg-transparent px-6 py-3 text-sm font-semibold text-white/80 transition-colors duration-200 hover:border-white/40 hover:text-white w-full sm:w-auto"
             >
-              Explorar catálogo
+              Explore Challenges
             </Link>
           </div>
         </div>

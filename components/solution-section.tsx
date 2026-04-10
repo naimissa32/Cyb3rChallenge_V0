@@ -7,39 +7,39 @@ import {
   BookOpen,
   CheckCircle2,
   AlertCircle,
-  Users
+  User,
 } from "lucide-react"
 
 const solutions = [
   {
     icon: Target,
-    title: "Challenges basados en CVEs reales",
-    description: "Entrena con escenarios construidos sobre amenazas y vulnerabilidades reales, no ejercicios de laboratorio inventados.",
+    title: "Scenarios built on real CVEs",
+    description: "Train against threats that actually happened. Every challenge draws from documented vulnerabilities and attack patterns, not invented lab exercises.",
   },
   {
     icon: MessageSquare,
-    title: "Narrativa interactiva con el Security Lead",
-    description: "Recibí alertas y actualizaciones en tiempo real de tu líder de seguridad, igual que en un incidente de verdad.",
+    title: "Interactive Security Lead narrative",
+    description: "Receive alerts and situational updates in real time from a virtual Security Lead — the same way a real incident unfolds.",
   },
   {
     icon: Terminal,
-    title: "Sin infraestructura compleja",
-    description: "No necesitás VMs, labs ni configuración previa. Empezá a practicar en segundos desde cualquier dispositivo.",
+    title: "No infrastructure required",
+    description: "No VMs, no labs, no setup. Open a challenge and start practicing in seconds from any device.",
   },
   {
     icon: BookOpen,
-    title: "Preguntas técnicas contextualizadas",
-    description: "Respondé preguntas basadas en el escenario activo, no conceptos abstractos desconectados de la realidad operativa.",
+    title: "Contextualized technical questions",
+    description: "Answer questions tied directly to the active scenario — not abstract concepts disconnected from operational reality.",
   },
   {
     icon: AlertCircle,
-    title: "War Room Mode: presión real",
-    description: "Simulá la urgencia y presión de decisión de un incidente crítico sin el riesgo real. También disponible en Chill Mode para práctica relajada.",
+    title: "Two modes: focused practice and war room",
+    description: "Choose Chill Mode to learn without pressure, or War Room Mode to simulate the urgency of a critical incident with time constraints.",
   },
   {
     icon: CheckCircle2,
-    title: "Debrief con aprendizaje justificado",
-    description: "Entendé no solo qué era correcto, sino por qué — con explicaciones técnicas y tu Skill Profile actualizado en 5 dimensiones.",
+    title: "Debrief with justified learning",
+    description: "Understand not just what was correct, but why — with technical explanations and your Skill Profile updated across 5 dimensions.",
   },
 ]
 
@@ -49,10 +49,10 @@ export function SolutionSection() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl lg:text-center mb-16">
           <h2 className="font-mono text-3xl font-bold tracking-tight sm:text-4xl text-balance mb-4">
-            Entrená como vas a responder en producción
+            Practice incident response. Anytime. No infrastructure required.
           </h2>
           <p className="text-lg text-muted-foreground">
-            Cyb3rChallenge prepara a tu equipo con simulaciones interactivas de Incident Response — gamificadas como Duolingo, con la intensidad de una War Room real.
+            Cyb3rChallenge gives you interactive IR simulations based on real threats — sharpen your skills at your own pace, measure your progress, and build the instincts that matter when it counts.
           </p>
         </div>
 
@@ -73,16 +73,15 @@ export function SolutionSection() {
 
         <div className="mt-16 rounded-lg border border-accent/25 bg-accent/5 p-8">
           <div className="flex items-start gap-4">
-            <Users className="h-6 w-6 text-accent mt-1 flex-shrink-0" />
+            <User className="h-6 w-6 text-accent mt-1 flex-shrink-0" />
             <div>
               <h3 className="font-mono text-xl font-semibold mb-2">
-                Entrenamiento real para incidentes reales
+                Build the instincts. Measure your growth.
               </h3>
               <p className="text-muted-foreground leading-relaxed">
-                Cyb3rChallenge no solo enseña conceptos — simula la experiencia completa de Incident Response.
-                Tu equipo practica la toma de decisiones bajo presión, valida respuestas técnicas y aprende de
-                escenarios que reflejan las amenazas que realmente van a enfrentar. Cuando llegue un incidente real,
-                ya lo habrán vivido antes.
+                Cyb3rChallenge does not just teach concepts — it simulates the full incident response experience.
+                You practice decision-making under pressure, validate technical responses, and learn from scenarios
+                that reflect the threats you will actually face. When a real incident hits, you will have been there before.
               </p>
             </div>
           </div>

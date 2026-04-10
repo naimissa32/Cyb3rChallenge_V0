@@ -8,43 +8,43 @@ import { useEffect, useRef, useState } from "react"
 const features = [
   {
     icon: BookOpen,
-    title: "Catálogo de challenges curados",
-    description: "Accedé a simulaciones de Incident Response basadas en amenazas reales: ransomware, phishing, supply chain attacks y más.",
+    title: "Curated challenge catalog",
+    description: "Access IR simulations built on real threats: ransomware, phishing, supply chain attacks, and more — all documented and up to date.",
   },
   {
     icon: Zap,
-    title: "Simulación de IR paso a paso",
-    description: "Viví un incidente completo: desde la alerta inicial hasta la contención y el reporte final, con un Security Lead virtual que te guía.",
+    title: "Step-by-step IR simulation",
+    description: "Work through a complete incident — from the initial alert to containment and the final report — guided by a virtual Security Lead.",
   },
   {
     icon: Shield,
-    title: "Dos moods: Chill y War Room",
-    description: "Elegí tu modo de entrenamiento. Chill Mode para aprender sin presión, War Room Mode para simular la urgencia real de una operación crítica.",
+    title: "Two modes: Chill and War Room",
+    description: "Choose your training intensity. Chill Mode for deliberate practice, War Room Mode to simulate the pressure of a real critical operation.",
   },
   {
     icon: BarChart3,
-    title: "Debrief con Skill Profile",
-    description: "Al terminar cada simulación, recibís tu score detallado y tu Skill Profile actualizado en 5 dimensiones de seguridad.",
+    title: "Debrief with Skill Profile",
+    description: "After each simulation, receive your detailed score and an updated Skill Profile across 5 security dimensions.",
   },
   {
     icon: Globe,
-    title: "Feed de noticias de seguridad",
-    description: "Mantente al día con las últimas amenazas, CVEs y vulnerabilidades críticas con nuestro feed curado en tiempo real.",
+    title: "Security news feed",
+    description: "Stay current on the latest threats, CVEs, and critical vulnerabilities with a curated real-time feed.",
   },
   {
     icon: FileSearch,
-    title: "Decision Timeline detallada",
-    description: "Revisá cada decisión que tomaste durante la simulación, con el impacto real que tuvo y qué hubieras podido hacer diferente.",
+    title: "Decision Timeline",
+    description: "Review every decision you made during the simulation, the actual impact it had, and what you could have done differently.",
   },
   {
     icon: Sparkles,
-    title: "Generación con IA (Plan Pro)",
-    description: "Creá challenges personalizados para tu equipo en segundos usando IA, basados en el contexto específico de tu organización.",
+    title: "AI generation (Pro)",
+    description: "Generate custom challenges in seconds using AI — tailored to specific threat types, difficulty levels, and your focus areas.",
   },
   {
     icon: Clock,
-    title: "Progreso y rachas de práctica",
-    description: "Construí el hábito de entrenar con rachas diarias, logros y seguimiento de progreso a lo largo del tiempo.",
+    title: "Practice streaks",
+    description: "Build the habit of consistent training with daily streaks, milestones, and progress tracking over time.",
   },
 ]
 
@@ -115,13 +115,13 @@ export function FeaturesSection() {
         <div className="mx-auto max-w-2xl lg:text-center">
           <div className="flex items-center justify-center gap-2 text-sm text-accent">
             <Sparkles className="h-4 w-4" />
-            <span className="font-mono uppercase tracking-wider">Lo que incluye</span>
+            <span className="font-mono uppercase tracking-wider">What&apos;s included</span>
           </div>
           <h2 className="mt-4 font-mono text-3xl font-bold tracking-tight sm:text-4xl text-balance">
-            Todo lo que necesitás para entrenar a tu equipo de seguridad
+            Everything you need to sharpen your IR skills
           </h2>
           <p className="mt-4 text-lg text-muted-foreground">
-            Cyb3rChallenge combina simulaciones realistas, feedback inteligente y gamificación para que el entrenamiento en ciberseguridad funcione de verdad.
+            Cyb3rChallenge combines realistic simulations, actionable feedback, and skill tracking so your practice translates to real-world readiness.
           </p>
         </div>
 

@@ -11,57 +11,53 @@ interface Plan {
   cta: string
   href: string
   isPopular: boolean
-  isExternal: boolean
 }
 
 const plans: Plan[] = [
   {
     name: "Free",
     price: "$0",
-    description: "Para explorar el catálogo sin compromisos.",
+    description: "Explore the catalog and start practicing today.",
     features: [
-      "3 challenges/día del catálogo",
-      "Debrief básico",
-      "Feed de noticias de amenazas",
+      "3 challenges/day from the catalog",
+      "Basic debrief",
+      "Threat news feed",
     ],
-    cta: "Empezar gratis",
+    cta: "Start Free",
     href: "/register",
     isPopular: false,
-    isExternal: false,
   },
   {
     name: "Pro",
     price: "$9",
-    period: "/mes",
-    description: "Para analistas que quieren entrenar con IA.",
+    period: "/mo",
+    description: "For practitioners who want to train with AI.",
     features: [
-      "Todo lo de Free",
-      "10 generaciones IA/mes",
-      "Skill Profile personal",
+      "Everything in Free",
+      "10 AI challenge generations/mo",
+      "Personal Skill Profile",
       "Decision Timeline",
-      "Historial completo de partidas",
+      "Full session history",
     ],
-    cta: "Comenzar prueba",
+    cta: "Get Pro",
     href: "/register",
     isPopular: true,
-    isExternal: false,
   },
   {
     name: "Team",
     price: "$29",
-    period: "/seat/mes",
-    description: "Para equipos de seguridad que escalan.",
+    period: "/seat/mo",
+    description: "For security teams that train together.",
     features: [
-      "Todo lo de Pro",
+      "Everything in Pro",
       "CISO Dashboard",
       "Security Posture Report",
-      "Hasta 20 analistas",
-      "Export PDF para auditorías",
+      "Up to 20 analysts",
+      "PDF export for audits",
     ],
-    cta: "Contactar",
-    href: "mailto:team@cyb3rchallenge.com",
+    cta: "Get Team",
+    href: "/register",
     isPopular: false,
-    isExternal: true,
   },
 ]
 
@@ -70,12 +66,12 @@ export function PricingSection() {
     <section id="pricing" className="py-24 border-t border-white/5 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="font-mono text-xs uppercase tracking-wider text-green-500">Precios</span>
+          <span className="font-mono text-xs uppercase tracking-wider text-green-500">Pricing</span>
           <h2 className="mt-4 font-mono text-3xl font-bold tracking-tight sm:text-4xl">
-            Simple y transparente
+            Simple and transparent
           </h2>
           <p className="mt-4 text-sm text-white/50">
-            Empezá gratis con el catálogo. Generación IA disponible en planes pagos.
+            Start free with the catalog. AI generation available on paid plans.
           </p>
         </div>
 
@@ -119,29 +115,17 @@ export function PricingSection() {
               </ul>
 
               <div className="mt-8">
-                {plan.isExternal ? (
-                  <a
-                    href={plan.href}
-                    className={cn(
-                      "block w-full rounded-lg px-4 py-2.5 text-center text-sm font-semibold transition-colors duration-200",
-                      "border border-white/10 bg-transparent text-white/70 hover:border-white/20 hover:text-white"
-                    )}
-                  >
-                    {plan.cta}
-                  </a>
-                ) : (
-                  <Link
-                    href={plan.href}
-                    className={cn(
-                      "block w-full rounded-lg px-4 py-2.5 text-center text-sm font-semibold transition-colors duration-200",
-                      plan.isPopular
-                        ? "bg-green-500 text-black hover:bg-green-400"
-                        : "border border-white/10 bg-transparent text-white/70 hover:border-white/20 hover:text-white"
-                    )}
-                  >
-                    {plan.cta}
-                  </Link>
-                )}
+                <Link
+                  href={plan.href}
+                  className={cn(
+                    "block w-full rounded-lg px-4 py-2.5 text-center text-sm font-semibold transition-colors duration-200",
+                    plan.isPopular
+                      ? "bg-green-500 text-black hover:bg-green-400"
+                      : "border border-white/10 bg-transparent text-white/70 hover:border-white/20 hover:text-white"
+                  )}
+                >
+                  {plan.cta}
+                </Link>
               </div>
             </div>
           ))}

@@ -244,12 +244,12 @@ export function ThreatTicker(): React.ReactElement | null {
             </div>
 
             <h2 className="font-mono text-2xl sm:text-3xl font-bold text-foreground">
-              Entrena con las amenazas de hoy
+              Train with today's threats
             </h2>
 
             <p className="text-sm text-muted-foreground max-w-lg leading-relaxed">
-              Challenges generados con IA basados en CVEs y ataques recientes.
-              Elegí una amenaza y aprendé a responder como un experto.
+              AI-generated challenges based on recent CVEs and real-world attacks.
+              Pick a threat and learn to respond like an expert.
             </p>
           </div>
 

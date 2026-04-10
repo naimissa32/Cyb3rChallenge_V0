@@ -172,3 +172,17 @@
 .animate-action-in {
   animation: actionIn 200ms ease-out both;
 }
+
+/* Animated grid drift for hero background */
+@keyframes gridDrift {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 4rem 4rem;
+  }
+}
+
+.animate-grid-drift {
+  animation: gridDrift 20s linear infinite;
+}

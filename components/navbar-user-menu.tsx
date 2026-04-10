@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
-import { User, LogOut, BarChart3, Settings } from "lucide-react"
+import { User, LogOut, BarChart3, Settings, CreditCard } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
@@ -71,6 +71,12 @@ export function NavbarUserMenu(): React.ReactElement | null {
           <Link href="/profile" className="flex items-center">
             <Settings className="mr-2 h-4 w-4" />
             <span>Settings</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/billing" className="flex items-center">
+            <CreditCard className="mr-2 h-4 w-4" />
+            <span>Billing</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

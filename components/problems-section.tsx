@@ -1,32 +1,32 @@
 "use client"
 
-import { AlertTriangle, Clock, TrendingDown, Users, ShieldOff } from "lucide-react"
+import { AlertTriangle, Clock, TrendingDown, UserX, ShieldOff } from "lucide-react"
 
 const problems = [
   {
     icon: TrendingDown,
-    title: "4.8M profesionales de seguridad faltan globalmente",
-    description: "El déficit de talento en ciberseguridad sigue creciendo. Los equipos existentes están sobrecargados y no dan abasto con la demanda.",
+    title: "4.8 million security roles remain unfilled",
+    description: "The cybersecurity talent gap keeps growing. Existing teams are stretched thin, handling more threats with fewer people.",
   },
   {
     icon: ShieldOff,
-    title: "El training tradicional no funciona",
-    description: "El 70% de los empleados sigue con comportamientos riesgosos después del entrenamiento. Los quizzes genéricos y las presentaciones no generan retención real.",
+    title: "Traditional training does not stick",
+    description: "70% of employees exhibit the same risky behaviors after completing security training. Slides and quizzes do not build real skills.",
   },
   {
     icon: Clock,
-    title: "Los tabletop exercises no escalan",
-    description: "Funcionan cuando se hacen bien, pero requieren un facilitador experto, horas de coordinación y un costo prohibitivo para la mayoría de los equipos.",
+    title: "Tabletop exercises are hard to access alone",
+    description: "They work — when done well. But they require an expert facilitator, hours of scheduling, and costs that put them out of reach for individual practitioners.",
   },
   {
-    icon: Users,
-    title: "Equipos desconectados del contexto real",
-    description: "Los ejercicios abstractos no simulan la urgencia, el contexto operativo ni la presión de tomar decisiones durante un incidente real.",
+    icon: UserX,
+    title: "You cannot practice IR without a real incident",
+    description: "Incident response is a perishable skill. Without regular simulation, the gap between knowing the theory and executing under pressure keeps widening.",
   },
   {
     icon: AlertTriangle,
-    title: "Los atacantes practican todos los días",
-    description: "Mientras tu equipo revisa slides desactualizadas, los adversarios perfeccionan sus técnicas con escenarios reales. La brecha crece con cada semana.",
+    title: "Attackers practice every day",
+    description: "While you review outdated playbooks, adversaries refine their techniques against real targets. The asymmetry grows with every week you do not train.",
   },
 ]
 
@@ -36,10 +36,10 @@ export function ProblemsSection() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl lg:text-center mb-16">
           <h2 className="font-mono text-3xl font-bold tracking-tight sm:text-4xl text-balance mb-4">
-            El problema: tu equipo de seguridad está quedando atrás
+            The skills gap is a practice gap
           </h2>
           <p className="text-lg text-muted-foreground">
-            Las amenazas evolucionan constantemente, pero los métodos de entrenamiento tradicionales dejan a los equipos sin preparación para incidentes reales.
+            Threats evolve constantly. Most security practitioners do not have a reliable way to practice responding to them.
           </p>
         </div>
 
@@ -60,10 +60,10 @@ export function ProblemsSection() {
 
         <div className="mt-16 text-center">
           <p className="text-lg font-semibold text-foreground">
-            Mientras tanto, los atacantes entrenan todos los días.
+            Attackers train every day.
           </p>
           <p className="mt-2 text-muted-foreground">
-            Tu equipo necesita un entrenamiento que iguale su ritmo e intensidad.
+            You need a way to keep pace — without waiting for the next real incident.
           </p>
         </div>
       </div>
