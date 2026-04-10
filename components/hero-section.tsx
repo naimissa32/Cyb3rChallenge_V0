@@ -1,13 +1,61 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import type React from "react"
+
+import { useEffect, useState, useRef, useCallback } from "react"
 import Link from "next/link"
-import { ArrowRight, Play, Shield } from "lucide-react"
+import { ArrowRight, Play } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { CatalogChallenge } from "@/types/catalog"
 import type { ApiResponse } from "@/types/api"
 
-export function HeroSection() {
+// ─── Animated counter ────────────────────────────────────────────────────────
+
+function AnimatedCounter({ target, suffix = "" }: { target: number; suffix?: string }): React.ReactElement {
+  const [count, setCount] = useState(0)
+  const ref = useRef<HTMLSpanElement>(null)
+  const hasAnimated = useRef(false)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !hasAnimated.current) {
+          hasAnimated.current = true
+          const duration = 1200
+          const startTime = performance.now()
+
+          const animate = (now: number): void => {
+            const elapsed = now - startTime
+            const progress = Math.min(elapsed / duration, 1)
+            // Ease-out cubic
+            const eased = 1 - Math.pow(1 - progress, 3)
+            setCount(Math.round(eased * target))
+            if (progress < 1) requestAnimationFrame(animate)
+          }
+
+          requestAnimationFrame(animate)
+        }
+      },
+      { threshold: 0.5 }
+    )
+
+    observer.observe(el)
+    return () => observer.unobserve(el)
+  }, [target])
+
+  return (
+    <span ref={ref} className="tabular-nums">
+      {count}{suffix}
+    </span>
+  )
+}
+
+// ─── Component ───────────────────────────────────────────────────────────────
+
+export function HeroSection(): React.ReactElement {
   const [displayedText1, setDisplayedText1] = useState("")
   const [displayedText2, setDisplayedText2] = useState("")
   const [isTypingDone, setIsTypingDone] = useState(false)
@@ -56,7 +104,7 @@ export function HeroSection() {
 
   return (
     <section className="relative overflow-hidden pt-16 pb-20 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-32">
-      {/* Animated grid background — squares with subtle drift */}
+      {/* Animated grid background */}
       <div
         className="absolute inset-0 animate-grid-drift opacity-25 [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)]"
         style={{
@@ -105,9 +153,27 @@ export function HeroSection() {
             </span>
           </h1>
 
-          <p className="mx-auto mt-8 mb-10 max-w-2xl text-base text-white/60 sm:text-lg leading-relaxed">
+          <p className="mx-auto mt-8 mb-6 max-w-2xl text-base text-white/60 sm:text-lg leading-relaxed">
             Practice incident response with AI-generated scenarios based on real CVEs and active threats.
           </p>
+
+          {/* Inline stats — replaces standalone StatsSection */}
+          <div className="flex items-center justify-center gap-6 sm:gap-10 mb-10 text-sm font-mono">
+            <div className="flex items-center gap-1.5 text-white/40">
+              <span className="text-green-500 font-semibold"><AnimatedCounter target={24} suffix="+" /></span>
+              <span>scenarios</span>
+            </div>
+            <div className="h-3 w-px bg-white/10" />
+            <div className="flex items-center gap-1.5 text-white/40">
+              <span className="text-green-500 font-semibold"><AnimatedCounter target={8} /></span>
+              <span>categories</span>
+            </div>
+            <div className="h-3 w-px bg-white/10" />
+            <div className="flex items-center gap-1.5 text-white/40">
+              <span className="text-white/60 font-semibold">100%</span>
+              <span>free to start</span>
+            </div>
+          </div>
 
           {/* Quick Start — Featured Challenge Card */}
           {featured && (
@@ -154,7 +220,7 @@ export function HeroSection() {
             </div>
           )}
 
-          {/* Fallback CTAs (always visible) */}
+          {/* CTAs */}
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link
               href="/register"

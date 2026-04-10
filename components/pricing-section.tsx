@@ -1,6 +1,9 @@
+"use client"
+
 import Link from "next/link"
 import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useScrollReveal } from "@/hooks/use-scroll-reveal"
 
 interface Plan {
   name: string
@@ -61,11 +64,16 @@ const plans: Plan[] = [
   },
 ]
 
-export function PricingSection() {
+export function PricingSection(): React.ReactElement {
+  const { ref, isVisible } = useScrollReveal()
+
   return (
-    <section id="pricing" className="py-24 border-t border-white/5 sm:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-2xl text-center">
+    <section id="pricing" className="py-24 border-t border-white/5 sm:py-32">
+      <div ref={ref} className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className={cn(
+          "mx-auto max-w-2xl text-center",
+          isVisible ? "reveal-visible" : "reveal-hidden"
+        )}>
           <span className="font-mono text-xs uppercase tracking-wider text-green-500">Pricing</span>
           <h2 className="mt-4 font-mono text-3xl font-bold tracking-tight sm:text-4xl">
             Simple and transparent
@@ -76,14 +84,18 @@ export function PricingSection() {
         </div>
 
         <div className="mx-auto mt-16 grid max-w-5xl gap-8 lg:grid-cols-3">
-          {plans.map((plan) => (
+          {plans.map((plan, index) => (
             <div
               key={plan.name}
               className={cn(
                 "relative rounded-xl border p-8",
+                "transition-all duration-300",
+                "hover:-translate-y-2 hover:shadow-xl",
                 plan.isPopular
-                  ? "border-green-500/40 bg-[#141414] shadow-lg shadow-green-500/10"
-                  : "border-white/5 bg-[#0d0d0f]"
+                  ? "border-green-500/40 bg-[#141414] shadow-lg shadow-green-500/10 hover:shadow-green-500/20"
+                  : "border-white/5 bg-[#0d0d0f] hover:border-white/10 hover:shadow-white/5",
+                isVisible ? "reveal-visible" : "reveal-hidden",
+                `stagger-${index + 1}`
               )}
             >
               {plan.isPopular && (
@@ -118,7 +130,7 @@ export function PricingSection() {
                 <Link
                   href={plan.href}
                   className={cn(
-                    "block w-full rounded-lg px-4 py-2.5 text-center text-sm font-semibold transition-colors duration-200",
+                    "block w-full rounded-lg px-4 py-2.5 text-center text-sm font-semibold transition-all duration-200",
                     plan.isPopular
                       ? "bg-green-500 text-black hover:bg-green-400"
                       : "border border-white/10 bg-transparent text-white/70 hover:border-white/20 hover:text-white"
