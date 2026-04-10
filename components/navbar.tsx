@@ -63,7 +63,7 @@ export function Navbar(): React.ReactElement {
               <>
                 <NavLink href="/simulation/dashboard">Dashboard</NavLink>
                 <NavLink href="/simulation/library">Library</NavLink>
-                <NavLink href="/simulation/create">Simulate</NavLink>
+                <NavLink href="/simulation/create">Practicar</NavLink>
                 <NavLink href="/news">Threat Feed</NavLink>
               </>
             ) : (
@@ -161,7 +161,7 @@ export function Navbar(): React.ReactElement {
                   className="text-sm text-muted-foreground py-1"
                   onClick={() => setIsOpen(false)}
                 >
-                  Simulate
+                  Practicar
                 </Link>
                 <Link
                   href="/news"

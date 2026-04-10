@@ -19,12 +19,12 @@ import Link from 'next/link'
 
 const signupSchema = z
   .object({
-    email: z.string().min(1, 'Email is required').email('Please enter a valid email address'),
-    password: z.string().min(1, 'Password is required').min(6, 'Password must be at least 6 characters'),
-    confirmPassword: z.string().min(1, 'Please confirm your password').min(6, 'Password must be at least 6 characters'),
+    email: z.string().min(1, 'El email es requerido').email('Ingresá un email válido'),
+    password: z.string().min(1, 'La contraseña es requerida').min(6, 'La contraseña debe tener al menos 6 caracteres'),
+    confirmPassword: z.string().min(1, 'Confirmá tu contraseña').min(6, 'La contraseña debe tener al menos 6 caracteres'),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match",
+    message: 'Las contraseñas no coinciden',
     path: ['confirmPassword'],
   })
 
@@ -90,7 +90,7 @@ export function SignupForm({ signup }: SignupFormProps) {
             name="password"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Password</FormLabel>
+                <FormLabel>Contraseña</FormLabel>
                 <FormControl>
                   <Input
                     type="password"
@@ -108,7 +108,7 @@ export function SignupForm({ signup }: SignupFormProps) {
             name="confirmPassword"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Confirm Password</FormLabel>
+                <FormLabel>Confirmar contraseña</FormLabel>
                 <FormControl>
                   <Input
                     type="password"
@@ -122,14 +122,14 @@ export function SignupForm({ signup }: SignupFormProps) {
             )}
           />
           <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? 'Creating account...' : 'Create account'}
+            {isLoading ? 'Creando cuenta...' : 'Crear cuenta'}
           </Button>
         </form>
       </Form>
       <div className="text-center text-sm text-muted-foreground">
-        Already have an account?{' '}
+        ¿Ya tenés cuenta?{' '}
         <Link href="/login" className="text-primary hover:underline">
-          Sign in
+          Iniciá sesión
         </Link>
       </div>
     </div>

@@ -33,7 +33,7 @@ export function StepStack({ selected, onToggle }: StepStackProps) {
         <h2 className="mt-2 text-2xl font-mono font-bold tracking-tight">
           ¿Qué tecnologías usa tu organización?
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-zinc-500">
           Seleccioná todas las que apliquen. Prioriza noticias y challenges relevantes para vos.
         </p>
       </div>
@@ -51,7 +51,7 @@ export function StepStack({ selected, onToggle }: StepStackProps) {
                 "hover:border-green-500/40 hover:bg-green-500/5",
                 isSelected
                   ? "border-green-500 bg-green-500/10 text-green-400"
-                  : "border-border bg-card text-muted-foreground"
+                  : "border-white/10 bg-white/[0.02] text-zinc-500"
               )}
             >
               {option.label}
@@ -60,7 +60,7 @@ export function StepStack({ selected, onToggle }: StepStackProps) {
         })}
       </div>
 
-      <p className="text-xs text-muted-foreground/60">
+      <p className="text-xs text-zinc-500/60">
         Sin selección → las sugerencias serán generales
       </p>
     </div>

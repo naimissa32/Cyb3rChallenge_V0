@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { ExternalLink } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { Navbar } from "@/components/navbar"
 import { CATALOG_CATEGORIES, CATEGORY_MAP } from "@/lib/catalog/categories"
 import type { CatalogChallenge, CatalogCategory } from "@/types/catalog"
 
@@ -206,7 +207,8 @@ export default function ScenarioLibraryPage(): React.ReactElement {
         backgroundImage: "radial-gradient(ellipse at 50% 0%, rgba(34,197,94,0.03) 0%, transparent 50%)",
       }}
     >
-      <div className="max-w-4xl mx-auto px-6 py-12 flex flex-col gap-8">
+      <Navbar />
+      <div className="max-w-4xl mx-auto px-6 pt-24 pb-12 flex flex-col gap-8">
 
         {/* Header */}
         <header className="flex flex-col gap-2">
@@ -283,12 +285,12 @@ export default function ScenarioLibraryPage(): React.ReactElement {
             <p className="font-mono text-sm text-zinc-500">
               No hay escenarios con estos filtros.
             </p>
-            <a
-              href="/simulation/create"
+            <button
+              onClick={() => { setCategoryFilter("all"); setDifficultyFilter("all") }}
               className="font-mono text-sm text-green-400 border border-green-500/30 rounded-sm px-5 py-2 hover:bg-green-500/10 transition-colors"
             >
-              Crear challenge
-            </a>
+              Limpiar filtros
+            </button>
           </div>
         ) : (
           <>
@@ -327,7 +329,7 @@ export default function ScenarioLibraryPage(): React.ReactElement {
             href="/simulation/create"
             className="font-mono text-[11px] text-green-500/70 hover:text-green-400 transition-colors"
           >
-            + Crear challenge
+            + Crear challenge (Pro)
           </a>
           <a
             href="/simulation/tutorial"

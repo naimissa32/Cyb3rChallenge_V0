@@ -23,7 +23,7 @@ export default async function ForgotPasswordPage({
     } = await supabase.auth.getUser()
 
     if (user) {
-      redirect('/profile')
+      redirect('/simulation/dashboard')
     }
   }
 
@@ -31,9 +31,9 @@ export default async function ForgotPasswordPage({
     <div className="flex min-h-screen items-center justify-center p-4">
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
-          <h1 className="text-3xl font-bold">Reset your password</h1>
+          <h1 className="text-3xl font-bold">Recuperar contraseña</h1>
           <p className="mt-2 text-muted-foreground">
-            Enter your email address and we'll send you a link to reset your password
+            Ingresá tu email y te enviamos un link para restablecer tu contraseña
           </p>
         </div>
         <ForgotPasswordForm />

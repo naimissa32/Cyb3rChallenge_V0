@@ -2,49 +2,49 @@
 
 import type React from "react"
 
-import { Cloud, Zap, Shield, GitBranch, Globe, Cpu, Database, Layers, Sparkles } from "lucide-react"
+import { BookOpen, Zap, Shield, Globe, BarChart3, Sparkles, Clock, FileSearch } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 const features = [
   {
-    icon: Cloud,
-    title: "AI-Powered Challenge Generation",
-    description: "Create personalized cybersecurity challenges instantly powered by artificial intelligence.",
+    icon: BookOpen,
+    title: "Catálogo de challenges curados",
+    description: "Accedé a simulaciones de Incident Response basadas en amenazas reales: ransomware, phishing, supply chain attacks y más.",
   },
   {
     icon: Zap,
-    title: "Real-World Scenario-Based Learning",
-    description: "Train your team with interactive scenarios that mirror actual security threats and incidents.",
+    title: "Simulación de IR paso a paso",
+    description: "Viví un incidente completo: desde la alerta inicial hasta la contención y el reporte final, con un Security Lead virtual que te guía.",
   },
   {
     icon: Shield,
-    title: "Gamification & Team Competition",
-    description: "Engage employees with points, leaderboards, rewards, and competitive team challenges.",
+    title: "Dos moods: Chill y War Room",
+    description: "Elegí tu modo de entrenamiento. Chill Mode para aprender sin presión, War Room Mode para simular la urgencia real de una operación crítica.",
   },
   {
-    icon: GitBranch,
-    title: "Real-Time Threat Intelligence Updates",
-    description: "Challenges automatically reflect the latest vulnerabilities and emerging cyber threats.",
+    icon: BarChart3,
+    title: "Debrief con Skill Profile",
+    description: "Al terminar cada simulación, recibís tu score detallado y tu Skill Profile actualizado en 5 dimensiones de seguridad.",
   },
   {
     icon: Globe,
-    title: "Custom Content for Your Organization",
-    description: "Generate challenges tailored to your specific industry, compliance needs, and team skills.",
+    title: "Feed de noticias de seguridad",
+    description: "Mantente al día con las últimas amenazas, CVEs y vulnerabilidades críticas con nuestro feed curado en tiempo real.",
   },
   {
-    icon: Cpu,
-    title: "Team Analytics & Progress Tracking",
-    description: "Get detailed insights into employee learning, knowledge retention, and training effectiveness.",
+    icon: FileSearch,
+    title: "Decision Timeline detallada",
+    description: "Revisá cada decisión que tomaste durante la simulación, con el impacto real que tuvo y qué hubieras podido hacer diferente.",
   },
   {
-    icon: Database,
-    title: "Integration Ready",
-    description: "Connect with your existing security tools, LMS platforms, and authentication systems.",
+    icon: Sparkles,
+    title: "Generación con IA (Plan Pro)",
+    description: "Creá challenges personalizados para tu equipo en segundos usando IA, basados en el contexto específico de tu organización.",
   },
   {
-    icon: Layers,
-    title: "Multi-Level Difficulty Paths",
-    description: "Scale from beginner awareness training to advanced expert-level security challenges.",
+    icon: Clock,
+    title: "Progreso y rachas de práctica",
+    description: "Construí el hábito de entrenar con rachas diarias, logros y seguimiento de progreso a lo largo del tiempo.",
   },
 ]
 
@@ -115,13 +115,13 @@ export function FeaturesSection() {
         <div className="mx-auto max-w-2xl lg:text-center">
           <div className="flex items-center justify-center gap-2 text-sm text-accent">
             <Sparkles className="h-4 w-4" />
-            <span className="font-mono uppercase tracking-wider">Powerful Features</span>
+            <span className="font-mono uppercase tracking-wider">Lo que incluye</span>
           </div>
           <h2 className="mt-4 font-mono text-3xl font-bold tracking-tight sm:text-4xl text-balance">
-            Everything you need to train your security team
+            Todo lo que necesitás para entrenar a tu equipo de seguridad
           </h2>
           <p className="mt-4 text-lg text-muted-foreground">
-            Cyb3rChallenge provides all the tools and features to create engaging, effective cybersecurity training.
+            Cyb3rChallenge combina simulaciones realistas, feedback inteligente y gamificación para que el entrenamiento en ciberseguridad funcione de verdad.
           </p>
         </div>
 

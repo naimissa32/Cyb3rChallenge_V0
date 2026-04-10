@@ -19,11 +19,11 @@ import { resetPassword } from '@/app/reset-password/actions'
 
 const resetPasswordSchema = z
   .object({
-    password: z.string().min(1, 'Password is required').min(6, 'Password must be at least 6 characters'),
-    confirmPassword: z.string().min(1, 'Please confirm your password').min(6, 'Password must be at least 6 characters'),
+    password: z.string().min(1, 'La contraseña es requerida').min(6, 'La contraseña debe tener al menos 6 caracteres'),
+    confirmPassword: z.string().min(1, 'Confirmá tu contraseña').min(6, 'La contraseña debe tener al menos 6 caracteres'),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match",
+    message: 'Las contraseñas no coinciden',
     path: ['confirmPassword'],
   })
 
@@ -84,7 +84,7 @@ export function ResetPasswordForm({ tokenHash }: ResetPasswordFormProps) {
             name="password"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>New Password</FormLabel>
+                <FormLabel>Nueva contraseña</FormLabel>
                 <FormControl>
                   <Input
                     type="password"
@@ -102,7 +102,7 @@ export function ResetPasswordForm({ tokenHash }: ResetPasswordFormProps) {
             name="confirmPassword"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Confirm New Password</FormLabel>
+                <FormLabel>Confirmar nueva contraseña</FormLabel>
                 <FormControl>
                   <Input
                     type="password"
@@ -116,21 +116,21 @@ export function ResetPasswordForm({ tokenHash }: ResetPasswordFormProps) {
             )}
           />
           <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? 'Resetting password...' : 'Reset password'}
+            {isLoading ? 'Restableciendo contraseña...' : 'Restablecer contraseña'}
           </Button>
         </form>
       </Form>
       <div className="text-center text-sm text-muted-foreground space-y-2">
         <div>
-          Remember your password?{' '}
+          ¿Recordaste tu contraseña?{' '}
           <Link href="/login" className="text-primary hover:underline">
-            Sign in
+            Iniciá sesión
           </Link>
         </div>
         <div>
-          Need a new reset link?{' '}
+          ¿Necesitás un nuevo link?{' '}
           <Link href="/forgot-password" className="text-primary hover:underline">
-            Request password reset
+            Solicitar recuperación de contraseña
           </Link>
         </div>
       </div>

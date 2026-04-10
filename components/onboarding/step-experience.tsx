@@ -54,7 +54,7 @@ export function StepExperience({ selected, onSelect }: StepExperienceProps) {
         <h2 className="mt-2 text-2xl font-mono font-bold tracking-tight">
           ¿Cuánta experiencia tenés en IR?
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-zinc-500">
           Define la dificultad sugerida por default. Podés cambiarlo en cualquier momento.
         </p>
       </div>
@@ -72,23 +72,23 @@ export function StepExperience({ selected, onSelect }: StepExperienceProps) {
                 "hover:border-green-500/40 hover:bg-green-500/5",
                 isSelected
                   ? "border-green-500 bg-green-500/10"
-                  : "border-border bg-card"
+                  : "border-white/10 bg-white/[0.02]"
               )}
             >
               <span className="text-sm font-medium">{option.label}</span>
 
               <div className="flex items-center gap-3">
                 {/* Progress bar */}
-                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-border">
+                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/10">
                   <div
                     className={cn(
                       "h-full rounded-full transition-all duration-300",
                       PROGRESS_WIDTH[option.id],
-                      isSelected ? "bg-green-500" : "bg-muted-foreground/30"
+                      isSelected ? "bg-green-500" : "bg-zinc-700"
                     )}
                   />
                 </div>
-                <span className="text-xs text-muted-foreground whitespace-nowrap">
+                <span className="text-xs text-zinc-500 whitespace-nowrap">
                   {option.difficultyLabel}
                 </span>
               </div>

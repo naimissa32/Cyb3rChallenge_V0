@@ -25,7 +25,7 @@ export function RecommendedChallenges({ challenges, profileLabel }: RecommendedC
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <p className="font-mono text-[10px] tracking-[3px] uppercase text-zinc-600">
-            Recomendados para vos
+            {profileLabel ? "Recomendados para vos" : "Populares"}
           </p>
           {profileLabel && (
             <span className="rounded border border-white/5 bg-white/[0.02] px-2 py-0.5 font-mono text-[10px] text-zinc-600">

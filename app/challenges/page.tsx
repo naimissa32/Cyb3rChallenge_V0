@@ -1,15 +1,5 @@
-import { Metadata } from "next"
-import { ChallengesLibrary } from "@/components/challenge/challenges-library"
+import { redirect } from "next/navigation"
 
-export const metadata: Metadata = {
-  title: "My Challenges - Cyb3rChallenge",
-  description: "View and manage your saved cybersecurity challenges",
-}
-
-export default function ChallengesPage() {
-  return (
-    <div className="min-h-screen bg-background">
-      <ChallengesLibrary />
-    </div>
-  )
+export default function Page(): never {
+  redirect("/simulation/library")
 }

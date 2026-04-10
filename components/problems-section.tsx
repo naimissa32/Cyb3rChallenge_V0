@@ -5,28 +5,28 @@ import { AlertTriangle, Clock, TrendingDown, Users, ShieldOff } from "lucide-rea
 const problems = [
   {
     icon: TrendingDown,
-    title: "Threats evolve every day. Teams don't.",
-    description: "New vulnerabilities emerge weekly, but traditional training methods remain static and outdated.",
-  },
-  {
-    icon: Clock,
-    title: "Teams are slow to prepare",
-    description: "By the time your team learns about a threat, attackers have already moved on to new techniques.",
-  },
-  {
-    icon: Users,
-    title: "Bored and disengaged",
-    description: "Generic quizzes and presentations fail to capture attention or simulate real-world pressure.",
+    title: "4.8M profesionales de seguridad faltan globalmente",
+    description: "El déficit de talento en ciberseguridad sigue creciendo. Los equipos existentes están sobrecargados y no dan abasto con la demanda.",
   },
   {
     icon: ShieldOff,
-    title: "Training doesn't reflect reality",
-    description: "Traditional methods don't simulate the urgency, context, or decision-making pressure of real incidents.",
+    title: "El training tradicional no funciona",
+    description: "El 70% de los empleados sigue con comportamientos riesgosos después del entrenamiento. Los quizzes genéricos y las presentaciones no generan retención real.",
+  },
+  {
+    icon: Clock,
+    title: "Los tabletop exercises no escalan",
+    description: "Funcionan cuando se hacen bien, pero requieren un facilitador experto, horas de coordinación y un costo prohibitivo para la mayoría de los equipos.",
+  },
+  {
+    icon: Users,
+    title: "Equipos desconectados del contexto real",
+    description: "Los ejercicios abstractos no simulan la urgencia, el contexto operativo ni la presión de tomar decisiones durante un incidente real.",
   },
   {
     icon: AlertTriangle,
-    title: "Attackers train every day",
-    description: "While your team struggles with outdated content, attackers continuously practice and evolve their tactics.",
+    title: "Los atacantes practican todos los días",
+    description: "Mientras tu equipo revisa slides desactualizadas, los adversarios perfeccionan sus técnicas con escenarios reales. La brecha crece con cada semana.",
   },
 ]
 
@@ -36,10 +36,10 @@ export function ProblemsSection() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl lg:text-center mb-16">
           <h2 className="font-mono text-3xl font-bold tracking-tight sm:text-4xl text-balance mb-4">
-            The Problem: Your Security Team is Falling Behind
+            El problema: tu equipo de seguridad está quedando atrás
           </h2>
           <p className="text-lg text-muted-foreground">
-            Cybersecurity threats evolve constantly, but traditional training methods leave teams unprepared for real-world incidents.
+            Las amenazas evolucionan constantemente, pero los métodos de entrenamiento tradicionales dejan a los equipos sin preparación para incidentes reales.
           </p>
         </div>
 
@@ -60,10 +60,10 @@ export function ProblemsSection() {
 
         <div className="mt-16 text-center">
           <p className="text-lg font-semibold text-foreground">
-            Meanwhile, attackers train every single day.
+            Mientras tanto, los atacantes entrenan todos los días.
           </p>
           <p className="mt-2 text-muted-foreground">
-            Your team needs training that matches their pace and intensity.
+            Tu equipo necesita un entrenamiento que iguale su ritmo e intensidad.
           </p>
         </div>
       </div>

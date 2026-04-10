@@ -1,10 +1,10 @@
 "use client"
 
-import { 
-  Target, 
-  MessageSquare, 
-  Terminal, 
-  BookOpen, 
+import {
+  Target,
+  MessageSquare,
+  Terminal,
+  BookOpen,
   CheckCircle2,
   AlertCircle,
   Users
@@ -13,33 +13,33 @@ import {
 const solutions = [
   {
     icon: Target,
-    title: "Realistic Incident Scenarios",
-    description: "Train with scenarios that mirror actual security incidents, complete with context and urgency.",
+    title: "Challenges basados en CVEs reales",
+    description: "Entrena con escenarios construidos sobre amenazas y vulnerabilidades reales, no ejercicios de laboratorio inventados.",
   },
   {
     icon: MessageSquare,
-    title: "Interactive Narrative with Security Lead",
-    description: "Experience real-time alerts and updates from your security leader, just like in a real incident response.",
+    title: "Narrativa interactiva con el Security Lead",
+    description: "Recibí alertas y actualizaciones en tiempo real de tu líder de seguridad, igual que en un incidente de verdad.",
   },
   {
     icon: Terminal,
-    title: "Command Validation",
-    description: "Practice with actual commands and validate your technical responses in a safe environment.",
+    title: "Sin infraestructura compleja",
+    description: "No necesitás VMs, labs ni configuración previa. Empezá a practicar en segundos desde cualquier dispositivo.",
   },
   {
     icon: BookOpen,
-    title: "Contextualized Technical Questions",
-    description: "Answer questions based on real-world context, not abstract concepts isolated from reality.",
+    title: "Preguntas técnicas contextualizadas",
+    description: "Respondé preguntas basadas en el escenario activo, no conceptos abstractos desconectados de la realidad operativa.",
   },
   {
     icon: AlertCircle,
-    title: "Real Pressure Simulation",
-    description: "Feel the urgency and decision-making pressure of real incidents without the actual risk.",
+    title: "War Room Mode: presión real",
+    description: "Simulá la urgencia y presión de decisión de un incidente crítico sin el riesgo real. También disponible en Chill Mode para práctica relajada.",
   },
   {
     icon: CheckCircle2,
-    title: "Justified Answers & Learning",
-    description: "Understand not just what the answer is, but why it's correct and how it applies to real situations.",
+    title: "Debrief con aprendizaje justificado",
+    description: "Entendé no solo qué era correcto, sino por qué — con explicaciones técnicas y tu Skill Profile actualizado en 5 dimensiones.",
   },
 ]
 
@@ -49,10 +49,10 @@ export function SolutionSection() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl lg:text-center mb-16">
           <h2 className="font-mono text-3xl font-bold tracking-tight sm:text-4xl text-balance mb-4">
-            Train Your Teams the Way They'll Actually Respond
+            Entrená como vas a responder en producción
           </h2>
           <p className="text-lg text-muted-foreground">
-            Cyb3rChallenge prepares your security team with realistic, interactive training that simulates real-world incidents and pressure.
+            Cyb3rChallenge prepara a tu equipo con simulaciones interactivas de Incident Response — gamificadas como Duolingo, con la intensidad de una War Room real.
           </p>
         </div>
 
@@ -76,13 +76,13 @@ export function SolutionSection() {
             <Users className="h-6 w-6 text-accent mt-1 flex-shrink-0" />
             <div>
               <h3 className="font-mono text-xl font-semibold mb-2">
-                Real Training for Real Incidents
+                Entrenamiento real para incidentes reales
               </h3>
               <p className="text-muted-foreground leading-relaxed">
-                Cyb3rChallenge doesn't just teach concepts—it simulates the entire incident response experience. 
-                Your team practices decision-making under pressure, validates technical commands, and learns from 
-                realistic scenarios that reflect the threats they'll actually face. When a real incident happens, 
-                they'll be prepared because they've already experienced it.
+                Cyb3rChallenge no solo enseña conceptos — simula la experiencia completa de Incident Response.
+                Tu equipo practica la toma de decisiones bajo presión, valida respuestas técnicas y aprende de
+                escenarios que reflejan las amenazas que realmente van a enfrentar. Cuando llegue un incidente real,
+                ya lo habrán vivido antes.
               </p>
             </div>
           </div>

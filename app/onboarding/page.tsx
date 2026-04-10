@@ -51,7 +51,7 @@ export default function OnboardingPage() {
   const isLastStep = step === 4
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#060608] p-4">
       <div className="w-full max-w-lg space-y-8">
         {/* Progress indicator */}
         <div className="flex items-center gap-2">
@@ -60,12 +60,12 @@ export default function OnboardingPage() {
               <div
                 className={cn(
                   "h-1.5 w-8 rounded-full transition-all duration-300",
-                  s <= step ? "bg-green-500" : "bg-border"
+                  s <= step ? "bg-green-500" : "bg-white/10"
                 )}
               />
             </div>
           ))}
-          <span className="ml-auto text-xs font-mono text-muted-foreground">
+          <span className="ml-auto text-xs font-mono text-zinc-500">
             {String(step).padStart(2, "0")} / 04
           </span>
         </div>
@@ -99,7 +99,7 @@ export default function OnboardingPage() {
               <button
                 type="button"
                 onClick={prevStep}
-                className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                className="flex items-center gap-2 text-sm text-zinc-500 hover:text-white transition-colors"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Atrás
@@ -112,7 +112,7 @@ export default function OnboardingPage() {
               <button
                 type="button"
                 onClick={handleSkipStack}
-                className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                className="text-sm text-zinc-500 hover:text-white transition-colors"
               >
                 Saltar
               </button>
@@ -127,7 +127,7 @@ export default function OnboardingPage() {
                   "flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-mono font-medium transition-all duration-200",
                   isComplete && !isSaving
                     ? "bg-green-500 text-black hover:bg-green-400"
-                    : "bg-muted text-muted-foreground cursor-not-allowed"
+                    : "bg-white/5 text-zinc-600 cursor-not-allowed"
                 )}
               >
                 {isSaving ? (
@@ -150,8 +150,8 @@ export default function OnboardingPage() {
                 className={cn(
                   "flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-mono font-medium transition-all duration-200",
                   canProceed
-                    ? "bg-foreground text-background hover:bg-foreground/90"
-                    : "bg-muted text-muted-foreground cursor-not-allowed"
+                    ? "bg-green-500 text-black hover:bg-green-400"
+                    : "bg-white/5 text-zinc-600 cursor-not-allowed"
                 )}
               >
                 Continuar

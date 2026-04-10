@@ -67,7 +67,7 @@ export function StepRole({ selected, onSelect }: StepRoleProps) {
         <h2 className="mt-2 text-2xl font-mono font-bold tracking-tight">
           ¿Qué hacés con la seguridad?
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-zinc-500">
           Personaliza el nivel técnico y la narrativa de los challenges.
         </p>
       </div>
@@ -86,20 +86,20 @@ export function StepRole({ selected, onSelect }: StepRoleProps) {
                 "hover:border-green-500/40 hover:bg-green-500/5",
                 isSelected
                   ? "border-green-500 bg-green-500/10"
-                  : "border-border bg-card"
+                  : "border-white/10 bg-white/[0.02]"
               )}
             >
               {Icon && (
                 <Icon
                   className={cn(
                     "h-5 w-5",
-                    isSelected ? "text-green-500" : "text-muted-foreground"
+                    isSelected ? "text-green-500" : "text-zinc-500"
                   )}
                 />
               )}
               <div>
                 <p className="text-sm font-medium">{option.label}</p>
-                <p className="text-xs text-muted-foreground">{option.description}</p>
+                <p className="text-xs text-zinc-500">{option.description}</p>
               </div>
             </button>
           )

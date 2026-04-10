@@ -41,7 +41,7 @@ export function StepContext({ selected, onSelect }: StepContextProps) {
         <h2 className="mt-2 text-2xl font-mono font-bold tracking-tight">
           ¿En qué contexto trabajás?
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-zinc-500">
           Define la escala y complejidad de los escenarios sugeridos.
         </p>
       </div>
@@ -59,18 +59,18 @@ export function StepContext({ selected, onSelect }: StepContextProps) {
                 "hover:border-green-500/40 hover:bg-green-500/5",
                 isSelected
                   ? "border-green-500 bg-green-500/10"
-                  : "border-border bg-card"
+                  : "border-white/10 bg-white/[0.02]"
               )}
             >
               <div
                 className={cn(
                   "mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full",
-                  isSelected ? "bg-green-500" : "bg-muted-foreground/30"
+                  isSelected ? "bg-green-500" : "bg-zinc-600"
                 )}
               />
               <div>
                 <p className="text-sm font-medium">{option.label}</p>
-                <p className="text-xs text-muted-foreground">{option.description}</p>
+                <p className="text-xs text-zinc-500">{option.description}</p>
               </div>
             </button>
           )

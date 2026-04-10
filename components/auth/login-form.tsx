@@ -104,12 +104,12 @@ export function LoginForm({ login }: LoginFormProps) {
                         render={({ field }) => (
                             <FormItem>
                                 <div className="flex items-center justify-between">
-                                    <FormLabel>Password</FormLabel>
-                                    <Link 
-                                        href="/forgot-password" 
+                                    <FormLabel>Contraseña</FormLabel>
+                                    <Link
+                                        href="/forgot-password"
                                         className="text-sm text-muted-foreground hover:text-primary transition-colors"
                                     >
-                                        Forgot password?
+                                        ¿Olvidaste tu contraseña?
                                     </Link>
                                 </div>
                                 <FormControl>
@@ -125,14 +125,14 @@ export function LoginForm({ login }: LoginFormProps) {
                         )}
                     />
                     <Button type="submit" className="w-full" disabled={isLoading}>
-                        {isLoading ? 'Signing in...' : 'Sign in'}
+                        {isLoading ? 'Iniciando sesión...' : 'Iniciar sesión'}
                     </Button>
                 </form>
             </Form>
             <div className="text-center text-sm text-muted-foreground">
-                Don't have an account?{' '}
+                ¿No tenés cuenta?{' '}
                 <Link href="/signup" className="text-primary hover:underline">
-                    Sign up
+                    Registrate
                 </Link>
             </div>
         </div>
