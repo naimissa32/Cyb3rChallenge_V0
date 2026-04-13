@@ -7,34 +7,40 @@
  * Security:
  * - Rate limited: 10 req/min per user/IP
  * - [THREAT_FEED_CONTEXT] marker only accepted via internal X-Source header
- * - Client-provided message history validated (max 10 messages, max 1000 chars each)
+ * - Conversation history stored server-side (refine_sessions table)
+ *   → prevents client-controlled history injection (history poisoning)
+ *   → enforces hard round limit (MAX_ROUNDS) per session
+ *   → sessions expire after 30 min of inactivity
+ * - Falls back to client-provided messages when Supabase is unavailable (dev)
  */
 
+import { createHash } from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import Anthropic from "@anthropic-ai/sdk"
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from "@/types/api"
 import { checkRateLimit } from "@/lib/middleware/rate-limit"
+import { createClient } from "@/lib/supabase/server"
 
 const ENDPOINT = "/api/simulation/refine"
 const HAIKU_MODEL = "claude-haiku-4-5-20251001"
-
-// Increased from 600 to prevent JSON truncation on longer coaching responses.
-// At $0.004/1K output tokens (Haiku), the extra 600 tokens cost ~$0.0024/req max.
 const MAX_TOKENS = 1200
 
 // Conversational endpoint: allow more req/min than generation endpoints.
-// 10/min is generous for normal use but blocks automated abuse loops.
-const RATE_LIMIT_CONFIG = {
-  maxRequests: 10,
-  windowMs: 60 * 1000, // 1 minute
-}
+const RATE_LIMIT_CONFIG = { maxRequests: 10, windowMs: 60 * 1000 }
 
-// Internal marker for Threat Feed context.
-// Only trusted when X-Source: threat-feed header is present (sent by NewsItemCard).
-// User-submitted prompts with this marker get it stripped to prevent system prompt injection.
+// Round limits: hint at 6, hard stop at 8.
+const MAX_ROUNDS = 8
+const SHOULD_GENERATE_ROUND = 6
+
+// Session TTL: 30 minutes of inactivity.
+const SESSION_TTL_MS = 30 * 60 * 1000
+
+// Internal Threat Feed marker — only trusted with X-Source header.
 const THREAT_FEED_MARKER = "[THREAT_FEED_CONTEXT]"
 const THREAT_FEED_HEADER = "threat-feed"
+
+// ─── Schemas ──────────────────────────────────────────────────────────────────
 
 const messageSchema = z.object({
   role: z.enum(["user", "assistant"]),
@@ -42,20 +48,35 @@ const messageSchema = z.object({
 })
 
 const requestSchema = z.object({
+  // Present on follow-up messages after session is established.
+  sessionId: z.string().uuid().optional(),
   prompt: z.string().min(3).max(1500).trim(),
+  // Fallback only — used when Supabase is unavailable (local dev without DB).
   messages: z.array(messageSchema).max(10).default([]),
 })
 
+// ─── Types ────────────────────────────────────────────────────────────────────
+
 export interface RefineResult {
+  sessionId?: string
   message: string
   refinedTopic: string
   suggestedRole?: "ciso" | "security-engineer" | "soc-analyst" | "student"
   suggestedSector?: string
   suggestedDifficulty?: "easy" | "medium" | "hard"
+  /** True when rounds >= SHOULD_GENERATE_ROUND — signals frontend to show generate CTA */
+  shouldGenerate?: boolean
+  roundsUsed?: number
 }
 
-// JSON OUTPUT INSTRUCTION is placed FIRST — Claude Haiku has higher format compliance
-// when the output constraint appears before the role instructions.
+interface StoredMessage {
+  role: "user" | "assistant"
+  content: string
+}
+
+// ─── System Prompt ────────────────────────────────────────────────────────────
+
+// JSON OUTPUT INSTRUCTION placed FIRST — higher format compliance in Haiku.
 const SYSTEM_PROMPT = `CRITICAL OUTPUT FORMAT — Read this first:
 Your response MUST be ONLY valid JSON. No markdown. No prose. No preamble.
 Start your response with { and end with }. Nothing before {. Nothing after }.
@@ -110,10 +131,20 @@ Language: Respond in Latin American Spanish. Technical terms (CVEs, cloud servic
 JSON structure (omit suggestedRole/suggestedSector/suggestedDifficulty if not clearly implied):
 {"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard"}`
 
-/**
- * Default fallback result when the AI response cannot be parsed as JSON.
- * Returns a helpful coaching message instead of a 500 error.
- */
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function hashIp(ip: string): string {
+  return createHash("sha256").update(ip).digest("hex").slice(0, 16)
+}
+
+function getIp(req: NextRequest): string {
+  return (
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    req.headers.get("x-real-ip") ??
+    "unknown"
+  )
+}
+
 function buildFallbackResult(prompt: string): RefineResult {
   return {
     message:
@@ -122,8 +153,110 @@ function buildFallbackResult(prompt: string): RefineResult {
   }
 }
 
+function parseAiResponse(text: string, prompt: string): Record<string, unknown> | null {
+  const match = text.match(/\{[\s\S]*\}/)
+  if (!match) return null
+  try {
+    return JSON.parse(match[0]) as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+function buildRefineResult(
+  raw: Record<string, unknown>,
+  prompt: string,
+  sessionId: string | undefined,
+  rounds: number
+): RefineResult {
+  const validRoles = ["ciso", "security-engineer", "soc-analyst", "student"] as const
+  type ValidRole = (typeof validRoles)[number]
+
+  return {
+    ...(sessionId ? { sessionId } : {}),
+    message:
+      typeof raw.message === "string"
+        ? raw.message
+        : "¿Podés darme más detalles sobre el escenario que querés practicar?",
+    refinedTopic: typeof raw.refinedTopic === "string" ? raw.refinedTopic : prompt,
+    ...(typeof raw.suggestedRole === "string" && validRoles.includes(raw.suggestedRole as ValidRole)
+      ? { suggestedRole: raw.suggestedRole as ValidRole }
+      : {}),
+    ...(typeof raw.suggestedSector === "string" && raw.suggestedSector.length > 0
+      ? { suggestedSector: raw.suggestedSector }
+      : {}),
+    ...(raw.suggestedDifficulty === "easy" ||
+    raw.suggestedDifficulty === "medium" ||
+    raw.suggestedDifficulty === "hard"
+      ? { suggestedDifficulty: raw.suggestedDifficulty }
+      : {}),
+    ...(rounds >= SHOULD_GENERATE_ROUND ? { shouldGenerate: true } : {}),
+    roundsUsed: rounds,
+  }
+}
+
+// ─── Supabase session helpers ─────────────────────────────────────────────────
+
+type SupabaseClient = NonNullable<Awaited<ReturnType<typeof createClient>>>
+
+async function loadSession(
+  supabase: SupabaseClient,
+  sessionId: string
+): Promise<{ messages: StoredMessage[]; rounds: number } | null> {
+  const { data, error } = await supabase
+    .from("refine_sessions")
+    .select("messages, rounds")
+    .eq("id", sessionId)
+    .gt("expires_at", new Date().toISOString())
+    .single()
+
+  if (error || !data) return null
+  return {
+    messages: (data.messages as StoredMessage[]) ?? [],
+    rounds: (data.rounds as number) ?? 0,
+  }
+}
+
+async function createSession(
+  supabase: SupabaseClient,
+  userId: string | null,
+  ipHash: string
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("refine_sessions")
+    .insert({ user_id: userId, ip_hash: ipHash, messages: [], rounds: 0 })
+    .select("id")
+    .single()
+
+  if (error || !data) {
+    console.error(`[${ENDPOINT}] Failed to create session:`, error?.message)
+    return null
+  }
+  return data.id as string
+}
+
+async function saveSession(
+  supabase: SupabaseClient,
+  sessionId: string,
+  messages: StoredMessage[],
+  rounds: number
+): Promise<void> {
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString()
+  const { error } = await supabase
+    .from("refine_sessions")
+    .update({ messages, rounds, expires_at: expiresAt })
+    .eq("id", sessionId)
+
+  if (error) {
+    // Non-fatal: session just won't be extended, will expire naturally.
+    console.error(`[${ENDPOINT}] Failed to save session:`, error.message)
+  }
+}
+
+// ─── Route Handler ────────────────────────────────────────────────────────────
+
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  // Rate limit check — before any expensive operations
+  // Rate limit — before any expensive operations.
   const rateLimitResult = await checkRateLimit(req, ENDPOINT, RATE_LIMIT_CONFIG)
   if (!rateLimitResult.allowed) {
     return NextResponse.json(
@@ -141,6 +274,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     )
   }
 
+  // Parse body.
   let body: unknown
   try {
     body = await req.json()
@@ -159,12 +293,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     )
   }
 
-  const { messages } = parsed.data
+  const { sessionId: incomingSessionId, messages: clientMessages } = parsed.data
   let { prompt } = parsed.data
 
-  // Security: strip [THREAT_FEED_CONTEXT] marker from user-submitted prompts.
-  // The marker is only trusted when the request comes from an internal component
-  // via the X-Source: threat-feed header (set by NewsItemCard).
+  // Security: strip [THREAT_FEED_CONTEXT] from user-submitted prompts.
+  // Marker is only trusted when X-Source: threat-feed header is present.
   const isFromThreatFeed =
     req.headers.get("x-source") === THREAT_FEED_HEADER &&
     prompt.startsWith(THREAT_FEED_MARKER)
@@ -173,6 +306,98 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     prompt = prompt.replace(/\[THREAT_FEED_CONTEXT\]/gi, "").trim()
   }
 
+  // Try to establish Supabase session. Falls back to client messages if unavailable.
+  const supabase = await createClient()
+
+  let userId: string | null = null
+  let sessionId: string | undefined
+  let conversationHistory: StoredMessage[] = []
+  let currentRounds = 0
+  let useServerSideSessions = false
+
+  if (supabase) {
+    useServerSideSessions = true
+
+    // Get authenticated user if available (sessions work for anon too).
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      userId = user?.id ?? null
+    } catch {
+      userId = null
+    }
+
+    const ipHash = hashIp(getIp(req))
+
+    if (incomingSessionId) {
+      // Load existing session.
+      const session = await loadSession(supabase, incomingSessionId)
+      if (session) {
+        sessionId = incomingSessionId
+        conversationHistory = session.messages
+        currentRounds = session.rounds
+      }
+      // If session expired or not found, we'll create a new one below.
+    }
+
+    if (!sessionId) {
+      // First call or expired session — create a new one.
+      const newId = await createSession(supabase, userId, ipHash)
+      if (newId) {
+        sessionId = newId
+        conversationHistory = []
+        currentRounds = 0
+      } else {
+        // createSession failed — degrade to client-side messages.
+        useServerSideSessions = false
+      }
+    }
+  }
+
+  // Hard stop at MAX_ROUNDS.
+  if (useServerSideSessions && currentRounds >= MAX_ROUNDS) {
+    return NextResponse.json(
+      createErrorResponse(
+        ApiErrorCode.FORBIDDEN,
+        "Límite de conversación alcanzado. ¡Generá el challenge ahora con el tema que tenés!"
+      ),
+      { status: 403 }
+    )
+  }
+
+  // Build conversation for LLM.
+  // Server-side: use stored history + new user message.
+  // Fallback: use client-provided messages (dev without DB).
+  let conversationMessages: Anthropic.MessageParam[]
+
+  if (useServerSideSessions) {
+    // For the first message, wrap the prompt to give the AI context.
+    const isFirstMessage = conversationHistory.length === 0
+    const newUserContent = isFirstMessage
+      ? isFromThreatFeed
+        ? prompt
+        : `Mi idea para el escenario: "${prompt}"`
+      : prompt
+
+    conversationMessages = [
+      ...conversationHistory.map((m) => ({
+        role: m.role as "user" | "assistant",
+        content: m.content,
+      })),
+      { role: "user" as const, content: newUserContent },
+    ]
+  } else {
+    // Fallback: replicate original behavior using client messages.
+    const firstMessage = isFromThreatFeed ? prompt : `Mi idea para el escenario: "${prompt}"`
+    conversationMessages = [
+      { role: "user" as const, content: firstMessage },
+      ...clientMessages.map((m) => ({
+        role: m.role as "user" | "assistant",
+        content: m.content,
+      })),
+    ]
+  }
+
+  // Call Claude.
   const rawKey = process.env.ANTHROPIC_API_KEY_2 ?? process.env.ANTHROPIC_API_KEY
   if (!rawKey) {
     return NextResponse.json(
@@ -184,18 +409,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const cleanKey = rawKey.trim().replace(/^['"]|['"]$/g, "")
   const anthropic = new Anthropic({ apiKey: cleanKey })
 
-  const firstMessage = isFromThreatFeed
-    ? prompt
-    : `Mi idea para el escenario: "${prompt}"`
-
-  const conversationMessages: Anthropic.MessageParam[] = [
-    { role: "user", content: firstMessage },
-    ...messages.map((m) => ({
-      role: m.role as "user" | "assistant",
-      content: m.content,
-    })),
-  ]
-
   try {
     const response = await anthropic.messages.create({
       model: HAIKU_MODEL,
@@ -204,45 +417,45 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       messages: conversationMessages,
     })
 
-    const textBlock = response.content.find(
-      (b): b is Anthropic.TextBlock => b.type === "text"
-    )
+    const textBlock = response.content.find((b): b is Anthropic.TextBlock => b.type === "text")
+
     if (!textBlock?.text) {
-      // Empty response — return fallback instead of 500
-      return NextResponse.json(createSuccessResponse<RefineResult>(buildFallbackResult(prompt)))
+      return NextResponse.json(
+        createSuccessResponse<RefineResult>({
+          ...buildFallbackResult(prompt),
+          ...(sessionId ? { sessionId } : {}),
+        })
+      )
     }
 
-    // Extract JSON — Claude occasionally prefixes with whitespace or a brief note
-    const jsonMatch = textBlock.text.match(/\{[\s\S]*\}/)
-    if (!jsonMatch) {
-      // Non-JSON response — return fallback instead of 500
+    const raw = parseAiResponse(textBlock.text, prompt)
+    if (!raw) {
       console.error(`[POST ${ENDPOINT}] Non-JSON response from AI:`, textBlock.text.slice(0, 200))
-      return NextResponse.json(createSuccessResponse<RefineResult>(buildFallbackResult(prompt)))
+      return NextResponse.json(
+        createSuccessResponse<RefineResult>({
+          ...buildFallbackResult(prompt),
+          ...(sessionId ? { sessionId } : {}),
+        })
+      )
     }
 
-    const raw = JSON.parse(jsonMatch[0]) as Record<string, unknown>
+    const newRounds = currentRounds + 1
+    const result = buildRefineResult(raw, prompt, sessionId, newRounds)
 
-    const validRoles = ["ciso", "security-engineer", "soc-analyst", "student"] as const
-    type ValidRole = (typeof validRoles)[number]
-
-    const result: RefineResult = {
-      message:
-        typeof raw.message === "string"
-          ? raw.message
-          : "¿Podés darme más detalles sobre el escenario que querés practicar?",
-      refinedTopic: typeof raw.refinedTopic === "string" ? raw.refinedTopic : prompt,
-      ...(typeof raw.suggestedRole === "string" &&
-      validRoles.includes(raw.suggestedRole as ValidRole)
-        ? { suggestedRole: raw.suggestedRole as ValidRole }
-        : {}),
-      ...(typeof raw.suggestedSector === "string" && raw.suggestedSector.length > 0
-        ? { suggestedSector: raw.suggestedSector }
-        : {}),
-      ...(raw.suggestedDifficulty === "easy" ||
-      raw.suggestedDifficulty === "medium" ||
-      raw.suggestedDifficulty === "hard"
-        ? { suggestedDifficulty: raw.suggestedDifficulty }
-        : {}),
+    // Persist updated history server-side.
+    if (useServerSideSessions && sessionId) {
+      const aiResponseText = typeof raw.message === "string" ? raw.message : ""
+      const lastUserMessage = conversationMessages[conversationMessages.length - 1]
+      // MessageParam.content can be string | ContentBlock[] — we only store strings.
+      const lastUserContent =
+        typeof lastUserMessage?.content === "string" ? lastUserMessage.content : prompt
+      const updatedHistory: StoredMessage[] = [
+        ...conversationHistory,
+        { role: "user", content: lastUserContent },
+        { role: "assistant", content: aiResponseText },
+      ]
+      // Fire and forget — don't block the response on DB write.
+      void saveSession(supabase!, sessionId, updatedHistory, newRounds)
     }
 
     return NextResponse.json(createSuccessResponse<RefineResult>(result))

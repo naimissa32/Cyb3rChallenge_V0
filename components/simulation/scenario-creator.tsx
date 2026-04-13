@@ -90,6 +90,10 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
   const [chatInput, setChatInput] = useState("")
   const [lastResult, setLastResult] = useState<RefineResult | null>(null)
   const [applied, setApplied] = useState(false)
+  // Server-side session ID — returned on first call, sent on all subsequent calls.
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  // True when backend signals the user should generate the challenge now.
+  const [shouldGenerate, setShouldGenerate] = useState(false)
   const hasAutoCalledRef = useRef(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -97,7 +101,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
   useEffect(() => {
     if (hasAutoCalledRef.current || !initialPrompt) return
     hasAutoCalledRef.current = true
-    void callRefine([], null, initialPrompt)
+    void callRefine(null, initialPrompt)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPrompt])
 
@@ -105,17 +109,19 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages, loading])
 
-  async function callRefine(history: PromptMessage[], userInput: string | null, promptOverride?: string): Promise<void> {
+  async function callRefine(userInput: string | null, promptOverride?: string): Promise<void> {
     setLoading(true)
-    const prompt = promptOverride ?? userInput ?? ""
-
-    const apiMessages: PromptMessage[] = userInput
-      ? [...history, { role: "user", content: userInput }]
-      : history
 
     try {
-      const effectivePrompt = promptOverride ?? initialPrompt ?? prompt
-      const isThreatFeed = effectivePrompt.startsWith("[THREAT_FEED_CONTEXT]")
+      // First call: send initial prompt (+ threat feed header if applicable).
+      // Follow-up calls: send sessionId + new user message.
+      const effectivePrompt = promptOverride ?? initialPrompt ?? userInput ?? ""
+      const isFirstCall = sessionId === null
+      const isThreatFeed = isFirstCall && effectivePrompt.startsWith("[THREAT_FEED_CONTEXT]")
+
+      const requestBody = isFirstCall
+        ? { prompt: effectivePrompt }
+        : { sessionId, prompt: userInput ?? "" }
 
       const res = await fetch("/api/simulation/refine", {
         method: "POST",
@@ -123,7 +129,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
           "Content-Type": "application/json",
           ...(isThreatFeed ? { "X-Source": "threat-feed" } : {}),
         },
-        body: JSON.stringify({ prompt: effectivePrompt, messages: apiMessages }),
+        body: JSON.stringify(requestBody),
       })
       const json: { success: boolean; data?: RefineResult; error?: { message: string } } =
         await res.json()
@@ -131,6 +137,17 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
       if (!json.success || !json.data) throw new Error(json.error?.message ?? "Refine failed")
 
       const result = json.data
+
+      // Persist session ID from first response.
+      if (result.sessionId && !sessionId) {
+        setSessionId(result.sessionId)
+      }
+
+      // Signal to show generate CTA when backend hints it's time.
+      if (result.shouldGenerate) {
+        setShouldGenerate(true)
+      }
+
       setLastResult(result)
       setApplied(false)
 
@@ -171,7 +188,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
       onTopicChange(input)
     }
 
-    void callRefine(messages, input)
+    void callRefine(input)
   }
 
   function handleApply(): void {
@@ -292,6 +309,16 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
               {applied ? "✓ Aplicado" : "Usar este"}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Generate CTA — shown when backend hints the user has refined enough */}
+      {shouldGenerate && (
+        <div className="px-4 py-2 border-t border-green-500/20 bg-green-500/[0.04] flex items-center gap-2">
+          <span className="w-1 h-1 rounded-full bg-green-500 flex-shrink-0" />
+          <p className="font-mono text-[10px] text-green-400/80 flex-1">
+            Ya tenés suficiente contexto — podés generar el challenge.
+          </p>
         </div>
       )}
 
