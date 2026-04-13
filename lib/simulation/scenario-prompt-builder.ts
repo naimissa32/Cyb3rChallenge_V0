@@ -46,14 +46,45 @@ export function buildScenarioPrompt(
   research: ValidatedInformation,
   options?: PromptBuildOptions
 ): string {
+  // Improvement #5: warn when difficulty is not set (defaults to "medium" silently)
+  if (!input.difficulty) {
+    console.warn(
+      "[buildScenarioPrompt] input.difficulty is not set — defaulting to 'medium'. " +
+        "Pass difficulty explicitly to ensure correct scenario generation."
+    )
+  }
+
+  // Improvement #3: Dynamic token budget for research section.
+  // Build all non-research sections first to measure their size, then allocate
+  // the remaining chars to research to stay under ~9K input tokens.
+  const TARGET_CHARS = 36_000 // ~9 000 tokens at ~4 chars/token
+  const roleSection = buildRoleSystemSection(input)
+  const narrativeSection = buildNarrativeVoiceSection()
+  const actionSection = buildActionGenerationSection()
+  const difficultySection = buildDifficultySection(input.difficulty ?? "medium")
+  const userRequestSection = buildUserRequestSection(input)
+  const schemaSection = buildSchemaSection()
+
+  const fixedChars =
+    roleSection.length +
+    narrativeSection.length +
+    actionSection.length +
+    difficultySection.length +
+    userRequestSection.length +
+    schemaSection.length +
+    12 // separator newlines
+
+  const researchBudget = Math.max(2_000, TARGET_CHARS - fixedChars)
+  const researchSection = buildResearchSection(research, researchBudget)
+
   const sections = [
-    buildRoleSystemSection(input),
-    buildNarrativeVoiceSection(),
-    buildActionGenerationSection(),
-    buildDifficultySection(input.difficulty ?? "medium"),
-    buildResearchSection(research),
-    buildUserRequestSection(input),
-    buildSchemaSection(),
+    roleSection,
+    narrativeSection,
+    actionSection,
+    difficultySection,
+    researchSection,
+    userRequestSection,
+    schemaSection,
   ]
 
   // Inject adaptive difficulty section if user has enough history
@@ -232,18 +263,38 @@ OPTIMAL SEQUENCE: Reflects expert-level decision making — not the most obvious
   return configs[difficulty] ?? configs["medium"]!
 }
 
-function buildResearchSection(research: ValidatedInformation): string {
+/**
+ * Build the threat intelligence section of the prompt.
+ *
+ * @param research - Validated threat intelligence data
+ * @param budget - Max characters to use for this section (default 8 000 ≈ 2 000 tokens).
+ *   Caller should pass `TARGET_CHARS - fixedSectionsLength` so the total prompt stays
+ *   under the ~9K token ceiling and avoids expensive Sonnet context overflows.
+ */
+function buildResearchSection(research: ValidatedInformation, budget = 8_000): string {
   const parts: string[] = []
+  let used = 0
+
+  function addPart(text: string): boolean {
+    if (used + text.length > budget) return false
+    parts.push(text)
+    used += text.length + 2 // +2 for "\n\n" separator
+    return true
+  }
 
   if (research.vulnerabilities.length > 0) {
-    const cveList = research.vulnerabilities
-      .slice(0, 5)
-      .map(
-        (v) =>
-          `- ${v.cve} (${v.severity}, CVSS ${v.cvssScore}): ${v.title}\n  Vectors: ${v.attackVectors.slice(0, 3).join(", ")}\n  Systems: ${v.affectedSystems.slice(0, 3).join(", ")}`
-      )
-      .join("\n")
-    parts.push(`## Threat Intelligence — CVEs\n${cveList}`)
+    // Progressively add CVEs until budget is reached
+    const cveParts: string[] = []
+    for (const v of research.vulnerabilities.slice(0, 5)) {
+      const entry = `- ${v.cve} (${v.severity}, CVSS ${v.cvssScore}): ${v.title}\n  Vectors: ${v.attackVectors.slice(0, 3).join(", ")}\n  Systems: ${v.affectedSystems.slice(0, 3).join(", ")}`
+      if (used + entry.length < budget) {
+        cveParts.push(entry)
+        used += entry.length + 1
+      } else break
+    }
+    if (cveParts.length > 0) {
+      parts.push(`## Threat Intelligence — CVEs\n${cveParts.join("\n")}`)
+    }
   }
 
   if (research.attackStructure) {
@@ -252,7 +303,7 @@ function buildResearchSection(research: ValidatedInformation): string {
       .slice(0, 5)
       .map((s) => `  Step ${s.step}: ${s.technique} — ${s.description}`)
       .join("\n")
-    parts.push(
+    addPart(
       `## Attack Structure\n- Initial Access: ${as.initialAccess}\n- MITRE Techniques: ${as.mitreTechniques.slice(0, 6).join(", ")}\n- Lateral Movement: ${as.lateralMovement.slice(0, 3).join(", ")}\n- Impact: ${as.impact.slice(0, 3).join(", ")}\n- Attack Chain:\n${chain}`
     )
   }
@@ -262,18 +313,23 @@ function buildResearchSection(research: ValidatedInformation): string {
       .slice(0, 3)
       .map((m) => `  - ${m.type}: ${m.description.substring(0, 120)}`)
       .join("\n")
-    parts.push(`## Mitigations\n${mitigations}`)
+    addPart(`## Mitigations\n${mitigations}`)
   }
 
   if (research.context) {
     const ctx = research.context
-    parts.push(
-      `## Threat Intelligence Context\n### CVE / Vulnerability Research\n${ctx.rootCause.substring(0, 600)}\n\n### Attack Techniques & Incidents\n${ctx.attackMechanism.substring(0, 600)}\n\n### Business Impact\n${ctx.businessImpact.substring(0, 100)}`
+    // Dynamically truncate context fields proportionally to remaining budget
+    const remaining = Math.max(0, budget - used)
+    const rootCauseLen = Math.min(600, Math.floor(remaining * 0.45))
+    const attackMechanismLen = Math.min(600, Math.floor(remaining * 0.45))
+    const businessImpactLen = Math.min(100, Math.floor(remaining * 0.1))
+    addPart(
+      `## Threat Intelligence Context\n### CVE / Vulnerability Research\n${ctx.rootCause.substring(0, rootCauseLen)}\n\n### Attack Techniques & Incidents\n${ctx.attackMechanism.substring(0, attackMechanismLen)}\n\n### Business Impact\n${ctx.businessImpact.substring(0, businessImpactLen)}`
     )
   }
 
   if (research.sources.length > 0) {
-    parts.push(
+    addPart(
       `## Sources\n${research.sources
         .slice(0, 4)
         .map((s) => `- ${s}`)
@@ -461,6 +517,17 @@ Effect types:
 { "type": "game-over", "reason": string }
 
 Replace all placeholder IDs with ACTUAL ids from your nodes/edges arrays.
+
+## PRE-OUTPUT SELF-CHECK — verify each item before generating JSON:
+□ All 11 ActionIds present in the "actions" array?
+□ "document-findings" actionEffects include { "type": "game-over", "reason": "success" }?
+□ "assess-alert" action starts as "available" (not "locked")?
+□ Exactly 2 attackerEvents (no more, no less)?
+□ Exactly 2 artifacts, each with "visibleOnStart": false?
+□ All nodes start as "hidden" except exactly one entry point with state "unknown"?
+□ Every locked action is reachable via at least one "unlock-action" effect in another action?
+□ No nodeId or edgeId referenced in effects that isn't defined in the nodes/edges arrays?
+If any check fails, correct it before outputting JSON.
 
 ## ⚠ OUTPUT SIZE CONSTRAINT — MANDATORY
 Your response MUST be a single COMPLETE JSON object under 8000 tokens.
