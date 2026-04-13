@@ -17,6 +17,23 @@ export interface PromptBuildOptions {
 }
 
 /**
+ * Sanitize user-provided strings before interpolating into the LLM prompt.
+ *
+ * Prevents prompt injection via newline-based instruction overrides and
+ * markdown-style headers that could confuse the model's section parsing.
+ * Applied to: topic, sector, context — all fields that come directly from user input.
+ */
+function sanitizeForPrompt(value: string, maxLength = 500): string {
+  return value
+    .replace(/\n{2,}/g, "\n")        // collapse multiple newlines → single newline
+    .replace(/^#{1,6}\s+/gm, "")     // strip markdown headers (# Title, ## Section)
+    .replace(/`{1,3}/g, "")          // strip backticks (code block delimiters)
+    .replace(/\[.*?\]\(.*?\)/g, "")  // strip markdown links
+    .trim()
+    .slice(0, maxLength)
+}
+
+/**
  * Build the full prompt for scenario generation.
  *
  * @param input - User-provided generation parameters
@@ -96,9 +113,9 @@ LEARNING OBJECTIVES: Fundamental IR concepts, log reading, basic threat identifi
 
 ${framework}
 
-${input.sector ? `INDUSTRY SECTOR: ${input.sector}. Tailor the scenario to this sector's specific threats, regulations, compliance requirements, and infrastructure patterns.` : ""}
-${input.focus?.length ? `FOCUS AREAS: ${input.focus.join(", ")}. Emphasize these aspects in the scenario design, commands, and learning outcomes.` : ""}
-${input.context ? `ADDITIONAL CONTEXT: ${input.context}` : ""}
+${input.sector ? `INDUSTRY SECTOR: ${sanitizeForPrompt(input.sector, 100)}. Tailor the scenario to this sector's specific threats, regulations, compliance requirements, and infrastructure patterns.` : ""}
+${input.focus?.length ? `FOCUS AREAS: ${input.focus.map((f) => sanitizeForPrompt(f, 100)).join(", ")}. Emphasize these aspects in the scenario design, commands, and learning outcomes.` : ""}
+${input.context ? `ADDITIONAL CONTEXT: ${sanitizeForPrompt(input.context, 400)}` : ""}
 
 LANGUAGE: All text content (chat messages, labels, descriptions, narratives, objectives, stage labels) MUST be written in Spanish (Latin American Spanish). Technical terms (CVEs, IDs, commands, IP addresses, ARNs) stay in English. The scenario id, node ids, edge ids stay in kebab-case English.`
 }
@@ -268,13 +285,13 @@ function buildResearchSection(research: ValidatedInformation): string {
 }
 
 function buildUserRequestSection(input: ScenarioGenerationInput): string {
-  const lines = [`## Generation Request`, `Topic: ${input.topic}`]
+  const lines = [`## Generation Request`, `Topic: ${sanitizeForPrompt(input.topic, 500)}`]
 
   if (input.role) lines.push(`Role: ${input.role}`)
-  if (input.sector) lines.push(`Sector: ${input.sector}`)
+  if (input.sector) lines.push(`Sector: ${sanitizeForPrompt(input.sector, 100)}`)
   if (input.difficulty) lines.push(`Difficulty: ${input.difficulty}`)
-  if (input.focus?.length) lines.push(`Focus: ${input.focus.join(", ")}`)
-  if (input.context) lines.push(`Context: ${input.context}`)
+  if (input.focus?.length) lines.push(`Focus: ${input.focus.map((f) => sanitizeForPrompt(f, 100)).join(", ")}`)
+  if (input.context) lines.push(`Context: ${sanitizeForPrompt(input.context, 400)}`)
 
   return lines.join("\n")
 }

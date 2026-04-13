@@ -114,10 +114,16 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
       : history
 
     try {
+      const effectivePrompt = promptOverride ?? initialPrompt ?? prompt
+      const isThreatFeed = effectivePrompt.startsWith("[THREAT_FEED_CONTEXT]")
+
       const res = await fetch("/api/simulation/refine", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: promptOverride ?? initialPrompt ?? prompt, messages: apiMessages }),
+        headers: {
+          "Content-Type": "application/json",
+          ...(isThreatFeed ? { "X-Source": "threat-feed" } : {}),
+        },
+        body: JSON.stringify({ prompt: effectivePrompt, messages: apiMessages }),
       })
       const json: { success: boolean; data?: RefineResult; error?: { message: string } } =
         await res.json()
@@ -568,7 +574,7 @@ export function ScenarioCreator({ initialPrompt }: ScenarioCreatorProps) {
             <span className="text-white/90">SIMULATION</span>
           </h1>
           <p className="font-sans text-xs text-white/30 tracking-wide">
-            Powered by live threat intelligence · CVEs · MITRE ATT&CK
+            Powered by live threat intelligence · MITRE ATT&CK · Real incidents
           </p>
         </div>
 

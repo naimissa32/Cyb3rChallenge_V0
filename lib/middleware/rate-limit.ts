@@ -32,6 +32,10 @@ export interface RateLimitConfig {
 }
 
 export const DEFAULT_RATE_LIMITS: Record<string, RateLimitConfig> = {
+  '/api/simulation/refine': {
+    maxRequests: 10, // 10 chat messages per minute — conversational cadence
+    windowMs: 60 * 1000,
+  },
   '/api/conversation': {
     maxRequests: 10, // 10 messages per minute
     windowMs: 60 * 1000,
