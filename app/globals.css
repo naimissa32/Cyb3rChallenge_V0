@@ -233,6 +233,20 @@
   }
 }
 
+/* Infinite marquee for threat ticker */
+@keyframes marquee {
+  from { transform: translateX(0) }
+  to   { transform: translateX(-50%) }
+}
+
+.animate-marquee {
+  animation: marquee 40s linear infinite;
+}
+
+.animate-marquee-paused {
+  animation-play-state: paused;
+}
+
 .animate-severity-shimmer {
   background-size: 200% 100%;
   animation: severityShimmer 3s ease-in-out infinite;

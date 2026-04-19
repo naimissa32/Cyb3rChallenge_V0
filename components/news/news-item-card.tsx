@@ -65,9 +65,17 @@ export function NewsItemCard({ item, isTagged, onToggleTag }: NewsItemCardProps)
           <span>{item.severity}</span>
         </div>
 
-        <span className="text-xs text-muted-foreground font-mono truncate">
-          {item.source} · {relativeTime}
-        </span>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <img
+            src={`https://${item.source}/favicon.ico`}
+            alt=""
+            className="h-3.5 w-3.5 rounded-sm opacity-50 flex-shrink-0"
+            onError={(e) => { e.currentTarget.style.display = "none" }}
+          />
+          <span className="text-xs text-muted-foreground font-mono truncate">
+            {item.source} · {relativeTime}
+          </span>
+        </div>
       </div>
 
       {/* Title */}
@@ -86,20 +94,25 @@ export function NewsItemCard({ item, isTagged, onToggleTag }: NewsItemCardProps)
         {item.summary}
       </p>
 
-      {/* CVE chips + tag button */}
+      {/* Category + CVE chips + tag button */}
       <div className="flex items-center justify-between gap-2 mt-auto pt-1">
         <div className="flex flex-wrap gap-1.5">
-          {item.cves.slice(0, 3).map((cve) => (
+          {/* Category chip */}
+          <span className="font-mono text-[10px] px-2 py-0.5 rounded border border-green-500/20 bg-green-500/5 text-green-500/70 uppercase tracking-wide">
+            {item.category}
+          </span>
+          {/* CVE chips */}
+          {item.cves.slice(0, 2).map((cve) => (
             <span
               key={cve}
-              className="font-mono text-xs px-2 py-0.5 rounded border border-border text-muted-foreground"
+              className="font-mono text-[10px] px-2 py-0.5 rounded border border-border text-muted-foreground"
             >
               {cve}
             </span>
           ))}
-          {item.cves.length > 3 && (
-            <span className="font-mono text-xs px-2 py-0.5 rounded border border-border text-muted-foreground">
-              +{item.cves.length - 3}
+          {item.cves.length > 2 && (
+            <span className="font-mono text-[10px] px-2 py-0.5 rounded border border-border text-muted-foreground">
+              +{item.cves.length - 2}
             </span>
           )}
         </div>

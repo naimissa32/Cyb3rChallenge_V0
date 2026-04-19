@@ -133,7 +133,7 @@ export function NewsFeed() {
           <span className="text-green-500">Feed</span>
         </h1>
         <p className="font-sans text-sm text-muted-foreground max-w-xl">
-          Amenazas reales en tiempo real. Selecciona incidentes y genera un challenge personalizado basado en CVEs activos.
+          Amenazas reales en tiempo real. Seleccioná incidentes y generá un challenge personalizado basado en las últimas amenazas activas.
         </p>
 
         {fetchedAt && !isLoading && (

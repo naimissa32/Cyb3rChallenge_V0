@@ -2,8 +2,9 @@
 
 import type React from "react"
 
-import { useEffect, useState, useRef, useCallback } from "react"
+import { useEffect, useState, useRef } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { ArrowRight, Play } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { CatalogChallenge } from "@/types/catalog"
@@ -53,18 +54,36 @@ function AnimatedCounter({ target, suffix = "" }: { target: number; suffix?: str
   )
 }
 
+// ─── Rotating placeholder (for challenge input) ─────────────────────────────
+
+const PLACEHOLDER_EXAMPLES = [
+  "Create an AWS IAM privilege escalation challenge",
+  "Simulate a phishing attack for HR",
+  "Train my team on OAuth token abuse",
+  "Build a Kubernetes misconfiguration scenario",
+]
+
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function HeroSection(): React.ReactElement {
+  const router = useRouter()
+
   const [displayedText1, setDisplayedText1] = useState("")
   const [displayedText2, setDisplayedText2] = useState("")
   const [isTypingDone, setIsTypingDone] = useState(false)
   const [featured, setFeatured] = useState<CatalogChallenge | null>(null)
 
-  const text1 = "Train before."
-  const text2 = "Threats arrive."
+  // Challenge input state
+  const [inputValue, setInputValue] = useState("")
+  const [isInputFocused, setIsInputFocused] = useState(false)
+  const [placeholderIndex, setPlaceholderIndex] = useState(0)
+  const [displayedPlaceholder, setDisplayedPlaceholder] = useState("")
+  const [isDeleting, setIsDeleting] = useState(false)
 
-  // Typewriter effect
+  const text1 = "Your attackers prepare."
+  const text2 = "Do you?"
+
+  // Typewriter effect for headline
   useEffect(() => {
     let currentIndex = 0
     const fullText = text1 + "|" + text2
@@ -84,6 +103,43 @@ export function HeroSection(): React.ReactElement {
 
     return () => clearInterval(typeInterval)
   }, [])
+
+  // Rotating placeholder with typewriter effect for input
+  useEffect(() => {
+    let timeout: NodeJS.Timeout
+    const currentExample = PLACEHOLDER_EXAMPLES[placeholderIndex]
+
+    if (isDeleting) {
+      if (displayedPlaceholder.length > 0) {
+        timeout = setTimeout(() => {
+          setDisplayedPlaceholder(displayedPlaceholder.slice(0, -1))
+        }, 30)
+      } else {
+        setIsDeleting(false)
+        setPlaceholderIndex((prev) => (prev + 1) % PLACEHOLDER_EXAMPLES.length)
+      }
+    } else {
+      if (displayedPlaceholder.length < currentExample.length) {
+        timeout = setTimeout(() => {
+          setDisplayedPlaceholder(currentExample.slice(0, displayedPlaceholder.length + 1))
+        }, 40)
+      } else {
+        timeout = setTimeout(() => setIsDeleting(true), 3500)
+      }
+    }
+
+    return () => clearTimeout(timeout)
+  }, [displayedPlaceholder, isDeleting, placeholderIndex])
+
+  const handleLaunchChallenge = (): void => {
+    if (inputValue.trim()) {
+      router.push(`/simulation/create?prompt=${encodeURIComponent(inputValue.trim())}`)
+    }
+  }
+
+  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (e.key === "Enter") handleLaunchChallenge()
+  }
 
   // Fetch a featured challenge for quick-start
   useEffect(() => {
@@ -118,17 +174,13 @@ export function HeroSection(): React.ReactElement {
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl text-center">
-          <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-green-500/25 bg-green-500/8 px-3 py-1 text-xs text-green-500/70 backdrop-blur-sm">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-pulse rounded-full bg-green-500 opacity-50" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500/70" />
-            </span>
-            Public beta
-          </div>
-
+          {/* Animated headline */}
           <h1 className="font-mono text-2xl font-bold tracking-tight sm:text-4xl lg:text-5xl relative leading-relaxed">
             <span className="invisible" aria-hidden="true">
-              <span className="text-balance">Train before. Threats arrive.</span>
+              <span className="flex flex-col items-center">
+                <span>Your attackers prepare.</span>
+                <span>Do you?</span>
+              </span>
             </span>
 
             <span className="absolute inset-0 flex flex-col items-center justify-center">
@@ -141,7 +193,7 @@ export function HeroSection(): React.ReactElement {
                   />
                 )}
               </span>
-              <span className="text-balance text-white">
+              <span className="text-balance text-green-400">
                 {displayedText2}
                 {displayedText2 !== "" && (
                   <span
@@ -153,11 +205,73 @@ export function HeroSection(): React.ReactElement {
             </span>
           </h1>
 
-          <p className="mx-auto mt-8 mb-6 max-w-2xl text-base text-white/60 sm:text-lg leading-relaxed">
-            Practice incident response with AI-generated scenarios based on real CVEs and active threats.
-          </p>
+          {/* ─── Challenge generation input ─────────────────────────────── */}
+          <div className="mx-auto mt-10 mb-10 w-full max-w-3xl">
+            <div className="relative">
+              {/* Focus glow */}
+              <div
+                className={cn(
+                  "absolute -inset-1 rounded-2xl blur-2xl transition-all duration-500",
+                  "bg-gradient-to-r from-green-500/8 via-transparent to-green-500/8",
+                  isInputFocused ? "opacity-100" : "opacity-0"
+                )}
+              />
 
-          {/* Inline stats — replaces standalone StatsSection */}
+              {/* Main input card */}
+              <div
+                className={cn(
+                  "relative rounded-2xl border border-white/10 bg-white/[0.02] backdrop-blur-sm p-2 shadow-lg transition-all duration-400",
+                  isInputFocused && "border-green-500/30 shadow-xl shadow-green-500/5"
+                )}
+              >
+                <div className="rounded-xl bg-background/40 p-6 sm:p-7">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-0">
+                    {/* Input */}
+                    <div className="flex-1 sm:pr-4">
+                      <input
+                        type="text"
+                        value={inputValue}
+                        onChange={(e) => setInputValue(e.target.value)}
+                        onKeyDown={handleKeyPress}
+                        onFocus={() => setIsInputFocused(true)}
+                        onBlur={() => setIsInputFocused(false)}
+                        placeholder={displayedPlaceholder}
+                        aria-label="Describe the challenge you want to generate"
+                        className="w-full bg-transparent border-0 px-0 py-3 text-base text-white placeholder-white/40 focus:outline-none transition-all duration-300"
+                      />
+                    </div>
+
+                    {/* CTA Button */}
+                    <button
+                      type="button"
+                      onClick={handleLaunchChallenge}
+                      disabled={!inputValue.trim()}
+                      className={cn(
+                        "group inline-flex items-center justify-center gap-2 rounded-lg px-6 py-3.5 text-sm font-semibold whitespace-nowrap transition-all duration-300",
+                        "bg-green-500 text-black hover:bg-green-400 hover:shadow-lg hover:shadow-green-500/30 active:scale-[0.98]",
+                        "disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:shadow-none"
+                      )}
+                    >
+                      Generate Challenge
+                      <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+                    </button>
+                  </div>
+
+                  {/* Trust signals */}
+                  <div className="mt-5 flex items-center gap-0 font-mono text-[11px] text-white/30 tracking-wide overflow-hidden">
+                    <span className="text-green-500/50 mr-2 flex-shrink-0">▸</span>
+                    <span className="whitespace-nowrap">real-world threats</span>
+                    <span className="mx-3 text-white/15">·</span>
+                    <span className="whitespace-nowrap">no infrastructure</span>
+                    <span className="mx-3 text-white/15">·</span>
+                    <span className="whitespace-nowrap">AI threat intelligence</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Inline stats */}
           <div className="flex items-center justify-center gap-6 sm:gap-10 mb-10 text-sm font-mono">
             <div className="flex items-center gap-1.5 text-white/40">
               <span className="text-green-500 font-semibold"><AnimatedCounter target={24} suffix="+" /></span>
@@ -175,6 +289,11 @@ export function HeroSection(): React.ReactElement {
             </div>
           </div>
 
+          {/* Product descriptor — bridge to threat ticker */}
+          <p className="mx-auto mb-10 max-w-xl text-sm text-white/35 leading-relaxed">
+            AI-powered incident response simulations built on real-world threats. No setup. No infrastructure.
+          </p>
+
           {/* Quick Start — Featured Challenge Card */}
           {featured && (
             <div className="mx-auto mb-10 max-w-lg">
@@ -186,15 +305,13 @@ export function HeroSection(): React.ReactElement {
                   "hover:shadow-[0_0_30px_rgba(34,197,94,0.08)]"
                 )}
               >
-                {/* Play icon */}
                 <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-md border border-green-500/20 bg-green-500/10 transition-colors group-hover:bg-green-500/20">
                   <Play className="h-5 w-5 text-green-500 fill-green-500" />
                 </div>
 
-                {/* Challenge info */}
                 <div className="flex-1 text-left min-w-0">
                   <p className="font-mono text-[10px] tracking-[2px] uppercase text-green-500/60">
-                    Start now
+                    Or start with a ready-made scenario
                   </p>
                   <p className="font-mono text-sm font-medium text-white truncate">
                     {featured.title}
@@ -214,28 +331,10 @@ export function HeroSection(): React.ReactElement {
                   </div>
                 </div>
 
-                {/* Arrow */}
                 <ArrowRight className="h-4 w-4 flex-shrink-0 text-white/20 transition-all group-hover:text-green-500 group-hover:translate-x-0.5" />
               </Link>
             </div>
           )}
-
-          {/* CTAs */}
-          <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-            <Link
-              href="/register"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-500 px-6 py-3 text-sm font-semibold text-black transition-colors duration-200 hover:bg-green-400 w-full sm:w-auto"
-            >
-              Start Free
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/simulation/library"
-              className="inline-flex items-center justify-center rounded-lg border border-white/20 bg-transparent px-6 py-3 text-sm font-semibold text-white/80 transition-colors duration-200 hover:border-white/40 hover:text-white w-full sm:w-auto"
-            >
-              Explore Challenges
-            </Link>
-          </div>
         </div>
       </div>
     </section>

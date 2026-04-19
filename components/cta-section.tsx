@@ -38,7 +38,7 @@ export function CTASection(): React.ReactElement {
       )}>
         <div className="mx-auto max-w-xl text-center">
           <h2 className="font-mono text-3xl font-bold tracking-tight sm:text-4xl">
-            Ready to practice?
+            Ready to prepare?
           </h2>
           <p className="mt-4 text-white/50">
             Free challenges. No credit card. No time limit.

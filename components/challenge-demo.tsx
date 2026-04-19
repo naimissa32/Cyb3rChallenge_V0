@@ -89,7 +89,7 @@ export function ChallengeDemo() {
                         <div
                           className={cn(
                             "flex-1 h-0.5 mx-2 transition-all duration-500",
-                            isCompleted && index <= currentStep ? "bg-accent" : currentStep >= index ? "bg-accent" : "bg-border"
+                            isCompleted && index <= currentStep ? "bg-green-500" : currentStep >= index ? "bg-green-500" : "bg-border"
                           )}
                         />
                       )}
@@ -97,27 +97,27 @@ export function ChallengeDemo() {
                         className={cn(
                           "relative flex items-center justify-center w-12 h-12 rounded-full border-2 transition-all duration-300",
                           isActive
-                            ? "border-accent bg-accent/10 scale-110"
+                            ? "border-green-500 bg-green-500/10 scale-110"
                             : isCompleted
-                            ? "border-accent bg-accent/5"
+                            ? "border-green-500 bg-green-500/5"
                             : "border-border bg-background"
                         )}
                       >
                         <StepIcon
                           className={cn(
                             "h-5 w-5 transition-colors duration-300",
-                            isActive || isCompleted ? "text-accent" : "text-muted-foreground"
+                            isActive || isCompleted ? "text-green-500" : "text-muted-foreground"
                           )}
                         />
                         {isActive && (
-                          <div className="absolute inset-0 rounded-full bg-accent/20 animate-pulse" />
+                          <div className="absolute inset-0 rounded-full bg-green-500/20 animate-pulse" />
                         )}
                       </div>
                       {index < demoSteps.length - 1 && (
                         <div
                           className={cn(
                             "flex-1 h-0.5 mx-2 transition-all duration-500",
-                            currentStep > index || isComplete ? "bg-accent" : "bg-border"
+                            currentStep > index || isComplete ? "bg-green-500" : "bg-border"
                           )}
                         />
                       )}
@@ -140,8 +140,8 @@ export function ChallengeDemo() {
             <div className="min-h-[200px] flex items-center justify-center">
               {!isPlaying && !isComplete && (
                 <div className="text-center space-y-4">
-                  <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-accent/10 mb-4">
-                    <Play className="h-8 w-8 text-accent" />
+                  <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10 mb-4">
+                    <Play className="h-8 w-8 text-green-500" />
                   </div>
                   <h3 className="font-mono text-xl font-semibold">See how it works</h3>
                   <p className="text-muted-foreground">
@@ -149,7 +149,7 @@ export function ChallengeDemo() {
                   </p>
                   <button
                     onClick={handlePlay}
-                    className="mt-6 px-6 py-3 bg-accent hover:bg-accent/90 text-white rounded-lg font-medium transition-all duration-300 flex items-center gap-2 mx-auto"
+                    className="mt-6 px-6 py-3 bg-green-500 hover:bg-green-400 text-black rounded-lg font-medium transition-all duration-300 flex items-center gap-2 mx-auto"
                   >
                     <Play className="h-4 w-4" />
                     Start demo
@@ -161,8 +161,8 @@ export function ChallengeDemo() {
                 const CurrentStepIcon = demoSteps[currentStep].icon
                 return (
                   <div className="text-center space-y-4 w-full">
-                    <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-accent/10 mb-4">
-                      <CurrentStepIcon className="h-8 w-8 text-accent" />
+                    <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10 mb-4">
+                      <CurrentStepIcon className="h-8 w-8 text-green-500" />
                     </div>
                     <h3 className="font-mono text-xl font-semibold">
                       {demoSteps[currentStep].title}
@@ -173,7 +173,7 @@ export function ChallengeDemo() {
                     <div className="mt-6 flex justify-center">
                       <div className="h-1 w-48 bg-border rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-accent rounded-full transition-all duration-300"
+                          className="h-full bg-green-500 rounded-full transition-all duration-300"
                           style={{
                             width: `${((currentStep + 1) / demoSteps.length) * 100}%`,
                           }}
@@ -186,8 +186,8 @@ export function ChallengeDemo() {
 
               {isComplete && (
                 <div className="text-center space-y-4">
-                  <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-accent/10 mb-4">
-                    <CheckCircle2 className="h-8 w-8 text-accent" />
+                  <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10 mb-4">
+                    <CheckCircle2 className="h-8 w-8 text-green-500" />
                   </div>
                   <h3 className="font-mono text-xl font-semibold">Simulation complete</h3>
                   <p className="text-muted-foreground max-w-md mx-auto">
@@ -202,7 +202,7 @@ export function ChallengeDemo() {
                     </button>
                     <button
                       onClick={handlePlay}
-                      className="px-6 py-3 bg-accent hover:bg-accent/90 text-white rounded-lg font-medium transition-all duration-300 flex items-center gap-2"
+                      className="px-6 py-3 bg-green-500 hover:bg-green-400 text-black rounded-lg font-medium transition-all duration-300 flex items-center gap-2"
                     >
                       Watch again
                       <ArrowRight className="h-4 w-4" />
@@ -215,15 +215,15 @@ export function ChallengeDemo() {
 
           <div className="mt-12 grid sm:grid-cols-3 gap-6">
             <div className="text-center p-6 rounded-lg border border-border/60 bg-card/30">
-              <p className="font-mono text-2xl font-bold text-accent mb-2">No setup</p>
+              <p className="font-mono text-2xl font-bold text-green-500 mb-2">No setup</p>
               <p className="text-sm text-muted-foreground">No VMs, no labs, no configuration</p>
             </div>
             <div className="text-center p-6 rounded-lg border border-border/60 bg-card/30">
-              <p className="font-mono text-2xl font-bold text-accent mb-2">Real CVEs</p>
-              <p className="text-sm text-muted-foreground">Scenarios built on documented threats</p>
+              <p className="font-mono text-2xl font-bold text-green-500 mb-2">Real threats</p>
+              <p className="text-sm text-muted-foreground">Scenarios built on real-world incidents</p>
             </div>
             <div className="text-center p-6 rounded-lg border border-border/60 bg-card/30">
-              <p className="font-mono text-2xl font-bold text-accent mb-2">5 dimensions</p>
+              <p className="font-mono text-2xl font-bold text-green-500 mb-2">5 dimensions</p>
               <p className="text-sm text-muted-foreground">Detailed Skill Profile after each run</p>
             </div>
           </div>

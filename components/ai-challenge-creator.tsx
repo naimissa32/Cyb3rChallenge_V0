@@ -111,7 +111,7 @@ export function AIChallengeCreator() {
             <div className="mt-5 flex flex-col sm:flex-row gap-4 text-xs text-muted-foreground/70">
               <div className="flex items-center gap-2">
                 <span>⚡</span>
-                <span>Real vulnerabilities ingested daily</span>
+                <span>Real-world threats ingested daily</span>
               </div>
               <div className="flex items-center gap-2">
                 <span>🔐</span>

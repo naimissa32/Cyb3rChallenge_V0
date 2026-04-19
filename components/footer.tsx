@@ -25,10 +25,12 @@ export function Footer() {
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-foreground">
                 <span className="text-sm font-bold text-background font-mono">C3</span>
               </div>
-              <span className="text-lg font-semibold tracking-tight font-mono">Cyb3rChallenge</span>
+              <span className="text-lg font-semibold tracking-tight font-mono">
+                <span className="text-foreground">Cyb3r</span><span className="bg-gradient-to-r from-green-400 to-green-500 bg-clip-text text-transparent">Challenge</span>
+              </span>
             </Link>
             <p className="mt-4 max-w-xs text-sm text-muted-foreground">
-              Practice incident response with AI-generated simulations based on real CVEs and active threats. No infrastructure required.
+              Practice incident response with AI-generated simulations based on real-world threats and active incidents. No infrastructure required.
             </p>
           </div>
 

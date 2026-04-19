@@ -14,8 +14,8 @@ import { useScrollReveal } from "@/hooks/use-scroll-reveal"
 const features = [
   {
     icon: Target,
-    title: "Scenarios built on real CVEs",
-    description: "Every challenge draws from documented vulnerabilities and attack patterns — not invented exercises.",
+    title: "Scenarios built on real-world threats",
+    description: "Every challenge draws from real incidents, active attack patterns, and documented techniques — not invented exercises.",
   },
   {
     icon: MessageSquare,

@@ -120,28 +120,45 @@ export function BriefScreen() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Left: Mission Briefing */}
           <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6 flex flex-col gap-8">
+
+            {/* Narrative */}
             <div>
-              <p className="font-mono text-xs text-white/30 tracking-widest uppercase mb-4">
-                Mission Briefing
-              </p>
-              <p className="font-sans text-sm text-white/60 leading-relaxed">
-                {scenario.narrative}
-              </p>
+              {/* Section label — same treatment as "Live Threat Intelligence" */}
+              <div className="flex items-center gap-2 mb-5">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-60" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
+                </span>
+                <span className="font-mono text-xs uppercase tracking-[0.18em] text-white/50">
+                  Mission Briefing
+                </span>
+              </div>
+
+              {/* Narrative with left accent border */}
+              <div className="relative pl-4 border-l border-white/10">
+                <p className="font-sans text-sm text-white/75 leading-[1.8]">
+                  {scenario.narrative}
+                </p>
+              </div>
             </div>
 
-            {/* Objectives */}
+            {/* Mission Parameters */}
             <div>
-              <p className="font-mono text-xs text-white/30 tracking-widest uppercase mb-3 flex items-center gap-2">
-                <Target className="h-3 w-3" />
-                Objectives
-              </p>
-              <ul className="space-y-2">
+              <div className="flex items-center gap-2 mb-4">
+                <Target className="h-3 w-3 text-green-500/60" />
+                <span className="font-mono text-xs uppercase tracking-[0.18em] text-white/50">
+                  Mission Parameters
+                </span>
+              </div>
+              <ul className="space-y-3">
                 {scenario.objectives.map((obj, i) => (
-                  <li key={i} className="flex items-start gap-2.5">
-                    <span className="font-mono text-xs text-green-500/60 mt-0.5 flex-shrink-0">
+                  <li key={i} className="flex items-start gap-3 group">
+                    <span className="font-mono text-xs font-bold text-green-500/70 mt-0.5 flex-shrink-0 w-5">
                       {String(i + 1).padStart(2, "0")}
                     </span>
-                    <span className="font-sans text-xs text-white/50 leading-relaxed">{obj}</span>
+                    <span className="font-sans text-xs text-white/60 leading-relaxed group-hover:text-white/80 transition-colors duration-200">
+                      {obj}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -152,27 +169,32 @@ export function BriefScreen() {
               <button
                 onClick={handleBegin}
                 className={cn(
-                  "w-full font-mono text-xs font-bold tracking-widest uppercase",
-                  "bg-green-500/10 hover:bg-green-500/20 border border-green-500/30 hover:border-green-500/60",
-                  "text-green-400 hover:text-green-300",
-                  "px-6 py-3.5 rounded-sm",
+                  "w-full font-mono text-sm font-bold tracking-widest uppercase",
+                  "bg-green-500 hover:bg-green-400",
+                  "text-black",
+                  "px-6 py-4 rounded-sm",
                   "transition-all duration-200",
                   "flex items-center justify-center gap-2",
                   "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-green-500/50",
-                  "hover:shadow-[0_0_20px_rgba(34,197,94,0.15)]"
+                  "hover:shadow-[0_0_30px_rgba(34,197,94,0.25)]"
                 )}
               >
                 Begin Incident
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          {/* Right: Core Warnings / Stages */}
+          {/* Right: Operation Stages */}
           <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6">
-            <p className="font-mono text-xs text-white/30 tracking-widest uppercase mb-5">
-              Operation Stages
-            </p>
+            <div className="flex items-center gap-2 mb-5">
+              <span className="font-mono text-xs uppercase tracking-[0.18em] text-white/50">
+                Operation Stages
+              </span>
+              <span className="ml-auto font-mono text-[10px] text-amber-500/60 border border-amber-500/20 px-1.5 py-0.5 rounded-sm tracking-widest">
+                INCIDENT ACTIVE
+              </span>
+            </div>
 
             <div className="space-y-3">
               {scenario.stages
@@ -215,11 +237,11 @@ export function BriefScreen() {
             </div>
 
             {/* Warning notice */}
-            <div className="mt-5 flex items-start gap-2.5 px-3.5 py-3 bg-amber-500/5 border border-amber-500/15 rounded-sm">
-              <span className="font-mono text-xs text-amber-500/70 flex-shrink-0 mt-0.5">!</span>
-              <p className="font-sans text-xs text-white/35 leading-relaxed">
+            <div className="mt-5 flex items-start gap-3 px-3.5 py-3.5 bg-amber-500/[0.06] border border-amber-500/25 rounded-sm">
+              <span className="font-mono text-xs font-bold text-amber-400 flex-shrink-0 mt-0.5">!</span>
+              <p className="font-sans text-xs text-white/55 leading-relaxed">
                 El atacante está activo. Cada acción incorrecta o tardía aumenta el threat level y
-                reduce tu score. Actúa con precisión.
+                reduce tu score. <span className="text-amber-400/80 font-medium">Actúa con precisión.</span>
               </p>
             </div>
           </div>

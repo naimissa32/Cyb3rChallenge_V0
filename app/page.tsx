@@ -13,10 +13,10 @@ export default function Home() {
     <main className="min-h-screen bg-background">
       <Navbar />
       <HeroSection />
+      <ThreatTicker />
       <ProblemsSection />
       <ChallengeDemo />
       <FeaturesSection />
-      <ThreatTicker />
       <PricingSection />
       <CTASection />
       <Footer />

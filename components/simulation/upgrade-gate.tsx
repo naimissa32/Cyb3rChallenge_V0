@@ -29,7 +29,7 @@ export function UpgradeGate(): React.ReactElement {
           {[
             "10 generaciones custom por mes",
             "Scenarios adaptados a tu infraestructura",
-            "Basados en CVEs y amenazas reales",
+            "Basados en amenazas e incidentes reales",
             "Skill Profile completo con 5 dimensiones",
           ].map((feature) => (
             <div key={feature} className="flex items-center gap-2.5 px-4 py-2 rounded-lg border border-white/5 bg-white/[0.02]">

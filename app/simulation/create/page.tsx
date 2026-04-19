@@ -28,15 +28,26 @@ export default async function CreateSimulationPage({
     redirect("/login")
   }
 
-  // Check subscription tier — free users cannot generate custom scenarios
-  const subscription = await prisma.userSubscription.findUnique({
+  // Check subscription tier — free users get 1 lifetime AI generation as a conversion hook
+  const FREE_GENERATION_LIMIT = 1
+
+  let subscription = await prisma.userSubscription.findUnique({
     where: { userId: user.id },
-    select: { tier: true, status: true },
+    select: { tier: true, status: true, freeGenerationsUsed: true },
   })
 
-  const tier = (subscription?.status === "active" ? subscription.tier : null) ?? "free"
+  // Auto-provision a free subscription row on first visit
+  if (!subscription) {
+    await prisma.userSubscription.create({
+      data: { userId: user.id, tier: "free", status: "active" },
+    })
+    subscription = { tier: "free", status: "active", freeGenerationsUsed: 0 }
+  }
 
-  if (tier === "free") {
+  const tier = subscription.status === "active" ? subscription.tier : "free"
+  const hasFreeGenerationsLeft = subscription.freeGenerationsUsed < FREE_GENERATION_LIMIT
+
+  if (tier === "free" && !hasFreeGenerationsLeft) {
     return <UpgradeGate />
   }
 

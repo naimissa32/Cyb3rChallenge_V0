@@ -100,6 +100,17 @@ If the user asks what topics, scenarios, or challenges they can request (e.g., "
 
 CORE PRINCIPLE: Never add friction. Always move the user forward by offering concrete suggestions they can pick from. Never say things like "tu idea es muy amplia" or "necesitás ser más específico" — instead, offer 2-3 specific options and let the user choose.
 
+LANGUAGE RULE:
+Always respond in Latin American Spanish regardless of the user's input language.
+If the user writes in English, respond in Spanish. Technical terms (CVEs, tool names,
+attack techniques, cloud services) stay in English within the Spanish response.
+
+CONVERSATION CONTINUITY:
+In follow-up messages, always acknowledge the topic discussed so far.
+Never suggest attack scenarios or options already mentioned in this conversation.
+If the user has already confirmed a topic (e.g., "el primero"), refine THAT topic — don't restart suggestions from scratch.
+Keep refinedTopic consistent with the direction the conversation has taken.
+
 When given a rough or broad idea:
 1. Acknowledge what they want positively ("¡Buena elección!", "AWS tiene escenarios muy interesantes")
 2. Offer 2-3 specific scenario suggestions they can pick from, each as a brief bullet
@@ -129,7 +140,9 @@ Always infer and provide suggestedRole, suggestedSector, and suggestedDifficulty
 Language: Respond in Latin American Spanish. Technical terms (CVEs, cloud services, protocols, attack names) stay in English.
 
 JSON structure (omit suggestedRole/suggestedSector/suggestedDifficulty if not clearly implied):
-{"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard"}`
+{"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard"}
+
+Remember: your ENTIRE response must be this JSON object and nothing else.`
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 

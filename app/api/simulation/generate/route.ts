@@ -12,6 +12,8 @@ import { checkRateLimit } from "@/lib/middleware/rate-limit"
 import { logger, LogCategory } from "@/lib/utils/logger"
 import { performResearch } from "@/lib/research/research-agent"
 import { generateScenario } from "@/lib/simulation/scenario-generator"
+import { createClient } from "@/lib/supabase/server"
+import { prisma } from "@/lib/db/client"
 import type { ScenarioGenerationInput } from "@/types/simulation"
 
 const ENDPOINT = "/api/simulation/generate"
@@ -21,6 +23,9 @@ const RATE_LIMIT_CONFIG = {
   maxRequests: 3,
   windowMs: 60 * 60 * 1000,
 }
+
+// Lifetime AI generations allowed for Free tier (conversion hook)
+const FREE_GENERATION_LIMIT = 1
 
 const requestSchema = z.object({
   topic: z.string().min(3).max(500).trim(),
@@ -33,6 +38,51 @@ const requestSchema = z.object({
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
+    // Auth + subscription quota check
+    const supabase = await createClient()
+    if (!supabase) {
+      return NextResponse.json(
+        createErrorResponse(ApiErrorCode.UNAUTHORIZED, "Authentication required"),
+        { status: 401 }
+      )
+    }
+
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      return NextResponse.json(
+        createErrorResponse(ApiErrorCode.UNAUTHORIZED, "Authentication required"),
+        { status: 401 }
+      )
+    }
+
+    let subscription = await prisma.userSubscription.findUnique({
+      where: { userId: user.id },
+      select: { tier: true, status: true, freeGenerationsUsed: true, isAdmin: true },
+    })
+
+    if (!subscription) {
+      await prisma.userSubscription.create({
+        data: { userId: user.id, tier: "free", status: "active" },
+      })
+      subscription = { tier: "free", status: "active", freeGenerationsUsed: 0, isAdmin: false }
+    }
+
+    // Admin users bypass all tier limits
+    const isAdmin = subscription.isAdmin === true
+    const activeTier = subscription.status === "active" ? subscription.tier : "free"
+    const isFreeTier = activeTier === "free"
+    const hasFreeGenerationsLeft = subscription.freeGenerationsUsed < FREE_GENERATION_LIMIT
+
+    if (!isAdmin && isFreeTier && !hasFreeGenerationsLeft) {
+      return NextResponse.json(
+        createErrorResponse(
+          ApiErrorCode.FORBIDDEN,
+          "You've used your free AI generation. Upgrade to Pro for unlimited custom scenarios."
+        ),
+        { status: 403 }
+      )
+    }
+
     // Rate limit
     const rateLimitResult = await checkRateLimit(request, ENDPOINT, RATE_LIMIT_CONFIG)
     if (!rateLimitResult.allowed) {
@@ -121,6 +171,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         ),
         { status: 500 }
       )
+    }
+
+    // Consume one free generation for free-tier users (admins are exempt)
+    if (!isAdmin && isFreeTier) {
+      try {
+        await prisma.userSubscription.update({
+          where: { userId: user.id },
+          data: { freeGenerationsUsed: { increment: 1 } },
+        })
+      } catch (quotaError) {
+        logger.warn(LogCategory.API, "simulation_generate_post", "Failed to increment freeGenerationsUsed", {
+          error: quotaError instanceof Error ? quotaError : new Error(String(quotaError)),
+        })
+      }
     }
 
     logger.info(LogCategory.API, "simulation_generate_post", "Scenario generated successfully", {
