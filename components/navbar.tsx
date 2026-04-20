@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Menu, X } from "lucide-react"
 import { useAuth } from "@/lib/contexts/auth-context"
 import { NavbarUserMenu } from "@/components/navbar-user-menu"
+import { useNewsBadge } from "@/hooks/use-news-badge"
 import { cn } from "@/lib/utils"
 
 // ─── Nav link with active state ──────────────────────────────────────────────
@@ -37,6 +38,7 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
 export function Navbar(): React.ReactElement {
   const [isOpen, setIsOpen] = useState(false)
   const { user, loading } = useAuth()
+  const { hasNew: hasNewNews, markSeen: markNewsSeen } = useNewsBadge()
 
   const handleSmoothScroll = (e: React.MouseEvent<HTMLAnchorElement>, href: string): void => {
     e.preventDefault()
@@ -66,7 +68,12 @@ export function Navbar(): React.ReactElement {
                 <NavLink href="/simulation/dashboard">Dashboard</NavLink>
                 <NavLink href="/simulation/library">Library</NavLink>
                 <NavLink href="/simulation/create">Create</NavLink>
-                <NavLink href="/news">Threat Feed</NavLink>
+                <span className="relative" onClick={markNewsSeen}>
+                  <NavLink href="/news">Threat Feed</NavLink>
+                  {hasNewNews && (
+                    <span className="absolute -top-1 -right-2 h-2 w-2 rounded-full bg-green-500" />
+                  )}
+                </span>
               </>
             ) : (
               <>
@@ -136,10 +143,13 @@ export function Navbar(): React.ReactElement {
                 </Link>
                 <Link
                   href="/news"
-                  className="text-sm text-muted-foreground py-1"
-                  onClick={() => setIsOpen(false)}
+                  className="relative text-sm text-muted-foreground py-1"
+                  onClick={() => { setIsOpen(false); markNewsSeen() }}
                 >
                   Threat Feed
+                  {hasNewNews && (
+                    <span className="ml-2 inline-block h-2 w-2 rounded-full bg-green-500" />
+                  )}
                 </Link>
               </>
             ) : (
