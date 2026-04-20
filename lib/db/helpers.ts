@@ -1,8 +1,41 @@
 /**
  * Database Helper Functions
- * 
- * Utilities for working with Prisma JSON fields and data serialization.
+ *
+ * Utilities for working with Prisma JSON fields, data serialization,
+ * and subscription management.
  */
+
+import { prisma } from "@/lib/db/client"
+
+// ─── Subscription Helpers ─────────────────────────────────────────────────────
+
+interface UserSubscriptionData {
+  tier: string
+  status: string
+  freeGenerationsUsed: number
+  isAdmin: boolean
+}
+
+/**
+ * Get or create a user's subscription record.
+ * Auto-provisions a free-tier row on first access.
+ */
+export async function getOrCreateSubscription(userId: string): Promise<UserSubscriptionData> {
+  const existing = await prisma.userSubscription.findUnique({
+    where: { userId },
+    select: { tier: true, status: true, freeGenerationsUsed: true, isAdmin: true },
+  })
+
+  if (existing) return existing
+
+  await prisma.userSubscription.create({
+    data: { userId, tier: "free", status: "active" },
+  })
+
+  return { tier: "free", status: "active", freeGenerationsUsed: 0, isAdmin: false }
+}
+
+// ─── JSON Field Helpers ───────────────────────────────────────────────────────
 
 /**
  * Parse a JSON string field from Prisma to TypeScript type

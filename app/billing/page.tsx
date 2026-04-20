@@ -12,13 +12,20 @@
  * No backend yet — frontend only.
  */
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { Navbar } from "@/components/navbar"
 import { PlanCard } from "@/components/billing/plan-card"
 import { CheckoutSheet } from "@/components/billing/checkout-sheet"
 import type { SubscriptionTier } from "@/types/catalog"
+
+interface SubscriptionUsage {
+  generationsUsed: number
+  generationsLimit: number
+  challengesPlayed: number
+  activeDays: number
+}
 
 // ─── Plan Definitions ─────────────────────────────────────────────────────────
 
@@ -75,8 +82,21 @@ const PLANS = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function BillingPage() {
-  const [currentTier] = useState<SubscriptionTier>("free") // TODO: fetch from API
+  const [currentTier, setCurrentTier] = useState<SubscriptionTier>("free")
+  const [usage, setUsage] = useState<SubscriptionUsage>({ generationsUsed: 0, generationsLimit: 1, challengesPlayed: 0, activeDays: 0 })
   const [checkoutTier, setCheckoutTier] = useState<Exclude<SubscriptionTier, "free"> | null>(null)
+
+  useEffect(() => {
+    fetch("/api/billing/subscription")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { data?: { tier: SubscriptionTier; usage: SubscriptionUsage } } | null) => {
+        if (json?.data) {
+          setCurrentTier(json.data.tier as SubscriptionTier)
+          setUsage(json.data.usage)
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   function handleSelectPlan(tier: SubscriptionTier): void {
     if (tier === "free" || tier === currentTier) return
@@ -145,10 +165,10 @@ export default function BillingPage() {
               Uso este mes
             </p>
             <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <UsageMetric label="Challenges jugados" value="0" limit="3/día" />
-              <UsageMetric label="Generaciones IA" value="0" limit={currentTier === "free" ? "0" : "10"} />
-              <UsageMetric label="Días activos" value="0" limit="—" />
-              <UsageMetric label="Challenges disponibles" value="24" limit="catálogo" />
+              <UsageMetric label="Challenges jugados" value={String(usage.challengesPlayed)} limit="este mes" />
+              <UsageMetric label="Generaciones IA" value={String(usage.generationsUsed)} limit={String(usage.generationsLimit)} />
+              <UsageMetric label="Días activos" value={String(usage.activeDays)} limit="este mes" />
+              <UsageMetric label="Challenges disponibles" value="24+" limit="catálogo" />
             </div>
           </div>
 
@@ -172,7 +192,7 @@ export default function BillingPage() {
               />
               <FaqItem
                 question="¿El Team Plan incluye generación para todos?"
-                answer="Sí. Cada analista del equipo tiene 20 generaciones custom con IA por mes."
+                answer="Sí. Cada seat del equipo tiene 30 generaciones custom con IA por mes."
               />
             </div>
           </div>
