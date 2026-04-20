@@ -18,10 +18,13 @@ yarn-error.log*
 .cursor/debug.log
 **/debug.log
 
-# env files
-.env*
+# env files (keep .env.example tracked)
+.env
+.env.local
+.env.production
+.env.development
+.env.test
 .claude/.env
-**/.env.local
 
 # vercel
 .vercel
