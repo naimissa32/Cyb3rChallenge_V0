@@ -48,7 +48,18 @@ export default async function CreateSimulationPage({
   const hasFreeGenerationsLeft = subscription.freeGenerationsUsed < FREE_GENERATION_LIMIT
 
   if (tier === "free" && !hasFreeGenerationsLeft) {
-    return <UpgradeGate />
+    // Fetch user profile to personalize upgrade suggestions
+    const profile = await prisma.userProfile.findUnique({
+      where: { userId: user.id },
+      select: { stack: true },
+    })
+
+    return (
+      <UpgradeGate
+        topic={prompt}
+        stack={profile?.stack?.[0]}
+      />
+    )
   }
 
   return (

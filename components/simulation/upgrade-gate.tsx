@@ -1,13 +1,40 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Sparkles, ArrowRight, Library } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { Sparkles, ArrowRight, Library, Play } from "lucide-react"
 import { cn } from "@/lib/utils"
+import type { CatalogChallenge } from "@/types/catalog"
 
-export function UpgradeGate(): React.ReactElement {
+interface UpgradeGateProps {
+  topic?: string
+  stack?: string
+  category?: string
+}
+
+export function UpgradeGate({ topic, stack, category }: UpgradeGateProps): React.ReactElement {
+  const router = useRouter()
+  const [suggestions, setSuggestions] = useState<CatalogChallenge[]>([])
+
+  useEffect(() => {
+    const params = new URLSearchParams({ limit: "3" })
+    if (stack) params.set("stack", stack)
+    if (category) params.set("category", category)
+
+    fetch(`/api/catalog?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { data?: { challenges: CatalogChallenge[] } } | null) => {
+        if (json?.data?.challenges) setSuggestions(json.data.challenges)
+      })
+      .catch(() => {})
+  }, [stack, category])
+
+  const hasContext = topic || stack || category
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#060608] px-4">
-      <div className="w-full max-w-md space-y-8 text-center">
+      <div className="w-full max-w-lg space-y-8 text-center">
         {/* Icon */}
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-green-500/20 bg-green-500/5">
           <Sparkles className="h-7 w-7 text-green-500" />
@@ -19,8 +46,8 @@ export function UpgradeGate(): React.ReactElement {
             Generación con IA
           </h1>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            Creá challenges personalizados con inteligencia artificial,
-            adaptados a tu stack e industria. Disponible en el plan Pro.
+            Ya usaste tu generación gratuita. Upgrade a Pro para crear
+            challenges personalizados con IA, adaptados a tu stack e industria.
           </p>
         </div>
 
@@ -61,6 +88,37 @@ export function UpgradeGate(): React.ReactElement {
             Explorar challenges gratuitos del catálogo
           </Link>
         </div>
+
+        {/* Contextual suggestions */}
+        {suggestions.length > 0 && (
+          <div className="space-y-3 pt-4 border-t border-white/5">
+            <p className="font-mono text-[10px] tracking-[3px] uppercase text-zinc-600">
+              {hasContext ? "Challenges gratuitos relacionados" : "Challenges populares"}
+            </p>
+            <div className="space-y-2">
+              {suggestions.map((challenge) => (
+                <button
+                  key={challenge.id}
+                  type="button"
+                  onClick={() => router.push(`/simulation/${challenge.slug}/brief`)}
+                  className="flex w-full items-center gap-3 rounded-lg border border-white/5 bg-white/[0.02] px-4 py-3 text-left transition-colors hover:border-green-500/20 hover:bg-green-500/[0.03]"
+                >
+                  <Play className="h-3.5 w-3.5 flex-shrink-0 text-green-500" />
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate font-mono text-sm text-zinc-200">
+                      {challenge.title}
+                    </span>
+                    <span className="font-mono text-[10px] text-zinc-600">
+                      {challenge.category} · {challenge.difficulty}
+                      {challenge.inspiredBy.cve && ` · ${challenge.inspiredBy.cve}`}
+                    </span>
+                  </div>
+                  <ArrowRight className="h-3.5 w-3.5 flex-shrink-0 text-zinc-700" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
