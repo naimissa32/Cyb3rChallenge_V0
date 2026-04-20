@@ -13,6 +13,7 @@ import { SkillRadar } from "@/components/simulation/skill-radar"
 import { DecisionTimeline } from "@/components/simulation/decision-timeline"
 import { PerformanceCard } from "@/components/simulation/performance-card"
 import { useSaveSession } from "@/hooks/use-save-session"
+import { useSubscription } from "@/hooks/use-subscription"
 import { shareCertificate } from "@/lib/simulation/certificate-renderer"
 import type { CertificateData } from "@/lib/simulation/certificate-renderer"
 import type { ActionId, ActionExecutionLog, DecisionQuality, SkillProfile } from "@/types/simulation"
@@ -152,6 +153,40 @@ function SkillCertificate({ level, levelColor, category, title, dominantSkill, s
   )
 }
 
+// ─── Pro Gate — blurred teaser for locked sections ───────────────────────────
+
+function ProGate({ featureName }: { featureName: string }): React.ReactElement {
+  return (
+    <div className="relative rounded-sm border border-white/5 bg-[#0d0d0f] overflow-hidden">
+      {/* Blurred content placeholder */}
+      <div className="h-32 flex items-center justify-center select-none" aria-hidden>
+        <div className="w-full h-full bg-gradient-to-b from-transparent via-[#0d0d0f]/60 to-[#0d0d0f]" />
+      </div>
+
+      {/* Lock overlay */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0d0d0f]/80 backdrop-blur-[2px]">
+        <span className="font-mono text-[10px] text-zinc-600 tracking-[3px] uppercase">Pro</span>
+        <p className="font-mono text-sm text-zinc-300 text-center px-4">
+          {featureName} disponible en Plan Pro
+        </p>
+        <Link
+          href="/billing"
+          className={cn(
+            "inline-flex items-center gap-2 px-4 py-2",
+            "font-mono text-xs text-green-400",
+            "border border-green-500/30 rounded-sm",
+            "bg-green-500/5",
+            "transition-all duration-200",
+            "hover:bg-green-500/10 hover:border-green-500/50"
+          )}
+        >
+          Upgrade a Pro — $9/mes
+        </Link>
+      </div>
+    </div>
+  )
+}
+
 // ─── Section wrapper with green accent border ────────────────────────────────
 
 function DebriefSection({
@@ -192,6 +227,9 @@ export function DebriefScreen(): React.ReactElement {
 
   // Auto-save session to DB (best-effort, fires once)
   useSaveSession()
+
+  // Tier gate — Pro users get full debrief analytics
+  const { hasProAccess, isLoading: tierLoading } = useSubscription()
 
   const isFailed = isGameOver && gameOverReason !== null && gameOverReason !== "success"
 
@@ -287,43 +325,55 @@ export function DebriefScreen(): React.ReactElement {
           </DebriefSection>
         )}
 
-        {/* 2. Decision Timeline */}
+        {/* 2. Decision Timeline — Pro only */}
         {debriefData && debriefData.actionLog.length > 0 && (
           <DebriefSection title="Timeline de Decisiones" id="timeline-heading">
-            <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6">
-              <DecisionTimeline
-                actionLog={debriefData.actionLog}
-                optimalSequence={debriefData.optimalSequence}
-                totalTimeSeconds={debriefData.totalTimeSeconds}
-              />
-            </div>
+            {!tierLoading && hasProAccess ? (
+              <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6">
+                <DecisionTimeline
+                  actionLog={debriefData.actionLog}
+                  optimalSequence={debriefData.optimalSequence}
+                  totalTimeSeconds={debriefData.totalTimeSeconds}
+                />
+              </div>
+            ) : !tierLoading ? (
+              <ProGate featureName="Timeline de Decisiones" />
+            ) : null}
           </DebriefSection>
         )}
 
-        {/* 3. Skill Radar */}
+        {/* 3. Skill Radar — Pro only */}
         {profile && (
           <DebriefSection title="Perfil de Habilidades" id="radar-heading">
-            <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6">
-              <SkillRadar profile={profile} />
-            </div>
+            {!tierLoading && hasProAccess ? (
+              <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6">
+                <SkillRadar profile={profile} />
+              </div>
+            ) : !tierLoading ? (
+              <ProGate featureName="Skill Radar" />
+            ) : null}
           </DebriefSection>
         )}
 
-        {/* 4. Feedback por Acción */}
+        {/* 4. Feedback por Acción — Pro only */}
         {debriefData && debriefData.actionLog.length > 0 && (
           <DebriefSection title="Feedback por Acción" id="feedback-heading">
-            <div className="flex flex-col gap-2">
-              {debriefData.actionLog
-                .filter((entry) => entry.actionId !== "status")
-                .map((entry) => (
-                  <FeedbackItem
-                    key={entry.actionId}
-                    entry={entry}
-                    actionLabel={actionLabelMap[entry.actionId] ?? entry.actionId}
-                    feedback={scenario?.actionFeedback?.[entry.actionId as ActionId]}
-                  />
-                ))}
-            </div>
+            {!tierLoading && hasProAccess ? (
+              <div className="flex flex-col gap-2">
+                {debriefData.actionLog
+                  .filter((entry) => entry.actionId !== "status")
+                  .map((entry) => (
+                    <FeedbackItem
+                      key={entry.actionId}
+                      entry={entry}
+                      actionLabel={actionLabelMap[entry.actionId] ?? entry.actionId}
+                      feedback={scenario?.actionFeedback?.[entry.actionId as ActionId]}
+                    />
+                  ))}
+              </div>
+            ) : !tierLoading ? (
+              <ProGate featureName="Análisis detallado de decisiones" />
+            ) : null}
           </DebriefSection>
         )}
 
