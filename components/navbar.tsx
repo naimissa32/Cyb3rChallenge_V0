@@ -74,6 +74,7 @@ export function Navbar(): React.ReactElement {
                     <span className="absolute -top-1 -right-2 h-2 w-2 rounded-full bg-green-500" />
                   )}
                 </span>
+                <NavLink href="/team">Team</NavLink>
               </>
             ) : (
               <>
