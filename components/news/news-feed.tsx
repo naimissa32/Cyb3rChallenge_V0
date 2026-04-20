@@ -8,7 +8,9 @@ import { useNewsStore } from "@/store/news-store"
 import { NewsCategoryFilter } from "@/components/news/news-category-filter"
 import { NewsItemCard } from "@/components/news/news-item-card"
 import { GenerateChallengeBar } from "@/components/news/generate-challenge-bar"
+import { rerankByProfile } from "@/lib/news/profile-reranker"
 import type { NewsCategory, NewsItem, NewsFeedResponse } from "@/types/news"
+import type { OnboardingProfile } from "@/types/onboarding"
 
 // ─── Skeleton card ────────────────────────────────────────────────────────────
 
@@ -42,10 +44,21 @@ export function NewsFeed() {
 
   const [category, setCategory] = useState<NewsCategory>("All")
   const [items, setItems] = useState<NewsItem[]>([])
+  const [userStacks, setUserStacks] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [fetchedAt, setFetchedAt] = useState<string | null>(null)
   const [cached, setCached] = useState(false)
+
+  // Load user profile for personalized reranking
+  useEffect(() => {
+    fetch("/api/onboarding")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { data?: OnboardingProfile | null } | null) => {
+        if (json?.data?.stack) setUserStacks(json.data.stack)
+      })
+      .catch(() => {})
+  }, [])
 
   const fetchNews = useCallback(async (selectedCategory: NewsCategory) => {
     setIsLoading(true)
@@ -66,7 +79,11 @@ export function NewsFeed() {
         throw new Error(json.error?.message ?? "Respuesta inválida del servidor")
       }
 
-      setItems(json.data.items)
+      setItems(
+        userStacks.length > 0
+          ? rerankByProfile(json.data.items, userStacks)
+          : json.data.items
+      )
       setFetchedAt(json.data.fetchedAt)
       setCached(json.data.cached)
     } catch (err) {
@@ -76,7 +93,7 @@ export function NewsFeed() {
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [userStacks])
 
   useEffect(() => {
     void fetchNews(category)
@@ -178,6 +195,7 @@ export function NewsFeed() {
               item={item}
               isTagged={isTagged(item.id)}
               onToggleTag={() => toggleTag(item.id)}
+              relevantToStack={"relevantToStack" in item ? (item as NewsItem & { relevantToStack: boolean }).relevantToStack : false}
             />
           ))}
         </div>

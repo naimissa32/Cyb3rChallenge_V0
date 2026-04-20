@@ -45,14 +45,18 @@ interface NewsItemCardProps {
   item: NewsItem
   isTagged: boolean
   onToggleTag: () => void
+  relevantToStack?: boolean
 }
 
-export function NewsItemCard({ item, isTagged, onToggleTag }: NewsItemCardProps) {
+export function NewsItemCard({ item, isTagged, onToggleTag, relevantToStack }: NewsItemCardProps) {
   const severity = SEVERITY_CONFIG[item.severity]
   const relativeTime = formatRelativeTime(item.publishedAt)
 
   return (
-    <article className="group rounded-lg border border-border bg-background/50 hover:border-green-500/20 transition-all duration-300 p-5 flex flex-col gap-3 backdrop-blur-sm">
+    <article className={cn(
+      "group rounded-lg border bg-background/50 hover:border-green-500/20 transition-all duration-300 p-5 flex flex-col gap-3 backdrop-blur-sm",
+      relevantToStack ? "border-green-500/15" : "border-border"
+    )}>
       {/* Top row: severity + source/time */}
       <div className="flex items-center justify-between gap-2">
         <div
