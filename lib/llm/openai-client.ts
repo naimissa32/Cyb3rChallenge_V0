@@ -10,11 +10,18 @@ const DEFAULT_MODEL = 'gpt-4o' // or 'gpt-4-turbo-preview'
 const DEFAULT_TIMEOUT = 30000 // 30 seconds
 const MAX_RETRIES = 3
 
-// Initialize OpenAI client
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  timeout: DEFAULT_TIMEOUT,
-})
+// Lazy singleton — created on first call to avoid module-level throw when OPENAI_API_KEY is not set
+let _openai: OpenAI | null = null
+
+function getOpenAIClient(): OpenAI {
+  if (_openai) return _openai
+  const apiKey = process.env.OPENAI_API_KEY
+  if (!apiKey) {
+    throw new Error('OPENAI_API_KEY is not set in environment variables.')
+  }
+  _openai = new OpenAI({ apiKey, timeout: DEFAULT_TIMEOUT })
+  return _openai
+}
 
 /**
  * Generate challenge using OpenAI
@@ -48,7 +55,7 @@ export async function generateChallengeWithOpenAI(
   // Retry with exponential backoff
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     try {
-      const response = await openai.chat.completions.create({
+      const response = await getOpenAIClient().chat.completions.create({
         model: DEFAULT_MODEL,
         messages,
         response_format: { type: 'json_object' }, // Force JSON output
@@ -89,7 +96,7 @@ export async function generateChallengeWithOpenAI(
           }
           
           // Rate limit (temporal) - retry with exponential backoff
-          const retryAfter = error.response?.headers?.['retry-after']
+          const retryAfter = (error as unknown as { response?: { headers?: Record<string, string> } }).response?.headers?.['retry-after']
           const waitTime = retryAfter 
             ? parseInt(retryAfter) * 1000 
             : Math.pow(2, attempt) * 1000
