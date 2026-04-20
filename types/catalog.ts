@@ -92,8 +92,8 @@ export interface TierLimits {
 
 export const TIER_LIMITS: Record<SubscriptionTier, TierLimits> = {
   free: {
-    catalogChallengesPerDay: 3,
-    customGenerationsPerMonth: 0,
+    catalogChallengesPerDay: 999, // Unlimited catalog access
+    customGenerationsPerMonth: 0, // 1 lifetime via freeGenerationsUsed (not monthly)
     historyLimit: 3,
     hasSkillProfile: false,
     hasDecisionTimeline: false,
@@ -106,7 +106,7 @@ export const TIER_LIMITS: Record<SubscriptionTier, TierLimits> = {
   },
   pro: {
     catalogChallengesPerDay: 20,
-    customGenerationsPerMonth: 10,
+    customGenerationsPerMonth: 15,
     historyLimit: null,
     hasSkillProfile: true,
     hasDecisionTimeline: true,
@@ -119,7 +119,7 @@ export const TIER_LIMITS: Record<SubscriptionTier, TierLimits> = {
   },
   team: {
     catalogChallengesPerDay: 50,
-    customGenerationsPerMonth: 20,
+    customGenerationsPerMonth: 30,
     historyLimit: null,
     hasSkillProfile: true,
     hasDecisionTimeline: true,

@@ -29,7 +29,7 @@ const PLANS = [
     price: "Gratis",
     description: "Para analistas individuales que quieren practicar.",
     features: [
-      { text: "3 challenges del catálogo por día", included: true },
+      { text: "Challenges ilimitados del catálogo", included: true },
       { text: "Debrief básico (score + conceptos)", included: true },
       { text: "Feed de noticias de seguridad", included: true },
       { text: "Generación custom con IA", included: false },
@@ -46,7 +46,7 @@ const PLANS = [
     isPopular: true,
     features: [
       { text: "Challenges ilimitados del catálogo", included: true },
-      { text: "10 generaciones custom con IA / mes", included: true },
+      { text: "15 generaciones custom con IA / mes", included: true },
       { text: "Skill Profile completo (5 dimensiones)", included: true },
       { text: "Decision Timeline detallada", included: true },
       { text: "Recomendaciones para tu infraestructura", included: true },
@@ -64,8 +64,8 @@ const PLANS = [
       { text: "Todo lo de Pro", included: true },
       { text: "CISO Dashboard con métricas del equipo", included: true },
       { text: "Security Posture Report por challenge", included: true },
-      { text: "Hasta 20 analistas", included: true },
-      { text: "20 generaciones / analista / mes", included: true },
+      { text: "Mínimo 2 seats, sin límite superior", included: true },
+      { text: "30 generaciones / seat / mes", included: true },
       { text: "Asignar challenges al equipo", included: true },
       { text: "Export PDF de reportes", included: true },
     ],
