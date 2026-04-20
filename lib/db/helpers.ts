@@ -105,7 +105,8 @@ export function stringifyResearchSources(
 export function parseMetadata(
   jsonString: string | null | undefined
 ): Record<string, unknown> | null {
-  return parseJsonField<Record<string, unknown>>(jsonString, null)
+  if (!jsonString) return null
+  return parseJsonField<Record<string, unknown>>(jsonString, {})
 }
 
 /**

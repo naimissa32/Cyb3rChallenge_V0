@@ -251,6 +251,7 @@ class ChallengeLogger {
       [LogCategory.SCORING]: 0,
       [LogCategory.VALIDATION]: 0,
       [LogCategory.REALTIME]: 0,
+      [LogCategory.GAMEPLAY]: 0,
     }
 
     const errors: LogEntry[] = []
