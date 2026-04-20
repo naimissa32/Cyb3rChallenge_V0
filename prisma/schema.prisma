@@ -181,6 +181,7 @@ model UserSubscription {
   currentPeriodStart DateTime?
   currentPeriodEnd   DateTime?
   freeGenerationsUsed Int   @default(0) // Lifetime AI generations consumed on free tier (conversion hook)
+  teamSeats     Int      @default(0) // Number of seats purchased for team plan
   isAdmin       Boolean  @default(false) // Bypass all tier limits (internal test users)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -222,7 +223,8 @@ model SimulationScenario {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  sessions SimulationSession[]
+  sessions    SimulationSession[]
+  assignments TeamAssignment[]
 
   @@index([creatorId])
   @@index([status])
@@ -263,4 +265,120 @@ model SimulationSession {
   @@index([userId, createdAt])
   @@index([scenarioId, difficulty])
   @@map("simulation_sessions")
+}
+
+// ─── Team Plan ───────────────────────────────────────────────────────────────
+
+model Team {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique // URL-safe team identifier
+  ownerId     String   @unique // Only 1 team per owner in V1
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members     TeamMember[]
+  invitations TeamInvitation[]
+  assignments TeamAssignment[]
+
+  @@index([ownerId])
+  @@map("teams")
+}
+
+model TeamMember {
+  id       String   @id @default(cuid())
+  teamId   String
+  userId   String
+  role     String   @default("member") // "owner" | "member"
+  joinedAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@index([teamId])
+  @@index([userId])
+  @@map("team_members")
+}
+
+model TeamInvitation {
+  id        String   @id @default(cuid())
+  teamId    String
+  email     String? // Optional — can invite by link only
+  token     String   @unique // Random secure token for invite link
+  status    String   @default("pending") // "pending" | "accepted" | "revoked" | "expired"
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  usedBy    String? // userId who accepted
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([teamId])
+  @@index([token])
+  @@index([email])
+  @@map("team_invitations")
+}
+
+model TeamAssignment {
+  id          String    @id @default(cuid())
+  teamId      String
+  scenarioId  String
+  assignedBy  String // userId of owner who assigned
+  title       String? // Optional override title
+  description String? // Optional context for the assignment
+  dueAt       DateTime? // Optional deadline
+  status      String    @default("active") // "active" | "completed" | "expired"
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  team     Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  scenario SimulationScenario @relation(fields: [scenarioId], references: [id])
+  targets  AssignmentTarget[]
+  results  AssignmentResult[]
+
+  @@index([teamId])
+  @@index([scenarioId])
+  @@index([status])
+  @@map("team_assignments")
+}
+
+model AssignmentTarget {
+  id           String    @id @default(cuid())
+  assignmentId String
+  userId       String
+  status       String    @default("pending") // "pending" | "completed" | "expired"
+  assignedAt   DateTime  @default(now())
+  completedAt  DateTime?
+
+  assignment TeamAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, userId])
+  @@index([assignmentId])
+  @@index([userId])
+  @@map("assignment_targets")
+}
+
+model AssignmentResult {
+  id           String   @id @default(cuid())
+  assignmentId String
+  userId       String
+  sessionId    String?  @unique // Optional reference to SimulationSession
+  score        Int
+  maxScore     Int
+  timeSec      Int
+  outcome      String // "success" | "failed" | "timeout"
+  // Denormalized SkillProfile for fast queries
+  speed        Int
+  methodology  Int
+  riskAssess   Int
+  techDepth    Int
+  communication Int
+  completedAt  DateTime @default(now())
+
+  assignment TeamAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, userId])
+  @@index([assignmentId])
+  @@index([userId])
+  @@map("assignment_results")
 }
