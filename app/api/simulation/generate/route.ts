@@ -18,14 +18,16 @@ import type { ScenarioGenerationInput } from "@/types/simulation"
 
 const ENDPOINT = "/api/simulation/generate"
 
-// 3 scenarios per hour — more expensive to generate than challenges
+// Anti-bot burst protection (invisible to users — monthly cap is the real limit)
 const RATE_LIMIT_CONFIG = {
-  maxRequests: 3,
+  maxRequests: 10,
   windowMs: 60 * 60 * 1000,
 }
 
-// Lifetime AI generations allowed for Free tier (conversion hook)
-const FREE_GENERATION_LIMIT = 1
+// Generation limits per tier
+const FREE_GENERATION_LIMIT = 1       // 1 lifetime (conversion hook)
+const PRO_MONTHLY_LIMIT = 15          // 15/month
+const TEAM_MONTHLY_LIMIT_PER_SEAT = 30 // 30/seat/month
 
 const requestSchema = z.object({
   topic: z.string().min(3).max(500).trim(),
@@ -70,17 +72,46 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Admin users bypass all tier limits
     const isAdmin = subscription.isAdmin === true
     const activeTier = subscription.status === "active" ? subscription.tier : "free"
-    const isFreeTier = activeTier === "free"
-    const hasFreeGenerationsLeft = subscription.freeGenerationsUsed < FREE_GENERATION_LIMIT
 
-    if (!isAdmin && isFreeTier && !hasFreeGenerationsLeft) {
-      return NextResponse.json(
-        createErrorResponse(
-          ApiErrorCode.FORBIDDEN,
-          "You've used your free AI generation. Upgrade to Pro for unlimited custom scenarios."
-        ),
-        { status: 403 }
-      )
+    if (!isAdmin) {
+      // Free tier: lifetime limit
+      if (activeTier === "free") {
+        if (subscription.freeGenerationsUsed >= FREE_GENERATION_LIMIT) {
+          return NextResponse.json(
+            createErrorResponse(
+              ApiErrorCode.FORBIDDEN,
+              "You've used your free AI generation. Upgrade to Pro for 15 custom scenarios per month.",
+              { tier: "free", limit: FREE_GENERATION_LIMIT, upgradeUrl: "/billing" }
+            ),
+            { status: 403 }
+          )
+        }
+      }
+
+      // Pro/Team: monthly limit
+      if (activeTier === "pro" || activeTier === "team") {
+        const now = new Date()
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+        const monthlyCount = await prisma.simulationScenario.count({
+          where: {
+            creatorId: user.id,
+            createdAt: { gte: startOfMonth },
+          },
+        })
+
+        const monthlyLimit = activeTier === "team" ? TEAM_MONTHLY_LIMIT_PER_SEAT : PRO_MONTHLY_LIMIT
+
+        if (monthlyCount >= monthlyLimit) {
+          return NextResponse.json(
+            createErrorResponse(
+              ApiErrorCode.FORBIDDEN,
+              `You've reached your monthly limit of ${monthlyLimit} generations. Your quota resets on the 1st of next month.`,
+              { tier: activeTier, limit: monthlyLimit, used: monthlyCount }
+            ),
+            { status: 403 }
+          )
+        }
+      }
     }
 
     // Rate limit
@@ -164,17 +195,27 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       logger.error(LogCategory.API, "simulation_generate_post", "Scenario generation failed", {
         data: { error: result.error },
       })
+
+      // Graceful fallback: suggest catalog challenges instead of a raw error
+      const fallbackScenarios = await prisma.simulationScenario.findMany({
+        where: { status: "published" },
+        select: { id: true, slug: true, title: true, category: true, difficulty: true },
+        orderBy: { playCount: "desc" },
+        take: 3,
+      })
+
       return NextResponse.json(
         createErrorResponse(
           ApiErrorCode.INTERNAL_ERROR,
-          result.error ?? "Scenario generation failed. Please try again."
+          "We couldn't generate your challenge right now. Try one of our suggested scenarios while we fix this.",
+          { suggestions: fallbackScenarios }
         ),
         { status: 500 }
       )
     }
 
-    // Consume one free generation for free-tier users (admins are exempt)
-    if (!isAdmin && isFreeTier) {
+    // Consume quota for free-tier users (admins are exempt)
+    if (!isAdmin && activeTier === "free") {
       try {
         await prisma.userSubscription.update({
           where: { userId: user.id },
