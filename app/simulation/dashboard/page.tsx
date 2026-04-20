@@ -229,6 +229,28 @@ export default function SimulationDashboardPage(): React.ReactElement {
     load()
   }, [])
 
+  // Refine catalog recommendations when profile is available
+  useEffect(() => {
+    if (!onboardingProfile) return
+
+    const params = new URLSearchParams({ limit: "6" })
+    if (onboardingProfile.stack.length > 0) {
+      params.set("stack", onboardingProfile.stack[0])
+    }
+    if (onboardingProfile.role) {
+      params.set("role", onboardingProfile.role)
+    }
+
+    fetch(`/api/catalog?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { data?: { challenges: CatalogChallenge[] } } | null) => {
+        if (json?.data?.challenges && json.data.challenges.length > 0) {
+          setCatalog(json.data.challenges)
+        }
+      })
+      .catch(() => { /* keep generic catalog on error */ })
+  }, [onboardingProfile])
+
   const displayName = user?.email?.split("@")[0] ?? "Operador"
   const hasActivity = skillProfile !== null && skillProfile.totalSessions > 0
   const badge = hasActivity ? BADGE_CONFIG[skillProfile.highestBadge] : null
