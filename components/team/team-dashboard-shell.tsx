@@ -28,7 +28,7 @@ export function TeamDashboardShell() {
   if (team === undefined) {
     return (
       <div className="min-h-screen bg-[#060608] flex items-center justify-center">
-        <p className="font-mono text-sm text-zinc-600">Cargando...</p>
+        <p className="font-mono text-sm text-white/40">Cargando...</p>
       </div>
     )
   }

@@ -15,12 +15,12 @@ export function TeamHeader({ team, onInvite }: Props) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="font-mono text-xl text-zinc-100 tracking-tight">
+          <h1 className="font-mono text-xl text-white tracking-tight">
             {team.name}
           </h1>
-          <p className="font-mono text-sm text-zinc-500">@{team.slug}</p>
+          <p className="font-mono text-sm text-white/40">@{team.slug}</p>
           {team.description && (
-            <p className="font-sans text-sm text-zinc-400 mt-1 max-w-lg">
+            <p className="font-sans text-sm text-white/50 mt-1 max-w-lg">
               {team.description}
             </p>
           )}
@@ -37,20 +37,20 @@ export function TeamHeader({ team, onInvite }: Props) {
 
       <div className="flex gap-6 border-t border-white/5 pt-5">
         <div className="flex flex-col gap-0.5">
-          <span className="font-mono text-xl text-zinc-100">{team.memberCount}</span>
-          <span className="font-sans text-xs text-zinc-500">
+          <span className="font-mono text-xl text-white">{team.memberCount}</span>
+          <span className="font-sans text-xs text-white/40">
             {team.memberCount === 1 ? "miembro" : "miembros"}
           </span>
         </div>
         <div className="w-px bg-white/5" />
         <div className="flex flex-col gap-0.5">
-          <span className="font-mono text-xl text-zinc-100">
+          <span className="font-mono text-xl text-white">
             {new Date(team.createdAt).toLocaleDateString("es-AR", {
               month: "short",
               year: "numeric",
             })}
           </span>
-          <span className="font-sans text-xs text-zinc-500">fecha de creacion</span>
+          <span className="font-sans text-xs text-white/40">fecha de creación</span>
         </div>
       </div>
     </div>

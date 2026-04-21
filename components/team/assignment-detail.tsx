@@ -153,7 +153,7 @@ export function AssignmentDetail({ assignmentId }: Props) {
               {/* Meta row */}
               <div className="flex flex-wrap items-center gap-3 mb-5">
                 {data.assignment.scenarioCategory && (
-                  <span className="text-xs font-mono text-white/40 bg-white/5 border border-white/8 px-2 py-0.5 rounded">
+                  <span className="text-xs font-mono text-white/40 bg-white/5 border border-white/10 px-2 py-0.5 rounded">
                     {data.assignment.scenarioCategory}
                   </span>
                 )}

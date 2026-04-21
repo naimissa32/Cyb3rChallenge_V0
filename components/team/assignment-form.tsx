@@ -203,7 +203,7 @@ export function AssignmentForm() {
                 value={form.title}
                 onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
                 placeholder="Dejalo vacío para usar el título del escenario"
-                className="bg-[#060608] border-white/10 font-sans text-sm text-white placeholder:text-white/20 focus-visible:ring-green-500/30 focus-visible:border-green-500/40"
+                className="bg-[#060608] border-white/10 font-mono text-sm text-white placeholder:text-white/20 focus-visible:ring-green-500/30 focus-visible:border-green-500/40"
               />
             </div>
 
@@ -217,7 +217,7 @@ export function AssignmentForm() {
                 onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
                 placeholder="Instrucciones adicionales o contexto para los miembros..."
                 rows={3}
-                className="bg-[#060608] border-white/10 font-sans text-sm text-white placeholder:text-white/20 focus-visible:ring-green-500/30 focus-visible:border-green-500/40 resize-none"
+                className="bg-[#060608] border-white/10 font-mono text-sm text-white placeholder:text-white/20 focus-visible:ring-green-500/30 focus-visible:border-green-500/40 resize-none"
               />
             </div>
 
@@ -305,7 +305,7 @@ export function AssignmentForm() {
             <Button
               type="submit"
               disabled={isSubmitting || isLoadingTeam || !teamId}
-              className="bg-green-500 hover:bg-green-400 text-black font-mono text-sm font-semibold disabled:opacity-50 transition-colors duration-200"
+              className="bg-green-500 hover:bg-green-400 text-black font-mono text-sm font-semibold disabled:opacity-40 transition-colors duration-200"
             >
               {isSubmitting ? "Asignando..." : "Asignar challenge"}
             </Button>

@@ -157,7 +157,7 @@ export function TeamAnalyticsView() {
         ) : hasError ? (
           <div className="rounded-lg border border-white/5 bg-[#0d0d0f] px-4 py-12 text-center">
             <p className="font-mono text-sm text-zinc-500">No se pudo cargar el analytics.</p>
-            <p className="mt-1 font-sans text-xs text-zinc-700">
+            <p className="mt-1 font-sans text-xs text-white/30">
               Verificá que pertenecés a un equipo y volvé a intentarlo.
             </p>
           </div>
@@ -166,7 +166,7 @@ export function TeamAnalyticsView() {
             <p className="font-mono text-sm text-zinc-500">
               No hay datos de analytics aún.
             </p>
-            <p className="mt-1 font-sans text-xs text-zinc-700">
+            <p className="mt-1 font-sans text-xs text-white/30">
               Los datos aparecen cuando los miembros completan challenges asignados.
             </p>
           </div>
@@ -223,13 +223,13 @@ export function TeamAnalyticsView() {
                   <table className="w-full">
                     <thead>
                       <tr className="border-b border-white/5">
-                        <th className="pb-3 text-left font-mono text-[10px] tracking-[2px] uppercase text-zinc-700">
+                        <th className="pb-3 text-left font-mono text-[10px] tracking-[2px] uppercase text-white/30">
                           Usuario
                         </th>
-                        <th className="pb-3 text-right font-mono text-[10px] tracking-[2px] uppercase text-zinc-700">
+                        <th className="pb-3 text-right font-mono text-[10px] tracking-[2px] uppercase text-white/30">
                           Completions
                         </th>
-                        <th className="pb-3 text-right font-mono text-[10px] tracking-[2px] uppercase text-zinc-700">
+                        <th className="pb-3 text-right font-mono text-[10px] tracking-[2px] uppercase text-white/30">
                           Avg Score
                         </th>
                       </tr>
@@ -242,7 +242,7 @@ export function TeamAnalyticsView() {
                           <tr key={scorer.userId} className="group">
                             <td className="py-3">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono text-[11px] text-zinc-700 w-4 flex-shrink-0">
+                                <span className="font-mono text-[11px] text-white/30 w-4 flex-shrink-0">
                                   {index + 1}
                                 </span>
                                 <span className="font-mono text-xs text-zinc-300">
@@ -291,7 +291,7 @@ export function TeamAnalyticsView() {
                         <span className="font-mono text-[11px] text-zinc-600 flex-shrink-0">
                           {truncateId(activity.userId)}
                         </span>
-                        <span className="font-mono text-[10px] text-zinc-700 hidden sm:inline">
+                        <span className="font-mono text-[10px] text-white/30 hidden sm:inline">
                           asignación {truncateId(activity.assignmentId)}
                         </span>
                       </div>
@@ -307,7 +307,7 @@ export function TeamAnalyticsView() {
                       >
                         {activity.score} pts
                       </span>
-                      <span className="font-mono text-[11px] text-zinc-700 flex-shrink-0 hidden sm:inline">
+                      <span className="font-mono text-[11px] text-white/30 flex-shrink-0 hidden sm:inline">
                         {formatDate(activity.completedAt)}
                       </span>
                     </li>

@@ -33,7 +33,7 @@ export function JoinTeamCard({ token }: Props) {
 
       if (!json.success) {
         setIsInvalid(true)
-        toast.error(json.error?.message ?? "Invitacion invalida o expirada")
+        toast.error(json.error?.message ?? "Invitación inválida o expirada")
         return
       }
 
@@ -53,8 +53,8 @@ export function JoinTeamCard({ token }: Props) {
           <AlertTriangle className="w-6 h-6 text-red-400" />
         </div>
         <div className="flex flex-col gap-2">
-          <h1 className="font-mono text-lg text-zinc-100">Invitacion invalida</h1>
-          <p className="font-sans text-sm text-zinc-500">
+          <h1 className="font-mono text-lg text-white">Invitación inválida</h1>
+          <p className="font-sans text-sm text-white/50">
             Este link de invitacion es invalido o ya expiro. Solicita uno nuevo a tu administrador de equipo.
           </p>
         </div>
@@ -76,10 +76,10 @@ export function JoinTeamCard({ token }: Props) {
       </div>
 
       <div className="flex flex-col gap-2">
-        <h1 className="font-mono text-lg text-zinc-100 tracking-tight">
-          Aceptar invitacion al equipo
+        <h1 className="font-mono text-lg text-white tracking-tight">
+          Aceptar invitación al equipo
         </h1>
-        <p className="font-sans text-sm text-zinc-500">
+        <p className="font-sans text-sm text-white/50">
           Has sido invitado a unirte a un equipo en Cyb3rChallenge. Acepta para colaborar en challenges y competencias.
         </p>
       </div>
@@ -90,13 +90,13 @@ export function JoinTeamCard({ token }: Props) {
           disabled={isJoining}
           className="w-full bg-green-500 hover:bg-green-400 text-black font-mono font-semibold transition-colors duration-200 disabled:opacity-40"
         >
-          {isJoining ? "Uniendome..." : "Unirme al equipo"}
+          {isJoining ? "Uniéndome..." : "Unirme al equipo"}
         </Button>
         <Button
           variant="ghost"
           onClick={() => router.push("/")}
           disabled={isJoining}
-          className="w-full font-mono text-sm text-zinc-600 hover:text-zinc-400 transition-colors duration-200"
+          className="w-full font-mono text-sm text-white/40 hover:text-white/70 transition-colors duration-200"
         >
           Cancelar
         </Button>

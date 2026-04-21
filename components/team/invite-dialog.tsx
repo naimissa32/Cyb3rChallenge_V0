@@ -55,7 +55,7 @@ export function InviteDialog({ teamId, isOpen, onClose }: Props) {
     e.preventDefault()
 
     if (!email.trim()) {
-      toast.error("Ingresa un email valido")
+      toast.error("Ingresa un email válido")
       return
     }
 
@@ -69,11 +69,11 @@ export function InviteDialog({ teamId, isOpen, onClose }: Props) {
       const json = (await res.json()) as InviteEmailResponse
 
       if (!json.success) {
-        toast.error(json.error?.message ?? "Error al enviar la invitacion")
+        toast.error(json.error?.message ?? "Error al enviar la invitación")
         return
       }
 
-      toast.success(`Invitacion enviada a ${email}`)
+      toast.success(`Invitación enviada a ${email}`)
       setEmail("")
     } catch {
       toast.error("Error de red. Intenta de nuevo.")
@@ -138,7 +138,7 @@ export function InviteDialog({ teamId, isOpen, onClose }: Props) {
                   "flex-1 py-1.5 rounded font-mono text-xs transition-colors duration-200",
                   activeTab === tab
                     ? "bg-green-500/10 text-green-500 border border-green-500/20"
-                    : "text-zinc-500 hover:text-zinc-300"
+                    : "text-white/40 hover:text-white/70"
                 )}
               >
                 {tab === "email" ? "Por email" : "Por link"}
@@ -173,7 +173,7 @@ export function InviteDialog({ teamId, isOpen, onClose }: Props) {
                 disabled={isSendingEmail || !email.trim()}
                 className="bg-green-500 hover:bg-green-400 text-black font-mono font-semibold text-sm transition-colors duration-200 disabled:opacity-40"
               >
-                {isSendingEmail ? "Enviando..." : "Enviar invitacion"}
+                {isSendingEmail ? "Enviando..." : "Enviar invitación"}
               </Button>
             </form>
           )}
@@ -192,9 +192,9 @@ export function InviteDialog({ teamId, isOpen, onClose }: Props) {
                 <div className="flex flex-col gap-3">
                   <div className="flex flex-col gap-1">
                     <Label className="font-mono text-xs text-zinc-400 uppercase tracking-wider">
-                      Link de invitacion
+                      Link de invitación
                     </Label>
-                    <p className="font-sans text-xs text-zinc-600">
+                    <p className="font-sans text-xs text-white/30">
                       Comparte este link. Expira en 3 días.
                     </p>
                   </div>
@@ -223,7 +223,7 @@ export function InviteDialog({ teamId, isOpen, onClose }: Props) {
                     variant="ghost"
                     onClick={handleGenerateLink}
                     disabled={isGeneratingLink}
-                    className="font-mono text-xs text-zinc-500 hover:text-zinc-300 transition-colors duration-200 disabled:opacity-40"
+                    className="font-mono text-xs text-white/40 hover:text-white/70 transition-colors duration-200 disabled:opacity-40"
                   >
                     Generar nuevo link
                   </Button>

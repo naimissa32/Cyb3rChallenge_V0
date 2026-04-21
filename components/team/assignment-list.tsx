@@ -75,7 +75,7 @@ function AssignmentCard({ assignment }: AssignmentCardProps) {
             {assignment.title ?? assignment.scenarioTitle ?? "Sin título"}
           </h3>
           {assignment.scenarioCategory && (
-            <span className="inline-block mt-1 text-xs font-mono text-white/40 bg-white/5 border border-white/8 px-2 py-0.5 rounded">
+            <span className="inline-block mt-1 text-xs font-mono text-white/40 bg-white/5 border border-white/10 px-2 py-0.5 rounded">
               {assignment.scenarioCategory}
             </span>
           )}

@@ -44,14 +44,14 @@ export function MemberList({ team, onMemberRemoved }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="font-mono text-xs text-zinc-500 uppercase tracking-wider">
+      <h2 className="font-mono text-[10px] tracking-[3px] text-white/40 uppercase">
         Miembros del equipo
       </h2>
 
       {team.members.length === 0 ? (
         <div className="rounded-lg border border-white/5 bg-[#0d0d0f] px-6 py-10 text-center">
-          <p className="font-mono text-sm text-zinc-600">
-            Todavia no hay miembros. Invita a tu equipo para empezar.
+          <p className="font-sans text-sm text-white/40">
+            Todavía no hay miembros. Invita a tu equipo para empezar.
           </p>
         </div>
       ) : (
@@ -63,7 +63,7 @@ export function MemberList({ team, onMemberRemoved }: Props) {
             >
               <div className="flex flex-col gap-0.5 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm text-zinc-100 truncate">
+                  <span className="font-mono text-sm text-white truncate">
                     {member.displayName ?? member.email ?? member.userId}
                   </span>
                   <Badge
@@ -71,7 +71,7 @@ export function MemberList({ team, onMemberRemoved }: Props) {
                     className={
                       member.role === "owner"
                         ? "border-green-500/30 text-green-500 font-mono text-xs"
-                        : "border-white/10 text-zinc-500 font-mono text-xs"
+                        : "border-white/10 text-white/40 font-mono text-xs"
                     }
                   >
                     {member.role === "owner" ? "OWNER" : "MEMBER"}
@@ -82,7 +82,7 @@ export function MemberList({ team, onMemberRemoved }: Props) {
                     {member.email}
                   </span>
                 )}
-                <span className="font-sans text-xs text-zinc-700">
+                <span className="font-sans text-xs text-white/30">
                   Unido{" "}
                   {new Date(member.joinedAt).toLocaleDateString("es-AR", {
                     day: "numeric",

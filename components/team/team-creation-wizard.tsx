@@ -73,10 +73,10 @@ export function TeamCreationWizard({ onCreated }: Props) {
   return (
     <div className="rounded-lg border border-white/5 bg-[#0d0d0f] p-8 flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <h1 className="font-mono text-2xl text-zinc-100 tracking-tight">
+        <h1 className="font-mono text-2xl text-white tracking-tight">
           Crear tu equipo
         </h1>
-        <p className="font-sans text-sm text-zinc-500">
+        <p className="font-sans text-sm text-white/50">
           Entrena con tu equipo de seguridad. Asigna challenges, compite y mide el progreso colectivo.
         </p>
       </div>
@@ -98,7 +98,7 @@ export function TeamCreationWizard({ onCreated }: Props) {
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="team-name" className="font-mono text-xs text-zinc-400 uppercase tracking-wider">
+          <Label htmlFor="team-name" className="font-mono text-xs text-white/60 uppercase tracking-wider">
             Nombre del equipo <span className="text-red-400">*</span>
           </Label>
           <Input
@@ -109,16 +109,16 @@ export function TeamCreationWizard({ onCreated }: Props) {
             maxLength={64}
             disabled={isSubmitting}
             className={cn(
-              "bg-[#060608] border-white/10 font-mono text-zinc-100 placeholder:text-zinc-700",
+              "bg-[#060608] border-white/10 font-mono text-white placeholder:text-white/20",
               "focus-visible:ring-green-500/30 focus-visible:border-green-500/40"
             )}
           />
-          <p className="font-mono text-xs text-zinc-600">{name.length}/64</p>
+          <p className="font-mono text-xs text-white/30">{name.length}/64</p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="team-description" className="font-mono text-xs text-zinc-400 uppercase tracking-wider">
-            Descripcion <span className="text-zinc-600">(opcional)</span>
+          <Label htmlFor="team-description" className="font-mono text-xs text-white/60 uppercase tracking-wider">
+            Descripción <span className="text-white/30">(opcional)</span>
           </Label>
           <Textarea
             id="team-description"
@@ -129,11 +129,11 @@ export function TeamCreationWizard({ onCreated }: Props) {
             rows={3}
             disabled={isSubmitting}
             className={cn(
-              "bg-[#060608] border-white/10 font-mono text-sm text-zinc-100 placeholder:text-zinc-700 resize-none",
+              "bg-[#060608] border-white/10 font-mono text-sm text-white placeholder:text-white/20 resize-none",
               "focus-visible:ring-green-500/30 focus-visible:border-green-500/40"
             )}
           />
-          <p className="font-mono text-xs text-zinc-600">{description.length}/256</p>
+          <p className="font-mono text-xs text-white/30">{description.length}/256</p>
         </div>
 
         <Button
