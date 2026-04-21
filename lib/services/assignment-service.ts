@@ -142,6 +142,17 @@ export async function createAssignment(
     throw new Error(`Scenario not found: ${input.scenarioId}`)
   }
 
+  // Validate all memberIds belong to this team before creating anything
+  const validMembers = await prisma.teamMember.findMany({
+    where: { teamId, userId: { in: input.memberIds } },
+    select: { userId: true },
+  })
+  const validIds = new Set(validMembers.map((m) => m.userId))
+  const invalidIds = input.memberIds.filter((id) => !validIds.has(id))
+  if (invalidIds.length > 0) {
+    throw new Error(`Users not in team: ${invalidIds.join(", ")}`)
+  }
+
   const assignment = await prisma.teamAssignment.create({
     data: {
       teamId,

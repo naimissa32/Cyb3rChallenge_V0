@@ -99,7 +99,8 @@ export async function createInvitation(
  */
 export async function acceptInvitation(
   token: string,
-  userId: string
+  userId: string,
+  userEmail: string | null = null
 ): Promise<{ teamId: string }> {
   const now = new Date()
 
@@ -112,11 +113,19 @@ export async function acceptInvitation(
     select: {
       id: true,
       teamId: true,
+      email: true,
     },
   })
 
   if (!invitation) {
     throw new Error("Invitation not found, already used, or expired")
+  }
+
+  // If this is an email-targeted invitation, ensure only the intended recipient can accept it
+  if (invitation.email !== null) {
+    if (!userEmail || userEmail.toLowerCase() !== invitation.email.toLowerCase()) {
+      throw new Error("Esta invitación fue enviada a otra dirección de email")
+    }
   }
 
   // Validate seat limit before joining

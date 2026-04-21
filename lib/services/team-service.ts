@@ -212,7 +212,7 @@ export async function updateTeam(teamId: string, input: UpdateTeamInput): Promis
 export async function removeMember(teamId: string, memberId: string): Promise<void> {
   const member = await prisma.teamMember.findFirst({
     where: { id: memberId, teamId },
-    select: { id: true, role: true },
+    select: { id: true, role: true, userId: true },
   })
 
   if (!member) {
@@ -223,9 +223,19 @@ export async function removeMember(teamId: string, memberId: string): Promise<vo
     throw new Error("Cannot remove the team owner")
   }
 
-  await prisma.teamMember.delete({
-    where: { id: memberId },
-  })
+  // Atomically remove the member and expire their pending assignment targets
+  // to prevent access to team data after removal.
+  await prisma.$transaction([
+    prisma.assignmentTarget.updateMany({
+      where: {
+        userId: member.userId,
+        status: "pending",
+        assignment: { teamId },
+      },
+      data: { status: "expired" },
+    }),
+    prisma.teamMember.delete({ where: { id: memberId } }),
+  ])
 }
 
 // ---------------------------------------------------------------------------

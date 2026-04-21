@@ -7,10 +7,17 @@
 import { NextRequest, NextResponse } from "next/server"
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from "@/types/api"
 import { requireAuth } from "@/lib/middleware/team-auth"
+import { createClient } from "@/lib/supabase/server"
 import { acceptInvitation } from "@/lib/services/invitation-service"
 import { joinTeamSchema } from "@/lib/validations/team"
 
 const ENDPOINT = "POST /api/team/join"
+
+const KNOWN_CLIENT_ERRORS = new Set([
+  "Invitation not found, already used, or expired",
+  "Esta invitación fue enviada a otra dirección de email",
+  "El equipo no tiene seats disponibles",
+])
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
@@ -26,16 +33,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       )
     }
 
-    const { teamId } = await acceptInvitation(result.data.token, auth.userId)
+    // Fetch user email to enforce email-targeted invitation restrictions
+    const supabase = await createClient()
+    const userEmail = supabase
+      ? (await supabase.auth.getUser()).data.user?.email ?? null
+      : null
+
+    const { teamId } = await acceptInvitation(result.data.token, auth.userId, userEmail)
 
     return NextResponse.json(createSuccessResponse({ teamId }), { status: 200 })
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "Invitation not found, already used, or expired"
-    ) {
+    if (error instanceof Error && KNOWN_CLIENT_ERRORS.has(error.message)) {
       return NextResponse.json(
-        createErrorResponse(ApiErrorCode.VALIDATION_ERROR, "Invitation not found, already used, or expired"),
+        createErrorResponse(ApiErrorCode.VALIDATION_ERROR, error.message),
         { status: 400 }
       )
     }
