@@ -61,7 +61,10 @@ export async function GET(): Promise<NextResponse> {
       }),
     ])
 
-    const generationsLimit = GENERATION_LIMITS[activeTier] ?? 1
+    // Team limit scales with seats (min 1 seat)
+    const seats = activeTier === "team" ? Math.max(1, subscription.teamSeats ?? 1) : 1
+    const baseLimit = GENERATION_LIMITS[activeTier] ?? 1
+    const generationsLimit = activeTier === "team" ? baseLimit * seats : baseLimit
 
     return NextResponse.json(
       createSuccessResponse({

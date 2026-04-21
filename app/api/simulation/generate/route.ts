@@ -59,7 +59,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     let subscription = await prisma.userSubscription.findUnique({
       where: { userId: user.id },
-      select: { tier: true, status: true, freeGenerationsUsed: true, isAdmin: true },
+      select: { tier: true, status: true, freeGenerationsUsed: true, isAdmin: true, teamSeats: true },
     })
 
     if (!subscription) {
@@ -99,7 +99,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           },
         })
 
-        const monthlyLimit = activeTier === "team" ? TEAM_MONTHLY_LIMIT_PER_SEAT : PRO_MONTHLY_LIMIT
+        // Team limit = seats × 30 (minimum 1 seat to avoid 0)
+        const seats = activeTier === "team" ? Math.max(1, subscription.teamSeats ?? 1) : 1
+        const monthlyLimit = activeTier === "team" ? TEAM_MONTHLY_LIMIT_PER_SEAT * seats : PRO_MONTHLY_LIMIT
 
         if (monthlyCount >= monthlyLimit) {
           return NextResponse.json(

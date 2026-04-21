@@ -14,6 +14,7 @@ interface UserSubscriptionData {
   status: string
   freeGenerationsUsed: number
   isAdmin: boolean
+  teamSeats: number
 }
 
 /**
@@ -23,7 +24,7 @@ interface UserSubscriptionData {
 export async function getOrCreateSubscription(userId: string): Promise<UserSubscriptionData> {
   const existing = await prisma.userSubscription.findUnique({
     where: { userId },
-    select: { tier: true, status: true, freeGenerationsUsed: true, isAdmin: true },
+    select: { tier: true, status: true, freeGenerationsUsed: true, isAdmin: true, teamSeats: true },
   })
 
   if (existing) return existing
@@ -32,7 +33,7 @@ export async function getOrCreateSubscription(userId: string): Promise<UserSubsc
     data: { userId, tier: "free", status: "active" },
   })
 
-  return { tier: "free", status: "active", freeGenerationsUsed: 0, isAdmin: false }
+  return { tier: "free", status: "active", freeGenerationsUsed: 0, isAdmin: false, teamSeats: 0 }
 }
 
 // ─── JSON Field Helpers ───────────────────────────────────────────────────────

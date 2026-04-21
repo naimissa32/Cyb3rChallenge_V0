@@ -18,13 +18,14 @@ import Link from "next/link"
 // 2. Internal
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/contexts/auth-context"
+import { useSubscription } from "@/hooks/use-subscription"
 import { Navbar } from "@/components/navbar"
 import { RecommendedChallenges } from "@/components/dashboard/recommended-challenges"
 import { CustomGenerationCta } from "@/components/dashboard/custom-generation-cta"
 import { PendingAssignments } from "@/components/team/pending-assignments"
 import type { UserSkillProfile, SessionSummary } from "@/types/simulation-api"
 import type { SkillProfile } from "@/types/simulation"
-import type { CatalogChallenge, SubscriptionTier } from "@/types/catalog"
+import type { CatalogChallenge } from "@/types/catalog"
 import type { OnboardingProfile } from "@/types/onboarding"
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -190,7 +191,7 @@ export default function SimulationDashboardPage(): React.ReactElement {
   const [sessions, setSessions] = useState<SessionSummary[]>([])
   const [catalog, setCatalog] = useState<CatalogChallenge[]>([])
   const [onboardingProfile, setOnboardingProfile] = useState<OnboardingProfile | null>(null)
-  const [tier] = useState<SubscriptionTier>("free") // TODO: fetch from subscription API
+  const { subscription } = useSubscription()
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -348,7 +349,11 @@ export default function SimulationDashboardPage(): React.ReactElement {
             )}
 
             {/* ── Section 4: Custom Generation CTA ── */}
-            <CustomGenerationCta tier={tier} />
+            <CustomGenerationCta
+              tier={(subscription?.tier ?? "free") as "free" | "pro" | "team"}
+              generationsUsed={subscription?.generationsUsed ?? 0}
+              generationsLimit={subscription?.generationsLimit ?? 1}
+            />
 
             {/* ── Section 5: Recent Sessions ── */}
             <section className="flex flex-col gap-3">
