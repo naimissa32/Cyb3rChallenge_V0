@@ -21,6 +21,7 @@ import { useAuth } from "@/lib/contexts/auth-context"
 import { Navbar } from "@/components/navbar"
 import { RecommendedChallenges } from "@/components/dashboard/recommended-challenges"
 import { CustomGenerationCta } from "@/components/dashboard/custom-generation-cta"
+import { PendingAssignments } from "@/components/team/pending-assignments"
 import type { UserSkillProfile, SessionSummary } from "@/types/simulation-api"
 import type { SkillProfile } from "@/types/simulation"
 import type { CatalogChallenge, SubscriptionTier } from "@/types/catalog"
@@ -335,7 +336,10 @@ export default function SimulationDashboardPage(): React.ReactElement {
               )}
             </section>
 
-            {/* ── Section 2: Recommended Challenges from Catalog ── */}
+            {/* ── Section 2: Pending Team Assignments ── */}
+            <PendingAssignments />
+
+            {/* ── Section 3: Recommended Challenges from Catalog ── */}
             {catalog.length > 0 && (
               <RecommendedChallenges
                 challenges={catalog}
@@ -343,10 +347,10 @@ export default function SimulationDashboardPage(): React.ReactElement {
               />
             )}
 
-            {/* ── Section 3: Custom Generation CTA ── */}
+            {/* ── Section 4: Custom Generation CTA ── */}
             <CustomGenerationCta tier={tier} />
 
-            {/* ── Section 4: Recent Sessions ── */}
+            {/* ── Section 5: Recent Sessions ── */}
             <section className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <p className="font-mono text-[10px] tracking-[3px] uppercase text-zinc-600">Últimas sesiones</p>
@@ -368,7 +372,7 @@ export default function SimulationDashboardPage(): React.ReactElement {
               )}
             </section>
 
-            {/* ── Section 5: Quick Navigation ── */}
+            {/* ── Section 6: Quick Navigation ── */}
             <section className="flex flex-col gap-3">
               <p className="font-mono text-[10px] tracking-[3px] uppercase text-zinc-600">Accesos rápidos</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
