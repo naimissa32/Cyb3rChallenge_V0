@@ -163,10 +163,8 @@ export function TeamAssignmentsView() {
     void load()
   }, [activeFilter])
 
-  const filtered =
-    activeFilter === "all"
-      ? assignments
-      : assignments.filter((a) => a.status === activeFilter)
+  // The API already filters by status — no need to re-filter client-side.
+  const filtered = assignments
 
   return (
     <div className="min-h-screen bg-[#060608]">

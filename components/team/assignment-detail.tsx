@@ -6,10 +6,13 @@ import { ArrowLeft, Calendar, Shield, Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
-import type { TeamAssignment, AssignmentResult, AssignmentOutcome, TeamWithMembers } from "@/types/team"
+import type { TeamAssignment, AssignmentResult, AssignmentOutcome, TeamWithMembers, AssignmentTarget } from "@/types/team"
 import type { ApiResponse } from "@/types/api"
 
-interface AssignmentDetailData extends TeamAssignment {
+// Shape returned by GET /api/team/[teamId]/assignments/[assignmentId]
+interface AssignmentDetailData {
+  assignment: TeamAssignment
+  targets: AssignmentTarget[]
   results: AssignmentResult[]
 }
 
@@ -110,8 +113,8 @@ export function AssignmentDetail({ assignmentId }: Props) {
     void load()
   }, [assignmentId])
 
-  const total = data?.totalTargets ?? 0
-  const completed = data?.completedTargets ?? 0
+  const total = data?.assignment.totalTargets ?? 0
+  const completed = data?.assignment.completedTargets ?? 0
   const progress = total > 0 ? Math.round((completed / total) * 100) : 0
 
   return (
@@ -139,36 +142,36 @@ export function AssignmentDetail({ assignmentId }: Props) {
               <div className="flex items-start justify-between gap-4 mb-4">
                 <div className="min-w-0 flex-1">
                   <h1 className="font-mono text-lg font-semibold text-white">
-                    {data.title ?? data.scenarioTitle ?? "Sin título"}
+                    {data.assignment.title ?? data.assignment.scenarioTitle ?? "Sin título"}
                   </h1>
-                  {data.description && (
-                    <p className="font-sans text-sm text-white/50 mt-1">{data.description}</p>
+                  {data.assignment.description && (
+                    <p className="font-sans text-sm text-white/50 mt-1">{data.assignment.description}</p>
                   )}
                 </div>
               </div>
 
               {/* Meta row */}
               <div className="flex flex-wrap items-center gap-3 mb-5">
-                {data.scenarioCategory && (
+                {data.assignment.scenarioCategory && (
                   <span className="text-xs font-mono text-white/40 bg-white/5 border border-white/8 px-2 py-0.5 rounded">
-                    {data.scenarioCategory}
+                    {data.assignment.scenarioCategory}
                   </span>
                 )}
-                {data.scenarioDifficulty && (
+                {data.assignment.scenarioDifficulty && (
                   <span
                     className={cn(
                       "text-xs font-mono px-2 py-0.5 rounded border",
-                      DIFFICULTY_STYLES[data.scenarioDifficulty] ?? "text-white/40 bg-white/5 border-white/10"
+                      DIFFICULTY_STYLES[data.assignment.scenarioDifficulty] ?? "text-white/40 bg-white/5 border-white/10"
                     )}
                   >
                     <Shield className="w-3 h-3 inline mr-1" />
-                    {data.scenarioDifficulty}
+                    {data.assignment.scenarioDifficulty}
                   </span>
                 )}
-                {data.dueAt && (
+                {data.assignment.dueAt && (
                   <span className="flex items-center gap-1 text-xs font-sans text-white/40">
                     <Calendar className="w-3 h-3" />
-                    Vence {formatDueDate(data.dueAt)}
+                    Vence {formatDueDate(data.assignment.dueAt)}
                   </span>
                 )}
               </div>
@@ -232,14 +235,9 @@ export function AssignmentDetail({ assignmentId }: Props) {
                         return (
                           <tr key={result.id} className="group">
                             <td className="py-3 pr-4">
-                              <span className="text-white/70 group-hover:text-white transition-colors duration-200">
-                                {result.userDisplayName ?? result.userEmail ?? result.userId}
+                              <span className="font-mono text-xs text-white/70 group-hover:text-white transition-colors duration-200">
+                                {result.userId}
                               </span>
-                              {result.userEmail && result.userDisplayName && (
-                                <span className="block text-white/30 text-xs mt-0.5">
-                                  {result.userEmail}
-                                </span>
-                              )}
                             </td>
                             <td className="py-3 px-4 text-right">
                               <span className="font-mono text-white/70">

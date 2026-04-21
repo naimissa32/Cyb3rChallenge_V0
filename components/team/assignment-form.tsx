@@ -71,7 +71,7 @@ export function AssignmentForm() {
     void loadTeam()
   }, [])
 
-  function handleMemberToggle(userId: string) {
+  function handleMemberToggle(userId: string): void {
     setForm((prev) => ({
       ...prev,
       memberIds: prev.memberIds.includes(userId)
@@ -80,7 +80,7 @@ export function AssignmentForm() {
     }))
   }
 
-  function handleSelectAll() {
+  function handleSelectAll(): void {
     const allIds = members.map((m) => m.userId)
     setForm((prev) => ({
       ...prev,
@@ -88,7 +88,7 @@ export function AssignmentForm() {
     }))
   }
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault()
 
     if (!teamId) return
@@ -111,7 +111,8 @@ export function AssignmentForm() {
         memberIds: form.memberIds,
         title: form.title.trim() || undefined,
         description: form.description.trim() || undefined,
-        dueAt: form.dueAt || undefined,
+        // Convert datetime-local (no TZ) to full ISO 8601 with UTC offset
+        dueAt: form.dueAt ? new Date(form.dueAt).toISOString() : undefined,
       }
 
       const res = await fetch(`/api/team/${teamId}/assignments`, {

@@ -17,7 +17,7 @@ interface RemoveResponse {
   error?: { message: string }
 }
 
-export function MemberList({ team, onMemberRemoved }: Props): React.ReactElement {
+export function MemberList({ team, onMemberRemoved }: Props) {
   const [removingId, setRemovingId] = useState<string | null>(null)
 
   async function handleRemove(memberId: string): Promise<void> {

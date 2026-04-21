@@ -66,7 +66,7 @@ export type JoinTeamInput = z.infer<typeof joinTeamSchema>
 export const createAssignmentSchema = z.object({
   scenarioId: z.string().cuid('scenarioId must be a valid CUID'),
   memberIds: z
-    .array(z.string())
+    .array(z.string().cuid('Each memberId must be a valid CUID'))
     .min(1, 'At least one member must be assigned')
     .max(100, 'Cannot assign to more than 100 members at once'),
   title: z.string().max(128).trim().optional(),

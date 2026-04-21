@@ -310,54 +310,58 @@ export async function saveAssignmentResult(
     sessionId?: string
   }
 ): Promise<void> {
-  await prisma.assignmentResult.upsert({
-    where: { assignmentId_userId: { assignmentId, userId } },
-    create: {
-      assignmentId,
-      userId,
-      sessionId: result.sessionId ?? null,
-      score: result.score,
-      maxScore: result.maxScore,
-      timeSec: result.timeSec,
-      outcome: result.outcome,
-      speed: result.speed,
-      methodology: result.methodology,
-      riskAssess: result.riskAssess,
-      techDepth: result.techDepth,
-      communication: result.communication,
-      completedAt: new Date(),
-    },
-    update: {
-      sessionId: result.sessionId ?? null,
-      score: result.score,
-      maxScore: result.maxScore,
-      timeSec: result.timeSec,
-      outcome: result.outcome,
-      speed: result.speed,
-      methodology: result.methodology,
-      riskAssess: result.riskAssess,
-      techDepth: result.techDepth,
-      communication: result.communication,
-      completedAt: new Date(),
-    },
-  })
+  const now = new Date()
 
-  await prisma.assignmentTarget.updateMany({
-    where: { assignmentId, userId },
-    data: { status: "completed", completedAt: new Date() },
-  })
-
-  const [totalTargets, completedTargets] = await Promise.all([
-    prisma.assignmentTarget.count({ where: { assignmentId } }),
-    prisma.assignmentTarget.count({ where: { assignmentId, status: "completed" } }),
-  ])
-
-  if (totalTargets > 0 && completedTargets === totalTargets) {
-    await prisma.teamAssignment.update({
-      where: { id: assignmentId },
-      data: { status: "completed" },
+  await prisma.$transaction(async (tx) => {
+    await tx.assignmentResult.upsert({
+      where: { assignmentId_userId: { assignmentId, userId } },
+      create: {
+        assignmentId,
+        userId,
+        sessionId: result.sessionId ?? null,
+        score: result.score,
+        maxScore: result.maxScore,
+        timeSec: result.timeSec,
+        outcome: result.outcome,
+        speed: result.speed,
+        methodology: result.methodology,
+        riskAssess: result.riskAssess,
+        techDepth: result.techDepth,
+        communication: result.communication,
+        completedAt: now,
+      },
+      update: {
+        sessionId: result.sessionId ?? null,
+        score: result.score,
+        maxScore: result.maxScore,
+        timeSec: result.timeSec,
+        outcome: result.outcome,
+        speed: result.speed,
+        methodology: result.methodology,
+        riskAssess: result.riskAssess,
+        techDepth: result.techDepth,
+        communication: result.communication,
+        completedAt: now,
+      },
     })
-  }
+
+    await tx.assignmentTarget.updateMany({
+      where: { assignmentId, userId },
+      data: { status: "completed", completedAt: now },
+    })
+
+    const [totalTargets, completedTargets] = await Promise.all([
+      tx.assignmentTarget.count({ where: { assignmentId } }),
+      tx.assignmentTarget.count({ where: { assignmentId, status: "completed" } }),
+    ])
+
+    if (totalTargets > 0 && completedTargets === totalTargets) {
+      await tx.teamAssignment.update({
+        where: { id: assignmentId, status: { not: "completed" } },
+        data: { status: "completed" },
+      })
+    }
+  })
 }
 
 // ---------------------------------------------------------------------------

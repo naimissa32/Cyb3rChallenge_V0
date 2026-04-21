@@ -10,7 +10,7 @@ interface Props {
   onInvite: () => void
 }
 
-export function TeamHeader({ team, onInvite }: Props): React.ReactElement {
+export function TeamHeader({ team, onInvite }: Props) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">

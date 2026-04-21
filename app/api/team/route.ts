@@ -67,8 +67,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Prisma unique constraint violation — user already owns a team
     if (
       error instanceof Error &&
-      "code" in (error as Record<string, unknown>) &&
-      (error as Record<string, unknown>).code === "P2002"
+      "code" in (error as unknown as Record<string, unknown>) &&
+      (error as unknown as Record<string, unknown>).code === "P2002"
     ) {
       return NextResponse.json(
         createErrorResponse(ApiErrorCode.VALIDATION_ERROR, "Ya tenés un equipo creado"),

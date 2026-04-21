@@ -8,7 +8,7 @@ import { MemberList } from "@/components/team/member-list"
 import { InviteDialog } from "@/components/team/invite-dialog"
 import type { TeamWithMembers } from "@/types/team"
 
-export function TeamDashboardShell(): React.ReactElement {
+export function TeamDashboardShell() {
   const [team, setTeam] = useState<TeamWithMembers | null | undefined>(undefined)
   const [isInviteOpen, setIsInviteOpen] = useState(false)
 

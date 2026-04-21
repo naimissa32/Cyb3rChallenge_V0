@@ -66,7 +66,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       await prisma.userSubscription.create({
         data: { userId: user.id, tier: "free", status: "active" },
       })
-      subscription = { tier: "free", status: "active", freeGenerationsUsed: 0, isAdmin: false }
+      subscription = { tier: "free", status: "active", freeGenerationsUsed: 0, isAdmin: false, teamSeats: 0 }
     }
 
     // Admin users bypass all tier limits

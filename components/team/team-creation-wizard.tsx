@@ -24,7 +24,7 @@ interface CreateTeamResponse {
   }
 }
 
-export function TeamCreationWizard({ onCreated }: Props): React.ReactElement {
+export function TeamCreationWizard({ onCreated }: Props) {
   const router = useRouter()
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")

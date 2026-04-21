@@ -6,6 +6,7 @@
 
 import crypto from "crypto"
 import { prisma } from "@/lib/db/client"
+import { getAvailableSeats } from "@/lib/services/team-service"
 import type { CreateInvitationInput } from "@/lib/validations/team"
 import type { TeamInvitation } from "@/types/team"
 
@@ -13,10 +14,7 @@ import type { TeamInvitation } from "@/types/team"
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Maps a Prisma TeamInvitation record to the public TeamInvitation interface.
- */
-function mapInvitation(record: {
+type InvitationRecord = {
   id: string
   teamId: string
   email: string | null
@@ -25,12 +23,34 @@ function mapInvitation(record: {
   expiresAt: Date
   createdAt: Date
   usedBy: string | null
-}): TeamInvitation {
+}
+
+/**
+ * Maps a Prisma record to TeamInvitation including the token.
+ * Only use this for the creation response — not for list endpoints.
+ */
+function mapInvitation(record: InvitationRecord): TeamInvitation {
   return {
     id: record.id,
     teamId: record.teamId,
     email: record.email,
     token: record.token,
+    status: record.status as TeamInvitation["status"],
+    expiresAt: record.expiresAt.toISOString(),
+    createdAt: record.createdAt.toISOString(),
+    usedBy: record.usedBy,
+  }
+}
+
+/**
+ * Maps a Prisma record to a safe TeamInvitation view that omits the token.
+ * Use this for list endpoints to avoid exposing secret tokens unnecessarily.
+ */
+function mapInvitationPublic(record: InvitationRecord): Omit<TeamInvitation, "token"> {
+  return {
+    id: record.id,
+    teamId: record.teamId,
+    email: record.email,
     status: record.status as TeamInvitation["status"],
     expiresAt: record.expiresAt.toISOString(),
     createdAt: record.createdAt.toISOString(),
@@ -99,6 +119,27 @@ export async function acceptInvitation(
     throw new Error("Invitation not found, already used, or expired")
   }
 
+  // Validate seat limit before joining
+  const team = await prisma.team.findUnique({
+    where: { id: invitation.teamId },
+    select: { ownerId: true },
+  })
+
+  if (team) {
+    // Only enforce limit if user isn't already a member (idempotent re-accept)
+    const existingMember = await prisma.teamMember.findFirst({
+      where: { teamId: invitation.teamId, userId },
+      select: { id: true },
+    })
+
+    if (!existingMember) {
+      const availableSeats = await getAvailableSeats(team.ownerId)
+      if (availableSeats <= 0) {
+        throw new Error("El equipo no tiene seats disponibles")
+      }
+    }
+  }
+
   // Wrap both writes in a transaction for atomicity
   await prisma.$transaction(async (tx) => {
     // Upsert avoids a duplicate error if the user accepts twice
@@ -150,6 +191,10 @@ export async function revokeInvitation(
     throw new Error("Invitation not found in this team")
   }
 
+  if (invitation.status !== "pending") {
+    throw new Error("Only pending invitations can be revoked")
+  }
+
   await prisma.teamInvitation.update({
     where: { id: invitationId },
     data: { status: "revoked" },
@@ -163,13 +208,15 @@ export async function revokeInvitation(
 /**
  * Returns all pending invitations for a team, ordered by creation date descending.
  */
-export async function listInvitations(teamId: string): Promise<TeamInvitation[]> {
+export async function listInvitations(teamId: string): Promise<Omit<TeamInvitation, "token">[]> {
   const invitations = await prisma.teamInvitation.findMany({
     where: { teamId, status: "pending" },
     orderBy: { createdAt: "desc" },
   })
 
-  return invitations.map(mapInvitation)
+  // Use mapInvitationPublic to avoid exposing tokens in list responses.
+  // Tokens are only returned once — at creation time — so the owner can build the link.
+  return invitations.map(mapInvitationPublic)
 }
 
 // ---------------------------------------------------------------------------

@@ -11,8 +11,6 @@ import { ApiErrorCode, createErrorResponse, createSuccessResponse } from "@/type
 import { requireAuth, requireTeamMember } from "@/lib/middleware/team-auth"
 import { getTeamAnalytics } from "@/lib/services/team-analytics-service"
 
-export const revalidate = 60
-
 type RouteParams = { params: Promise<{ teamId: string }> }
 
 export async function GET(

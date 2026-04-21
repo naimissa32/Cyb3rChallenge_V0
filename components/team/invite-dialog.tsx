@@ -35,7 +35,7 @@ interface InviteLinkResponse {
   error?: { message: string }
 }
 
-export function InviteDialog({ teamId, isOpen, onClose }: Props): React.ReactElement {
+export function InviteDialog({ teamId, isOpen, onClose }: Props) {
   const [activeTab, setActiveTab] = useState<ActiveTab>("email")
   const [email, setEmail] = useState("")
   const [isSendingEmail, setIsSendingEmail] = useState(false)
@@ -195,7 +195,7 @@ export function InviteDialog({ teamId, isOpen, onClose }: Props): React.ReactEle
                       Link de invitacion
                     </Label>
                     <p className="font-sans text-xs text-zinc-600">
-                      Comparte este link. Expira en 7 dias.
+                      Comparte este link. Expira en 3 días.
                     </p>
                   </div>
                   <div className="flex gap-2">

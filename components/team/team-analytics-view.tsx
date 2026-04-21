@@ -34,11 +34,11 @@ function truncateId(id: string): string {
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
-function SkeletonBlock({ className }: { className?: string }): React.ReactElement {
+function SkeletonBlock({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded bg-white/5", className)} />
 }
 
-function AnalyticsSkeleton(): React.ReactElement {
+function AnalyticsSkeleton() {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -61,7 +61,7 @@ interface StatCardProps {
   sub?: string
 }
 
-function StatCard({ label, value, sub }: StatCardProps): React.ReactElement {
+function StatCard({ label, value, sub }: StatCardProps) {
   return (
     <div className="flex flex-col gap-1 rounded-lg border border-white/5 bg-[#0d0d0f] p-6">
       <span className="font-mono text-[10px] tracking-[3px] uppercase text-zinc-600">{label}</span>
@@ -73,7 +73,7 @@ function StatCard({ label, value, sub }: StatCardProps): React.ReactElement {
 
 // ─── Skill Bar ────────────────────────────────────────────────────────────────
 
-function SkillBar({ label, value }: { label: string; value: number }): React.ReactElement {
+function SkillBar({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-center gap-4">
       <span className="font-mono text-xs text-zinc-500 w-40 flex-shrink-0">{label}</span>
@@ -87,7 +87,7 @@ function SkillBar({ label, value }: { label: string; value: number }): React.Rea
 
 // ─── Main View ────────────────────────────────────────────────────────────────
 
-export function TeamAnalyticsView(): React.ReactElement {
+export function TeamAnalyticsView() {
   const [analytics, setAnalytics] = useState<TeamAnalytics | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [hasError, setHasError] = useState(false)

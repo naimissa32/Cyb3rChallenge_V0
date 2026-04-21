@@ -16,7 +16,7 @@ interface JoinResponse {
   error?: { message: string }
 }
 
-export function JoinTeamCard({ token }: Props): React.ReactElement {
+export function JoinTeamCard({ token }: Props) {
   const router = useRouter()
   const [isJoining, setIsJoining] = useState(false)
   const [isInvalid, setIsInvalid] = useState(false)

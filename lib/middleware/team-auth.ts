@@ -117,20 +117,15 @@ export async function requireTeamMember(
   userId: string,
   teamId: string
 ): Promise<TeamMemberResult | NextResponse> {
-  // First check if the user is the owner — owners are always members
-  const teamAsOwner = await prisma.team.findFirst({
-    where: { id: teamId, ownerId: userId },
-    select: { id: true, ownerId: true },
-  })
-
-  if (teamAsOwner) {
-    return { team: teamAsOwner }
-  }
-
-  // Then check explicit TeamMember record
+  // Single query: owners always have a TeamMember row with role="owner",
+  // so checking TeamMember covers both owners and regular members.
   const membership = await prisma.teamMember.findFirst({
     where: { teamId, userId },
-    select: { teamId: true },
+    select: {
+      team: {
+        select: { id: true, ownerId: true },
+      },
+    },
   })
 
   if (!membership) {
@@ -140,20 +135,7 @@ export async function requireTeamMember(
     )
   }
 
-  // Return minimal team shape required by callers
-  const team = await prisma.team.findUnique({
-    where: { id: teamId },
-    select: { id: true, ownerId: true },
-  })
-
-  if (!team) {
-    return NextResponse.json(
-      createErrorResponse(ApiErrorCode.NOT_FOUND, "Team not found"),
-      { status: 404 }
-    )
-  }
-
-  return { team }
+  return { team: membership.team }
 }
 
 // ---------------------------------------------------------------------------
@@ -167,8 +149,8 @@ export async function requireTeamMember(
 export async function requireTeamTier(userId: string): Promise<boolean> {
   const subscription = await prisma.userSubscription.findFirst({
     where: { userId },
-    select: { tier: true },
+    select: { tier: true, status: true },
   })
 
-  return subscription?.tier === "team"
+  return subscription?.tier === "team" && subscription?.status === "active"
 }
