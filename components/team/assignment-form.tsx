@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, Info } from "lucide-react"
 import { toast } from "sonner"
 
@@ -32,10 +32,15 @@ const INITIAL_FORM: FormState = {
 
 export function AssignmentForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   const [teamId, setTeamId] = useState<string | null>(null)
   const [members, setMembers] = useState<TeamMember[]>([])
-  const [form, setForm] = useState<FormState>(INITIAL_FORM)
+  // Pre-fill scenarioId from query param (set when coming from debrief "Asignar al equipo")
+  const [form, setForm] = useState<FormState>({
+    ...INITIAL_FORM,
+    scenarioId: searchParams.get("scenarioId") ?? "",
+  })
   const [isLoadingTeam, setIsLoadingTeam] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [teamError, setTeamError] = useState<string | null>(null)

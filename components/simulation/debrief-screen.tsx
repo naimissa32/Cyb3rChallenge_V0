@@ -228,8 +228,8 @@ export function DebriefScreen(): React.ReactElement {
   // Auto-save session to DB (best-effort, fires once)
   useSaveSession()
 
-  // Tier gate — Pro users get full debrief analytics
-  const { hasProAccess, isLoading: tierLoading } = useSubscription()
+  // Tier gate — Pro users get full debrief analytics, Team users can assign
+  const { hasProAccess, isTeam, isLoading: tierLoading } = useSubscription()
 
   const isFailed = isGameOver && gameOverReason !== null && gameOverReason !== "success"
 
@@ -436,6 +436,22 @@ export function DebriefScreen(): React.ReactElement {
           >
             Nuevo challenge
           </Link>
+
+          {isTeam && scenario && (
+            <Link
+              href={`/team/assign?scenarioId=${scenario.id}`}
+              className={cn(
+                "inline-flex items-center gap-2 px-5 py-2.5",
+                "font-mono text-sm text-zinc-300",
+                "border border-white/10 rounded-sm",
+                "bg-white/[0.03]",
+                "transition-all duration-200",
+                "hover:bg-white/[0.06] hover:border-white/20"
+              )}
+            >
+              Asignar al equipo
+            </Link>
+          )}
 
           <Link
             href="/simulation/dashboard"
