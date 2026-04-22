@@ -615,7 +615,7 @@ export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorP
           <div className="pt-1 space-y-3">
             <button
               type="submit"
-              disabled={form.topic.trim().length < 3}
+              disabled={form.topic.trim().length < 3 || creatorState === "generating"}
               className={cn(
                 "w-full font-mono text-xs font-bold tracking-widest uppercase",
                 "bg-green-500/10 hover:bg-green-500/20 border border-green-500/30 hover:border-green-500/60",

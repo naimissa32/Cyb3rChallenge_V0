@@ -48,7 +48,7 @@ export function MemberList({ team, onMemberRemoved }: Props) {
         Miembros del equipo
       </h2>
 
-      {team.members.length === 0 ? (
+      {(team.members ?? []).length === 0 ? (
         <div className="rounded-lg border border-white/5 bg-[#0d0d0f] px-6 py-10 text-center">
           <p className="font-sans text-sm text-white/40">
             Todavía no hay miembros. Invita a tu equipo para empezar.
@@ -56,7 +56,7 @@ export function MemberList({ team, onMemberRemoved }: Props) {
         </div>
       ) : (
         <div className="rounded-lg border border-white/5 bg-[#0d0d0f] divide-y divide-white/5">
-          {team.members.map((member) => (
+          {(team.members ?? []).map((member) => (
             <div
               key={member.id}
               className="flex items-center justify-between px-6 py-4 gap-4"

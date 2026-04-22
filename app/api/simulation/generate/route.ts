@@ -18,6 +18,39 @@ import type { ScenarioGenerationInput } from "@/types/simulation"
 
 const ENDPOINT = "/api/simulation/generate"
 
+// Timeout per difficulty — keeps us well within Vercel's function limits
+// while giving Sonnet enough time for medium/hard scenarios.
+const GENERATION_TIMEOUT_MS: Record<string, number> = {
+  easy: 25_000,
+  medium: 75_000,
+  hard: 110_000,
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(
+        () => reject(new Error(`Scenario generation timed out after ${ms / 1000}s`)),
+        ms
+      )
+    ),
+  ])
+}
+
+async function refundQuota(userId: string): Promise<void> {
+  try {
+    await prisma.userSubscription.updateMany({
+      where: { userId, freeGenerationsUsed: { gt: 0 } },
+      data: { freeGenerationsUsed: { decrement: 1 } },
+    })
+  } catch (err) {
+    logger.warn(LogCategory.API, "simulation_generate_post", "Failed to refund quota after generation error", {
+      error: err instanceof Error ? err : new Error(String(err)),
+    })
+  }
+}
+
 // Anti-bot burst protection (invisible to users — monthly cap is the real limit)
 const RATE_LIMIT_CONFIG = {
   maxRequests: 10,
@@ -74,20 +107,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const activeTier = subscription.status === "active" ? subscription.tier : "free"
 
     if (!isAdmin) {
-      // Free tier: lifetime limit
-      if (activeTier === "free") {
-        if (subscription.freeGenerationsUsed >= FREE_GENERATION_LIMIT) {
-          return NextResponse.json(
-            createErrorResponse(
-              ApiErrorCode.FORBIDDEN,
-              "You've used your free AI generation. Upgrade to Pro for 15 custom scenarios per month.",
-              { tier: "free", limit: FREE_GENERATION_LIMIT, upgradeUrl: "/billing" }
-            ),
-            { status: 403 }
-          )
-        }
-      }
-
       // Pro/Team: monthly limit
       if (activeTier === "pro" || activeTier === "team") {
         const now = new Date()
@@ -132,6 +151,34 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           },
         }
       )
+    }
+
+    // ── Atomic quota pre-check (free tier only) ───────────────────────────────
+    // Uses a single UPDATE … WHERE freeGenerationsUsed < limit to atomically
+    // claim one generation slot. If 0 rows are affected the quota is already
+    // exhausted — no SELECT race condition possible.
+    let quotaConsumed = false
+    if (!isAdmin && activeTier === "free") {
+      const claimed = await prisma.userSubscription.updateMany({
+        where: {
+          userId: user.id,
+          freeGenerationsUsed: { lt: FREE_GENERATION_LIMIT },
+        },
+        data: { freeGenerationsUsed: { increment: 1 } },
+      })
+
+      if (claimed.count === 0) {
+        return NextResponse.json(
+          createErrorResponse(
+            ApiErrorCode.FORBIDDEN,
+            "You've used your free AI generation. Upgrade to Pro for 15 custom scenarios per month.",
+            { tier: "free", limit: FREE_GENERATION_LIMIT, upgradeUrl: "/billing" }
+          ),
+          { status: 403 }
+        )
+      }
+
+      quotaConsumed = true
     }
 
     // Parse and validate body
@@ -208,24 +255,38 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       )
     }
 
-    // Generation phase — pass user profile for adaptive personalization + framework derivation
-    const result = await generateScenario(input, research, {
-      preferredProvider: "auto",
-      userProfiles: recentSessions.length >= 3
-        ? recentSessions.map(s => ({
-            speed: s.speed,
-            methodology: s.methodology,
-            riskAssessment: s.riskAssess,
-            technicalDepth: s.techDepth,
-            communication: s.communication,
-          }))
-        : undefined,
-      sector: userProfile?.sector ?? input.sector,
-      companySize: userProfile?.companySize,
-      regulations: userProfile?.regulations ?? [],
-    })
+    // Generation phase — wrapped in timeout to prevent quota loss on Vercel cutoff
+    const difficulty = input.difficulty ?? "medium"
+    const timeoutMs = GENERATION_TIMEOUT_MS[difficulty] ?? GENERATION_TIMEOUT_MS.medium
+
+    let result: Awaited<ReturnType<typeof generateScenario>>
+    try {
+      result = await withTimeout(
+        generateScenario(input, research, {
+          preferredProvider: "auto",
+          userProfiles: recentSessions.length >= 3
+            ? recentSessions.map(s => ({
+                speed: s.speed,
+                methodology: s.methodology,
+                riskAssessment: s.riskAssess,
+                technicalDepth: s.techDepth,
+                communication: s.communication,
+              }))
+            : undefined,
+          sector: userProfile?.sector ?? input.sector,
+          companySize: userProfile?.companySize,
+          regulations: userProfile?.regulations ?? [],
+        }),
+        timeoutMs
+      )
+    } catch (genError) {
+      // Refund the pre-consumed quota so the user is not penalized
+      if (quotaConsumed) await refundQuota(user.id)
+      throw genError
+    }
 
     if (!result.success || !result.scenario) {
+      if (quotaConsumed) await refundQuota(user.id)
       logger.error(LogCategory.API, "simulation_generate_post", "Scenario generation failed", {
         data: { error: result.error },
       })
@@ -246,20 +307,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         ),
         { status: 500 }
       )
-    }
-
-    // Consume quota for free-tier users (admins are exempt)
-    if (!isAdmin && activeTier === "free") {
-      try {
-        await prisma.userSubscription.update({
-          where: { userId: user.id },
-          data: { freeGenerationsUsed: { increment: 1 } },
-        })
-      } catch (quotaError) {
-        logger.warn(LogCategory.API, "simulation_generate_post", "Failed to increment freeGenerationsUsed", {
-          error: quotaError instanceof Error ? quotaError : new Error(String(quotaError)),
-        })
-      }
     }
 
     logger.info(LogCategory.API, "simulation_generate_post", "Scenario generated successfully", {
