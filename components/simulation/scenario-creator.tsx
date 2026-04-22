@@ -14,10 +14,6 @@ type CreatorState = "idle" | "generating"
 
 interface FormValues {
   topic: string
-  role: ScenarioGenerationInput["role"] | ""
-  sector: string
-  difficulty: ScenarioGenerationInput["difficulty"] | ""
-  focus: string[]
 }
 
 interface TerminalLine {
@@ -37,27 +33,14 @@ interface NewsContext {
 
 interface ScenarioCreatorProps {
   initialPrompt?: string
+  userProfile?: {
+    role?: string | null
+    defaultDifficulty?: string | null
+    sector?: string | null
+  } | null
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
-
-const ROLE_OPTIONS: { value: NonNullable<ScenarioGenerationInput["role"]>; label: string; desc: string }[] = [
-  { value: "soc-analyst", label: "SOC Analyst", desc: "Triage, evidencia, escalación" },
-  { value: "security-engineer", label: "Security Engineer", desc: "Análisis técnico, hardening" },
-  { value: "ciso", label: "CISO", desc: "Riesgo, impacto, comunicación" },
-  { value: "student", label: "Student", desc: "Aprendizaje guiado, conceptos" },
-]
-
-const SECTOR_OPTIONS = [
-  "Fintech", "Healthcare", "E-commerce", "Government",
-  "Education", "Energy", "Telecom", "Manufacturing",
-]
-
-const FOCUS_OPTIONS = [
-  "Cloud Security", "Endpoint Security", "Network Security",
-  "Identity & Access", "Data Protection", "Compliance",
-  "Threat Hunting", "Forensics", "Malware Analysis",
-]
 
 const TERMINAL_STEPS: TerminalLine[] = [
   { timestamp: "00:01", text: "Initializing threat intelligence pipeline..." },
@@ -70,6 +53,27 @@ const TERMINAL_STEPS: TerminalLine[] = [
 ]
 
 const STEP_DELAYS = [400, 1200, 2400, 3800, 5600, 7800, 10200]
+
+// ─── Role label mapping ───────────────────────────────────────────────────────
+
+const ROLE_LABELS: Record<string, string> = {
+  "soc-analyst": "SOC Analyst",
+  "security-engineer": "Security Engineer",
+  ciso: "CISO",
+  student: "Student",
+  defender: "Defender",
+  attacker: "Attacker",
+  builder: "Builder",
+  "risk-manager": "Risk Manager",
+  learner: "Learner",
+  consultant: "Consultant",
+}
+
+const DIFFICULTY_LABELS: Record<string, string> = {
+  easy: "Easy",
+  medium: "Medium",
+  hard: "Hard",
+}
 
 // ─── Prompt Assistant ─────────────────────────────────────────────────────────
 
@@ -359,57 +363,52 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
   )
 }
 
-// ─── Pill selector component ─────────────────────────────────────────────────
+// ─── Profile context bar ──────────────────────────────────────────────────────
 
-interface PillSelectorProps {
-  options: string[]
-  selected: string[]
-  onToggle: (value: string) => void
-  max?: number
+interface ProfileContextBarProps {
+  role?: string | null
+  defaultDifficulty?: string | null
+  sector?: string | null
 }
 
-function PillSelector({ options, selected, onToggle, max = 3 }: PillSelectorProps) {
+function ProfileContextBar({ role, defaultDifficulty, sector }: ProfileContextBarProps) {
+  const roleLabel = role ? (ROLE_LABELS[role] ?? role) : null
+  const difficultyLabel = defaultDifficulty ? (DIFFICULTY_LABELS[defaultDifficulty] ?? defaultDifficulty) : null
+  const sectorLabel = sector ?? null
+
+  const pills = [roleLabel, difficultyLabel, sectorLabel].filter(Boolean)
+
+  if (pills.length === 0) return null
+
   return (
-    <div className="flex flex-wrap gap-2">
-      {options.map((opt) => {
-        const isSelected = selected.includes(opt)
-        const isDisabled = !isSelected && selected.length >= max
-        return (
-          <button
-            key={opt}
-            type="button"
-            onClick={() => !isDisabled && onToggle(opt)}
-            disabled={isDisabled}
-            className={cn(
-              "font-mono text-[10px] px-2.5 py-1.5 rounded-sm border transition-all duration-200",
-              isSelected
-                ? "border-green-500/40 text-green-400 bg-green-500/10"
-                : isDisabled
-                  ? "border-white/5 text-white/15 cursor-not-allowed"
-                  : "border-white/10 text-zinc-500 hover:border-white/20 hover:text-zinc-400"
-            )}
+    <div className="bg-white/[0.02] border border-white/[0.05] rounded-sm px-3 py-2.5 flex items-center gap-3">
+      <span className="w-1.5 h-1.5 rounded-full bg-green-500/50 flex-shrink-0" />
+      <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+        {pills.map((pill, i) => (
+          <span
+            key={i}
+            className="font-mono text-[10px] text-zinc-500 bg-white/[0.04] border border-white/[0.08] rounded-sm px-2 py-0.5"
           >
-            {opt}
-          </button>
-        )
-      })}
+            {pill}
+          </span>
+        ))}
+      </div>
+      <p className="font-mono text-[10px] text-zinc-600 flex-shrink-0 hidden sm:block">
+        Generando con tu perfil configurado
+      </p>
     </div>
   )
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function ScenarioCreator({ initialPrompt }: ScenarioCreatorProps) {
+export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorProps) {
   const router = useRouter()
   const setScenarioInStore = useSimulationStore((s) => s.setScenario)
   const [creatorState, setCreatorState] = useState<CreatorState>("idle")
   const [newsPrompt, setNewsPrompt] = useState<string | null>(null)
   const [form, setForm] = useState<FormValues>({
     topic: initialPrompt ?? "",
-    role: "",
-    sector: "",
-    difficulty: "",
-    focus: [],
   })
   const [error, setError] = useState<string | null>(null)
   const [visibleLines, setVisibleLines] = useState<TerminalLine[]>([])
@@ -474,12 +473,8 @@ export function ScenarioCreator({ initialPrompt }: ScenarioCreatorProps) {
     setCreatorState("generating")
     startLoadingAnimation()
 
-    const payload: ScenarioGenerationInput = {
+    const payload: Pick<ScenarioGenerationInput, "topic"> = {
       topic: form.topic,
-      ...(form.role !== "" && { role: form.role }),
-      ...(form.sector !== "" && { sector: form.sector }),
-      ...(form.difficulty !== "" && { difficulty: form.difficulty }),
-      ...(form.focus.length > 0 && { focus: form.focus }),
     }
 
     try {
@@ -505,32 +500,8 @@ export function ScenarioCreator({ initialPrompt }: ScenarioCreatorProps) {
     }
   }
 
-  function handleFieldChange(field: keyof FormValues, value: string): void {
-    setForm((prev) => ({ ...prev, [field]: value }))
-  }
-
-  function handleFocusToggle(value: string): void {
-    setForm((prev) => ({
-      ...prev,
-      focus: prev.focus.includes(value)
-        ? prev.focus.filter((f) => f !== value)
-        : [...prev.focus, value],
-    }))
-  }
-
-  function handleApplyResult(
-    topic: string,
-    role?: ScenarioGenerationInput["role"],
-    sector?: string,
-    difficulty?: ScenarioGenerationInput["difficulty"]
-  ): void {
-    setForm((prev) => ({
-      ...prev,
-      topic,
-      ...(role ? { role } : {}),
-      ...(sector ? { sector } : {}),
-      ...(difficulty ? { difficulty } : {}),
-    }))
+  function handleApplyResult(topic: string): void {
+    setForm((prev) => ({ ...prev, topic }))
   }
 
   function handleTopicChange(topic: string): void {
@@ -625,94 +596,12 @@ export function ScenarioCreator({ initialPrompt }: ScenarioCreatorProps) {
             </div>
           )}
 
-          {/* Role */}
-          <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-5">
-            <label className="block font-mono text-xs text-white/30 tracking-widest uppercase mb-3">
-              Tu Rol
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {ROLE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => handleFieldChange("role", form.role === opt.value ? "" : opt.value)}
-                  className={cn(
-                    "text-left px-3 py-2.5 rounded-sm border transition-all duration-200",
-                    form.role === opt.value
-                      ? "border-green-500/40 bg-green-500/[0.07]"
-                      : "border-white/5 hover:border-white/15"
-                  )}
-                >
-                  <p className={cn(
-                    "font-mono text-xs font-semibold",
-                    form.role === opt.value ? "text-green-400" : "text-zinc-300"
-                  )}>
-                    {opt.label}
-                  </p>
-                  <p className="font-sans text-[10px] text-zinc-600 mt-0.5">{opt.desc}</p>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Sector + Difficulty */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-5">
-              <label className="block font-mono text-xs text-white/30 tracking-widest uppercase mb-3">
-                Sector
-              </label>
-              <select
-                value={form.sector}
-                onChange={(e) => handleFieldChange("sector", e.target.value)}
-                className={cn(
-                  "w-full bg-transparent border-b border-white/10",
-                  "focus:border-green-500/50 outline-none",
-                  "font-mono text-sm text-white/60",
-                  "py-2 transition-colors duration-200 appearance-none cursor-pointer"
-                )}
-              >
-                <option value="" className="bg-[#0d0d0f] text-white/40">Auto</option>
-                {SECTOR_OPTIONS.map((s) => (
-                  <option key={s} value={s} className="bg-[#0d0d0f] text-white/80">{s}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-5">
-              <label className="block font-mono text-xs text-white/30 tracking-widest uppercase mb-3">
-                Difficulty
-              </label>
-              <select
-                value={form.difficulty}
-                onChange={(e) => handleFieldChange("difficulty", e.target.value)}
-                className={cn(
-                  "w-full bg-transparent border-b border-white/10",
-                  "focus:border-green-500/50 outline-none",
-                  "font-mono text-sm text-white/60",
-                  "py-2 transition-colors duration-200 appearance-none cursor-pointer"
-                )}
-              >
-                <option value="" className="bg-[#0d0d0f] text-white/40">Auto</option>
-                <option value="easy" className="bg-[#0d0d0f] text-white/80">Junior</option>
-                <option value="medium" className="bg-[#0d0d0f] text-white/80">Mid-level</option>
-                <option value="hard" className="bg-[#0d0d0f] text-white/80">Senior</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Focus areas */}
-          <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-5">
-            <label className="block font-mono text-xs text-white/30 tracking-widest uppercase mb-3">
-              Focus Areas
-              <span className="text-zinc-600 ml-2 normal-case tracking-normal">(max 3)</span>
-            </label>
-            <PillSelector
-              options={FOCUS_OPTIONS}
-              selected={form.focus}
-              onToggle={handleFocusToggle}
-              max={3}
-            />
-          </div>
+          {/* Profile context bar */}
+          <ProfileContextBar
+            role={userProfile?.role}
+            defaultDifficulty={userProfile?.defaultDifficulty}
+            sector={userProfile?.sector}
+          />
 
           {/* Error */}
           {error !== null && (

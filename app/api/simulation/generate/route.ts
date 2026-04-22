@@ -157,24 +157,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       )
     }
 
-    const input: ScenarioGenerationInput = {
-      topic: parsed.data.topic,
-      role: parsed.data.role,
-      sector: parsed.data.sector,
-      difficulty: parsed.data.difficulty,
-      focus: parsed.data.focus,
-      context: parsed.data.context,
-    }
-
     logger.info(LogCategory.API, "simulation_generate_post", "Scenario generation request received", {
-      data: { topic: input.topic, role: input.role, sector: input.sector, difficulty: input.difficulty },
+      data: { topic: parsed.data.topic, role: parsed.data.role, sector: parsed.data.sector, difficulty: parsed.data.difficulty },
     })
 
     // Research + user profile + recent sessions in parallel (no added latency)
     const [research, recentSessions, userProfile] = await Promise.all([
       performResearch({
-        topic: input.topic,
-        keywords: [input.topic, input.sector ?? "cybersecurity", "incident response"],
+        topic: parsed.data.topic,
+        keywords: [parsed.data.topic, parsed.data.sector ?? "cybersecurity", "incident response"],
         focus: "all",
       }),
       prisma.simulationSession.findMany({
@@ -191,9 +182,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }),
       prisma.userProfile.findUnique({
         where: { userId: user.id },
-        select: { sector: true, companySize: true, regulations: true },
+        select: { sector: true, companySize: true, regulations: true, role: true, defaultDifficulty: true },
       }),
     ])
+
+    const input: ScenarioGenerationInput = {
+      topic: parsed.data.topic,
+      role: parsed.data.role ?? (userProfile?.role as ScenarioGenerationInput["role"] | undefined),
+      sector: parsed.data.sector,
+      difficulty: parsed.data.difficulty ?? (userProfile?.defaultDifficulty as ScenarioGenerationInput["difficulty"] | undefined),
+      focus: parsed.data.focus,
+      context: parsed.data.context,
+    }
 
     if (!research.validated) {
       logger.warn(LogCategory.API, "simulation_generate_post", "Research returned no validated data", {

@@ -62,9 +62,15 @@ export default async function CreateSimulationPage({
     )
   }
 
+  // Fetch profile to pre-populate scenario context (no need to ask again)
+  const userProfile = await prisma.userProfile.findUnique({
+    where: { userId: user.id },
+    select: { role: true, defaultDifficulty: true, sector: true },
+  })
+
   return (
     <div className="min-h-screen bg-background">
-      <ScenarioCreator initialPrompt={prompt} />
+      <ScenarioCreator initialPrompt={prompt} userProfile={userProfile} />
     </div>
   )
 }
