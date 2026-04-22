@@ -79,11 +79,11 @@ export async function GET(): Promise<NextResponse> {
 
     // Dominant / weakest
     const keys: (keyof SkillProfile)[] = ["speed", "methodology", "riskAssessment", "technicalDepth", "communication"]
-    const dominantSkill = keys.reduce((best, k) => (current[k] > current[best] ? k : best))
-    const weakestSkill = keys.reduce((worst, k) => (current[k] < current[worst] ? k : worst))
+    const dominantSkill = keys.reduce((best, k) => ((current[k] ?? 0) > (current[best] ?? 0) ? k : best))
+    const weakestSkill = keys.reduce((worst, k) => ((current[k] ?? 0) < (current[worst] ?? 0) ? k : worst))
 
     // Badge
-    const avgCurrent = avg(keys.map((k) => current[k]))
+    const avgCurrent = avg(keys.map((k) => current[k] ?? 0))
     const highestBadge = avgCurrent >= 80 ? "expert" : avgCurrent >= 60 ? "proficient" : "developing"
 
     // Unique scenarios

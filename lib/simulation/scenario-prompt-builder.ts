@@ -8,12 +8,70 @@
 
 import type { ValidatedInformation } from "@/types/research"
 import type { ScenarioGenerationInput, SkillProfile } from "@/types/simulation"
+import type { EvaluationFramework } from "@/lib/simulation/rubric-engine"
 import { computeAdaptiveHints } from "@/lib/simulation/adaptive-difficulty"
 
 /** Options for adaptive scenario generation */
 export interface PromptBuildOptions {
   /** User's recent skill profiles for adaptive difficulty (newest first) */
   userProfiles?: SkillProfile[]
+  /** Evaluation framework derived from user/team profile — shapes scenario design constraints */
+  framework?: EvaluationFramework
+}
+
+// ─── Framework Scenario Design ────────────────────────────────────────────────
+
+/**
+ * Per-framework scenario design constraints for Stage 2 generation.
+ *
+ * These are NOT raw framework text — they are design instructions that tell the
+ * LLM what kind of scenario to build so that the resulting decisions map cleanly
+ * onto the evaluation rubric produced in Stage 3.
+ *
+ * Rationale: A startup (CIS-IG1) and a hospital (NIST-800-61) should get
+ * fundamentally different scenario designs, not the same generic IR flow.
+ */
+const FRAMEWORK_SCENARIO_DESIGN: Record<EvaluationFramework, string> = {
+  "CIS-IG1": `## EVALUATION FRAMEWORK CONTEXT: CIS Controls Implementation Group 1
+ORGANIZATIONAL PROFILE: Small organization (≤50 people), minimal dedicated security staff, generalist IT team.
+SCENARIO DESIGN CONSTRAINTS:
+- Toolset must be basic: endpoint AV, email gateway, basic firewall logs. No EDR, no SIEM, no dedicated forensics tools.
+- Decision points must be achievable by ONE person wearing multiple hats (IT admin = first responder = IR lead).
+- Correct methodology prioritizes SPEED OF CONTAINMENT over evidence preservation (small org cannot sustain prolonged outage).
+- Containment options must reference simple native tools: Windows Event Viewer, basic network isolation, account disable.
+- Do NOT design scenarios requiring formal chain-of-custody or multi-team handoffs — that exceeds CIS IG1 capability.
+- The "document-findings" step should be a basic incident log, not a formal forensic report.`,
+
+  "CIS-IG2": `## EVALUATION FRAMEWORK CONTEXT: CIS Controls Implementation Group 2
+ORGANIZATIONAL PROFILE: Mid-size organization (50–500 people), dedicated security role(s), some security tooling.
+SCENARIO DESIGN CONSTRAINTS:
+- Toolset includes: EDR on critical systems, centralized log aggregation (SIEM-lite), vulnerability scanner, email security gateway.
+- Severity classification is REQUIRED before containment — the optimal sequence includes assessing scope before acting.
+- Multi-team coordination is expected: IT Operations, Security, and management sign-off on containment.
+- Evidence preservation matters but is secondary to business continuity for most scenarios.
+- Design 1-2 moments where the player must choose between "contain immediately" (premature) vs "classify severity first" (correct).
+- The "map-attack" action should reveal whether lateral movement exceeded the initially affected system(s).`,
+
+  "NIST-800-61": `## EVALUATION FRAMEWORK CONTEXT: NIST SP 800-61 Rev. 2 — Computer Security Incident Handling Guide
+ORGANIZATIONAL PROFILE: Regulated enterprise or government entity, formal IR team with defined roles, compliance requirements.
+SCENARIO DESIGN CONSTRAINTS:
+- Evidence preservation is CRITICAL — the optimal sequence always collects and preserves evidence BEFORE containment.
+- Formal documentation is mandatory: the player must document findings at each phase, not just at the end.
+- Multi-team handoffs are expected: Security Operations → IR Team → Legal/Compliance notification.
+- Design scenarios with a "notification window" — regulated environments have mandatory disclosure timelines (72h for GDPR, etc.).
+- The correct action at discovery is to PRESERVE EVIDENCE first (collect-evidence), then analyze — never contain before collecting.
+- "contain-primary" done before "collect-evidence" should be flagged as a methodology error in the scenario's optimal sequence.
+- Include a realistic scenario element that requires deciding whether to notify a regulatory body or legal counsel.`,
+
+  "ISO-27001": `## EVALUATION FRAMEWORK CONTEXT: ISO/IEC 27001:2022 — Information Security Management System
+ORGANIZATIONAL PROFILE: Internationally operating or compliance-focused organization with formal ISMS.
+SCENARIO DESIGN CONSTRAINTS:
+- CLASSIFICATION BEFORE RESPONSE: The scenario's first mandatory decision must be to classify the incident (confidentiality/integrity/availability impact). This maps to ISO A.5.25 (assessment and decision on information security events).
+- Proportionate response principle: available actions must include both aggressive containment (disproportionate, wrong) and measured/proportionate containment (correct for the classified severity).
+- Chain of custody: evidence handling must be explicit — the terminal output for collect-evidence should show a hash/checksum step.
+- Continuity planning: at least one decision point should involve assessing whether business continuity procedures need activation.
+- Post-incident review is mandatory: the "document-findings" step must reference a post-incident review, not just a report.
+- Include a decision that distinguishes between an "information security event" vs a confirmed "information security incident" — this classification determines escalation path.`,
 }
 
 /**
@@ -62,6 +120,7 @@ export function buildScenarioPrompt(
   const narrativeSection = buildNarrativeVoiceSection()
   const actionSection = buildActionGenerationSection()
   const difficultySection = buildDifficultySection(input.difficulty ?? "medium")
+  const frameworkDesignSection = buildFrameworkDesignSection(options?.framework)
   const userRequestSection = buildUserRequestSection(input)
   const schemaSection = buildSchemaSection()
 
@@ -70,9 +129,10 @@ export function buildScenarioPrompt(
     narrativeSection.length +
     actionSection.length +
     difficultySection.length +
+    frameworkDesignSection.length +
     userRequestSection.length +
     schemaSection.length +
-    12 // separator newlines
+    14 // separator newlines
 
   const researchBudget = Math.max(2_000, TARGET_CHARS - fixedChars)
   const researchSection = buildResearchSection(research, researchBudget)
@@ -82,6 +142,7 @@ export function buildScenarioPrompt(
     narrativeSection,
     actionSection,
     difficultySection,
+    frameworkDesignSection,
     researchSection,
     userRequestSection,
     schemaSection,
@@ -91,8 +152,8 @@ export function buildScenarioPrompt(
   if (options?.userProfiles && options.userProfiles.length > 0) {
     const hints = computeAdaptiveHints(options.userProfiles)
     if (hints.hasEnoughData && hints.promptSection) {
-      // Insert adaptive section after difficulty section (index 3 → position 4)
-      sections.splice(4, 0, hints.promptSection)
+      // Insert adaptive section after research section (index 5 → position 6)
+      sections.splice(6, 0, hints.promptSection)
     }
   }
 
@@ -237,6 +298,15 @@ Each action available at a decision point must test a SPECIFIC competency. When 
 - The PREMATURE action SEEMS urgent and tempting but skips a critical step — a common real-world mistake
 - NEVER create obviously wrong options. Every action must have a scenario-logical justification.
 - Example: After collecting evidence, "analyze-indicators" (optimal: methodology), "map-attack" (acceptable: jumps ahead), "contain-primary" (premature: skips analysis entirely)`
+}
+
+/**
+ * Inject framework-specific scenario design constraints into Stage 2 generation.
+ * If no framework is provided (e.g. framework derivation not yet run), returns empty string.
+ */
+function buildFrameworkDesignSection(framework?: EvaluationFramework): string {
+  if (!framework) return ""
+  return FRAMEWORK_SCENARIO_DESIGN[framework]
 }
 
 function buildDifficultySection(difficulty: "easy" | "medium" | "hard"): string {
@@ -492,16 +562,29 @@ JSON Schema:
   }
 }
 
-## Available enum values:
-- NodeKind: "attacker" | "identity" | "compute" | "role" | "data" | "unknown"
-- EdgeKind: "credential-leak" | "assume-role" | "lateral-movement" | "trust-exploit" | "api-call"
-- StageId: "alert" | "investigation" | "discovery" | "containment" | "debrief"
-- ArtifactKind: "cloudtrail" | "trust-policy" | "timeline" | "terminal-output"
-- ChatRole: "security-lead" | "iam-team" | "cloud-ops" | "threat-intel"
-- NodeState: "hidden" | "unknown" | "suspicious" | "compromised" | "contained" | "safe"
-- EdgeState: "hidden" | "discovered" | "active" | "blocked"
-- ActionState: "available" | "recommended" | "locked" | "executed"
-- ActionId: "assess-alert" | "collect-evidence" | "analyze-indicators" | "map-attack" | "assess-impact" | "contain-primary" | "contain-secondary" | "eradicate-root" | "verify-recover" | "document-findings" | "status"
+## Available enum values — READ CAREFULLY, these are NOT interchangeable:
+
+NodeKind: "attacker" | "identity" | "compute" | "role" | "data" | "unknown"
+EdgeKind: "credential-leak" | "assume-role" | "lateral-movement" | "trust-exploit" | "api-call"
+StageId: "alert" | "investigation" | "discovery" | "containment" | "debrief"
+ArtifactKind: "cloudtrail" | "trust-policy" | "timeline" | "terminal-output"
+ChatRole: "security-lead" | "iam-team" | "cloud-ops" | "threat-intel"
+ActionId: "assess-alert" | "collect-evidence" | "analyze-indicators" | "map-attack" | "assess-impact" | "contain-primary" | "contain-secondary" | "eradicate-root" | "verify-recover" | "document-findings" | "status"
+ActionState: "available" | "recommended" | "locked" | "executed"
+
+⚠ ENUM SEPARATION — NodeState and EdgeState have DIFFERENT values:
+
+NodeState (used in nodes[].state AND in node-state effects):
+  VALID: "hidden" | "unknown" | "suspicious" | "compromised" | "contained" | "safe"
+  INVALID: "discovered", "active", "blocked" ← these are EdgeState values, NOT NodeState
+  ✓ { "id": "db-prod", "state": "unknown" }
+  ✗ { "id": "db-prod", "state": "discovered" }  ← WRONG, discovered is for edges only
+
+EdgeState (used in edges[].state AND in edge-state effects):
+  VALID: "hidden" | "discovered" | "active" | "blocked"
+  INVALID: "unknown", "suspicious", "compromised" ← these are NodeState values, NOT EdgeState
+  ✓ { "id": "e1", "state": "hidden" }
+  ✗ { "id": "e1", "state": "compromised" }  ← WRONG, compromised is for nodes only
 
 Effect types:
 { "type": "node-state", "nodeId": string, "state": NodeState }
@@ -530,15 +613,17 @@ Replace all placeholder IDs with ACTUAL ids from your nodes/edges arrays.
 If any check fails, correct it before outputting JSON.
 
 ## ⚠ OUTPUT SIZE CONSTRAINT — MANDATORY
-Your response MUST be a single COMPLETE JSON object under 8000 tokens.
+Your response MUST be a single COMPLETE JSON object under 4500 tokens.
 STRICT LIMITS:
-- terminalOutput: EXACTLY 3-4 lines per action (no more)
-- actionEffects: MAX 1 chat message per action, keep messages under 20 words. Use score, node-state, edge-state, unlock-action effects primarily.
-- attackerEvents: EXACTLY 2 events
-- artifacts: EXACTLY 2 artifacts, content MAX 3 lines each
-- descriptions: MAX 1 short sentence (under 15 words)
-- narrative: MAX 3 short paragraphs
+- terminalOutput: EXACTLY 2-3 lines per action (no more)
+- actionEffects: MAX 1 chat message per action, keep messages under 15 words. Use score, node-state, edge-state, unlock-action effects primarily.
+- attackerEvents: EXACTLY 2 events, effects array MAX 2 items each
+- artifacts: EXACTLY 2 artifacts, content MAX 2 lines each
+- descriptions: MAX 1 short sentence (under 12 words)
+- narrative: MAX 2 short paragraphs, each under 50 words
+- actionFeedback messages: under 15 words each
 - Do NOT include metadata field in nodes
-Incomplete/truncated JSON = FAILED generation. Completeness over detail.`
+- Do NOT add comments or explanations inside the JSON
+COMPLETENESS OVER DETAIL — a shorter complete scenario beats a detailed truncated one.`
 }
 

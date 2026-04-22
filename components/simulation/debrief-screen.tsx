@@ -38,6 +38,8 @@ const SKILL_LABELS: Record<keyof SkillProfile, string> = {
   riskAssessment: "Evaluación de Riesgo",
   technicalDepth: "Profundidad Técnica",
   communication: "Comunicación",
+  correctness: "Corrección de Ataque",
+  pressureResilience: "Resiliencia bajo Presión",
 }
 
 function getDominantSkill(profile: SkillProfile): string {

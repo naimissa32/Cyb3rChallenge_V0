@@ -46,12 +46,15 @@ const SKILL_META: { key: keyof SkillProfile; label: string }[] = [
 export function SkillRadar({ profile }: SkillRadarProps): React.ReactElement {
   const data: RadarDataPoint[] = useMemo(
     () =>
-      SKILL_META.map(({ key, label }) => ({
-        axis: label,
-        // Min baseline of 10 so the shape always has visible area
-        value: Math.max(profile[key], 10),
-        raw: profile[key],
-      })),
+      SKILL_META.map(({ key, label }) => {
+        const raw = profile[key] ?? 0
+        return {
+          axis: label,
+          // Min baseline of 10 so the shape always has visible area
+          value: Math.max(raw, 10),
+          raw,
+        }
+      }),
     [profile]
   )
 
@@ -78,7 +81,7 @@ export function SkillRadar({ profile }: SkillRadarProps): React.ReactElement {
       {/* Contextual skill labels instead of raw numbers */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 justify-items-start px-2">
         {SKILL_META.map(({ key, label }) => {
-          const val = profile[key]
+          const val = profile[key] ?? 0
           const contextLabel = getContextLabel(val)
           return (
             <div key={key} className="flex items-center gap-2">

@@ -36,6 +36,8 @@ const SKILL_LABELS: Record<keyof SkillProfile, string> = {
   riskAssessment: "Evaluación de Riesgo",
   technicalDepth: "Profundidad Técnica",
   communication: "Comunicación",
+  correctness: "Corrección de Ataque",
+  pressureResilience: "Resiliencia bajo Presión",
 }
 
 const BADGE_CONFIG = {
@@ -305,7 +307,7 @@ export default function SimulationDashboardPage(): React.ReactElement {
                     <StatCard label="Escenarios" value={String(skillProfile.uniqueScenarios)} sub="únicos" />
                     <StatCard
                       label="Skill dominante"
-                      value={Math.round(skillProfile.current[skillProfile.dominantSkill]).toString()}
+                      value={Math.round(skillProfile.current[skillProfile.dominantSkill] ?? 0).toString()}
                       sub={SKILL_LABELS[skillProfile.dominantSkill]}
                     />
                   </div>

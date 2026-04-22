@@ -16,6 +16,8 @@ const SKILL_LABELS: Record<keyof SkillProfile, string> = {
   riskAssessment: "Evaluación de Riesgo",
   technicalDepth: "Profundidad Técnica",
   communication: "Comunicación",
+  correctness: "Corrección de Ataque",
+  pressureResilience: "Resiliencia bajo Presión",
 }
 
 const BADGE_CONFIG = {
@@ -141,7 +143,7 @@ export default function SimulationProfilePage(): React.ReactElement {
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               {(Object.keys(profile.current) as (keyof SkillProfile)[]).map((key) => {
-                const d = profile.delta![key]
+                const d = profile.delta?.[key] ?? 0
                 const isPositive = d > 0
                 return (
                   <div key={key} className="bg-[#0d0d0f] border border-white/5 rounded-sm p-4 flex flex-col gap-1">

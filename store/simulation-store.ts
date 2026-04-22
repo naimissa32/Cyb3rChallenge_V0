@@ -325,6 +325,12 @@ export const useSimulationStore = create<State>()(
       // Log the decision — check if this was triggered from terminal
       const executedViaTerminal = state.pendingTerminalAction === actionId
 
+      // Classify decision speed
+      const decisionTimeCategory: ActionExecutionLog["decisionTimeCategory"] =
+        responseTimeMs < 5_000 ? "immediate" :
+        responseTimeMs < 30_000 ? "deliberate" :
+        "hesitant"
+
       const logEntry: ActionExecutionLog = {
         actionId,
         executedAtSeconds: state.elapsedSeconds,
@@ -333,6 +339,7 @@ export const useSimulationStore = create<State>()(
         wasPremature,
         penaltyApplied,
         availableAlternatives,
+        decisionTimeCategory,
         executedViaTerminal,
       }
 

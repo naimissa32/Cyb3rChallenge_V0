@@ -87,3 +87,51 @@ export const assignmentListQuerySchema = z.object({
 })
 
 export type AssignmentListQuery = z.infer<typeof assignmentListQuerySchema>
+
+// ---------------------------------------------------------------------------
+// Team Profile
+// ---------------------------------------------------------------------------
+
+const VALID_SECTORS = ["startup-saas", "enterprise", "healthcare", "finance", "government", "education"] as const
+const VALID_COMPANY_SIZES = ["1-50", "51-500", "501-5000", "5000+"] as const
+const VALID_REGULATIONS = ["hipaa", "pci-dss", "sox", "gdpr", "none"] as const
+
+/**
+ * Payload for creating or updating a TeamProfile.
+ * evaluationFramework is derived server-side from sector + regulations — not accepted from client.
+ */
+export const upsertTeamProfileSchema = z.object({
+  sector: z.enum(VALID_SECTORS),
+  companySize: z.enum(VALID_COMPANY_SIZES),
+  regulations: z.array(z.enum(VALID_REGULATIONS)).default([]),
+  availableTools: z.array(z.string().max(50).trim()).max(20).default([]),
+  trainingFocus: z.array(z.string().max(50).trim()).max(10).default([]),
+})
+
+export type UpsertTeamProfileInput = z.infer<typeof upsertTeamProfileSchema>
+
+// ---------------------------------------------------------------------------
+// Generate + Assign (assignment from topic — no pre-existing scenarioId)
+// ---------------------------------------------------------------------------
+
+/**
+ * Payload for creating an assignment that triggers LLM scenario generation.
+ * The team must have a TeamProfile configured before using this endpoint.
+ */
+export const generateAssignmentSchema = z.object({
+  topic: z.string().min(3).max(500).trim(),
+  difficulty: z.enum(["easy", "medium", "hard"]).default("medium"),
+  role: z.enum(["ciso", "security-engineer", "soc-analyst", "student"]).optional(),
+  memberIds: z
+    .array(z.string().cuid("Each memberId must be a valid CUID"))
+    .min(1, "At least one member must be assigned")
+    .max(100, "Cannot assign to more than 100 members at once"),
+  title: z.string().max(128).trim().optional(),
+  description: z.string().max(512).trim().optional(),
+  dueAt: z
+    .string()
+    .datetime({ offset: true, message: "dueAt must be an ISO 8601 datetime with timezone" })
+    .optional(),
+})
+
+export type GenerateAssignmentInput = z.infer<typeof generateAssignmentSchema>

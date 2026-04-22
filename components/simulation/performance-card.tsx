@@ -24,6 +24,8 @@ const SKILL_LABELS: Record<keyof SkillProfile, string> = {
   riskAssessment: "Evaluación de Riesgo",
   technicalDepth: "Profundidad Técnica",
   communication: "Comunicación",
+  correctness: "Corrección de Ataque",
+  pressureResilience: "Resiliencia bajo Presión",
 }
 
 const DIFFICULTY_LABELS: Record<"easy" | "medium" | "hard", string> = {
@@ -70,13 +72,13 @@ function getBadge(percentage: number): {
 
 function getDominantSkill(profile: SkillProfile): keyof SkillProfile {
   return (Object.keys(profile) as (keyof SkillProfile)[]).reduce((best, key) =>
-    profile[key] > profile[best] ? key : best
+    (profile[key] ?? 0) > (profile[best] ?? 0) ? key : best
   )
 }
 
 function getWeakestSkill(profile: SkillProfile): keyof SkillProfile {
   return (Object.keys(profile) as (keyof SkillProfile)[]).reduce((worst, key) =>
-    profile[key] < profile[worst] ? key : worst
+    (profile[key] ?? 0) < (profile[worst] ?? 0) ? key : worst
   )
 }
 

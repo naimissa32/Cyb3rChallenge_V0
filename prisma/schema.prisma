@@ -162,6 +162,11 @@ model UserProfile {
   experienceYears String  // less-than-1 | 1-to-3 | 3-to-5 | more-than-5
   defaultDifficulty String @default("medium") // easy | medium | hard (derived from experience)
   completedOnboarding Boolean @default(true)
+  // Step 5 — sector context (for framework derivation)
+  sector          String?  // startup-saas | enterprise | healthcare | finance | government | education
+  companySize     String?  @map("company_size") // 1-50 | 51-500 | 501-5000 | 5000+
+  regulations     String[] @default([]) // hipaa | pci-dss | sox | gdpr | none
+  availableTools  String[] @default([]) @map("available_tools") // EDR, SIEM, etc.
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -206,6 +211,8 @@ model SimulationScenario {
   data        String   // Full Scenario JSON (the complete LLM output)
   creatorId   String?
   status      String   @default("generated") // generated | curated | catalog | archived
+  // Deterministic hash for team scenario versioning: hash(topic+difficulty+framework+teamProfileId?)
+  contentHash String?  @unique @map("content_hash")
   isCatalog   Boolean  @default(false) // true = part of curated catalog, playable by free users
   // Inspired-by metadata (news/CVE source)
   inspiredCve      String?  // e.g. "CVE-2025-12345"
@@ -225,6 +232,7 @@ model SimulationScenario {
 
   sessions    SimulationSession[]
   assignments TeamAssignment[]
+  rubric      ScenarioRubric?
 
   @@index([creatorId])
   @@index([status])
@@ -245,11 +253,17 @@ model SimulationSession {
   difficulty  String   // easy | medium | hard
   outcome     String   // success | failed | timeout
   // SkillProfile (denormalized for fast queries)
-  speed       Int      // 0-100
-  methodology Int      // 0-100
-  riskAssess  Int      // 0-100
-  techDepth   Int      // 0-100
-  communication Int    // 0-100
+  speed              Int      // 0-100
+  methodology        Int      // 0-100
+  riskAssess         Int      // 0-100
+  techDepth          Int      // 0-100
+  communication      Int      // 0-100
+  correctness        Int?     // 0-100 (NEW: rubric-anchored correctness for THIS attack)
+  pressureResilience Int?     @map("pressure_resilience") // 0-100 (NEW: behavior pre/post attackerEvent)
+  // Evaluation anchor
+  rubricId           String?  @map("rubric_id") // ScenarioRubric used for this evaluation
+  // Certificate
+  certificateId      String?  @unique @map("certificate_id") // Verifiable certificate UUID
   // Detailed data
   actionLog   String   // JSON: ActionExecutionLog[]
   actualSeq   String   // JSON: ActionId[] (execution order)
@@ -259,6 +273,7 @@ model SimulationSession {
   createdAt   DateTime @default(now())
 
   scenario SimulationScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  audit    EvaluationAudit?
 
   @@index([userId])
   @@index([scenarioId])
@@ -281,6 +296,7 @@ model Team {
   members     TeamMember[]
   invitations TeamInvitation[]
   assignments TeamAssignment[]
+  profile     TeamProfile?
 
   @@index([ownerId])
   @@map("teams")
@@ -358,6 +374,21 @@ model AssignmentTarget {
   @@map("assignment_targets")
 }
 
+model RefineSession {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  ipHash    String?  @map("ip_hash")
+  messages  String   // JSON: Message[]
+  rounds    Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  expiresAt DateTime? @map("expires_at")
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refine_sessions")
+}
+
 model AssignmentResult {
   id           String   @id @default(cuid())
   assignmentId String
@@ -368,11 +399,13 @@ model AssignmentResult {
   timeSec      Int
   outcome      String // "success" | "failed" | "timeout"
   // Denormalized SkillProfile for fast queries
-  speed        Int
-  methodology  Int
-  riskAssess   Int
-  techDepth    Int
-  communication Int
+  speed              Int
+  methodology        Int
+  riskAssess         Int
+  techDepth          Int
+  communication      Int
+  correctness        Int?  // 0-100 (rubric-anchored)
+  pressureResilience Int?  @map("pressure_resilience") // 0-100
   completedAt  DateTime @default(now())
 
   assignment TeamAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
@@ -381,4 +414,82 @@ model AssignmentResult {
   @@index([assignmentId])
   @@index([userId])
   @@map("assignment_results")
+}
+
+// ─── Team Profile (sector + framework context) ───────────────────────────────
+
+model TeamProfile {
+  id                  String   @id @default(cuid())
+  teamId              String   @unique @map("team_id")
+  sector              String   // startup-saas | enterprise | healthcare | finance | government | education
+  companySize         String   @map("company_size") // 1-50 | 51-500 | 501-5000 | 5000+
+  evaluationFramework String   @map("evaluation_framework") // NIST-800-61 | CIS-IG1 | CIS-IG2 | ISO-27001
+  regulations         String[] @default([]) // hipaa | pci-dss | sox | gdpr | none
+  availableTools      String[] @default([]) @map("available_tools") // EDR, SIEM, SOAR, etc.
+  trainingFocus       String[] @default([]) @map("training_focus") // cloud | identity | network | ransomware
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@map("team_profiles")
+}
+
+// ─── Scenario Rubric (framework-anchored evaluation criteria) ────────────────
+
+model ScenarioRubric {
+  id                 String   @id @default(cuid())
+  scenarioId         String   @unique @map("scenario_id")
+  framework          String   // NIST-800-61 | CIS-IG1 | CIS-IG2 | ISO-27001
+  frameworkVersion   String   @map("framework_version") // e.g. "2.0", "8.0"
+  // Rubric content as JSON: { validIRSequences, attackSpecificTraps, dimensionCriteria, frameworkReference }
+  rubricData         String   @map("rubric_data")
+  // Source: llm-generated or fallback-baseline
+  source             String   @default("llm") @map("source") // llm | fallback
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  scenario    SimulationScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  evaluations EvaluationAudit[]
+
+  @@index([framework])
+  @@map("scenario_rubrics")
+}
+
+// ─── Evaluation Audit (immutable audit trail per completed session) ───────────
+
+model EvaluationAudit {
+  id             String   @id @default(cuid())
+  sessionId      String   @unique @map("session_id")
+  rubricId       String   @map("rubric_id")
+  rubricVersion  String   @map("rubric_version") // snapshot version at evaluation time
+  // Computed SkillProfile snapshot (JSON)
+  skillProfile   String   @map("skill_profile")
+  // Raw input used for computation (JSON: ActionExecutionLog[])
+  rawActionLog   String   @map("raw_action_log")
+  computedAt     DateTime @default(now()) @map("computed_at")
+
+  session SimulationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  rubric  ScenarioRubric    @relation(fields: [rubricId], references: [id])
+
+  @@index([rubricId])
+  @@map("evaluation_audits")
+}
+
+// ─── Dispute Request (CISO can flag incorrect evaluations) ───────────────────
+
+model DisputeRequest {
+  id         String   @id @default(cuid())
+  sessionId  String   @map("session_id")
+  userId     String   @map("user_id")
+  actionId   String   @map("action_id") // Which action is being disputed
+  reason     String   // Explanation from user
+  status     String   @default("pending") // pending | under_review | resolved | rejected
+  resolution String?  // Admin resolution notes
+  createdAt  DateTime @default(now()) @map("created_at")
+  resolvedAt DateTime? @map("resolved_at")
+
+  @@index([sessionId])
+  @@index([userId])
+  @@index([status])
+  @@map("dispute_requests")
 }

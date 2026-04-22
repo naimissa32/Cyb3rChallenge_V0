@@ -190,6 +190,12 @@ export interface ScenarioGenerationInput {
 
 export type DecisionQuality = "optimal" | "acceptable" | "premature"
 
+/** How quickly the user acted after an action became available */
+export type DecisionTimeCategory =
+  | "immediate"   // < 5s — acted without deliberation
+  | "deliberate"  // 5–30s — thoughtful response
+  | "hesitant"    // > 30s — slow, possibly under pressure
+
 export interface ActionExecutionLog {
   actionId: ActionId
   executedAtSeconds: number          // elapsedSeconds when executed
@@ -198,7 +204,8 @@ export interface ActionExecutionLog {
   wasPremature: boolean              // executed without prerequisites?
   penaltyApplied: number             // penalty points (0 if none)
   availableAlternatives: ActionId[]  // other actions available at the moment
-  executedViaTerminal: boolean       // true if executed by typing command, false if panel click
+  decisionTimeCategory: DecisionTimeCategory  // immediate / deliberate / hesitant
+  executedViaTerminal: boolean       // kept for backwards compat — prefer decisionTimeCategory
 }
 
 // Terminal command classification for technicalDepth measurement
@@ -211,11 +218,48 @@ export interface TerminalCommandLog {
 }
 
 export interface SkillProfile {
-  speed: number            // 0-100: decision speed
-  methodology: number      // 0-100: adherence to optimal process
-  riskAssessment: number   // 0-100: avoided premature actions
-  technicalDepth: number   // 0-100: terminal usage + artifact review
-  communication: number    // 0-100: status checks + artifact views
+  speed: number              // 0-100: decision speed
+  methodology: number        // 0-100: adherence to optimal process
+  riskAssessment: number     // 0-100: avoided premature actions
+  technicalDepth: number     // 0-100: terminal usage + artifact review
+  communication: number      // 0-100: status checks + artifact views
+  // Rubric-anchored dimensions (populated server-side after ScenarioRubric is generated)
+  correctness?: number        // 0-100: was decision valid for THIS specific attack?
+  pressureResilience?: number // 0-100: behavior consistency pre/post attackerEvent
+}
+
+// ─── Scenario Rubric (framework-anchored evaluation criteria) ─────────────────
+
+export interface RubricFrameworkReference {
+  section: string    // e.g. "3.2.4 Containment"
+  controlId: string  // e.g. "IR-4", "PR.IP-9"
+  rationale: string  // Why this decision is critical per the framework
+}
+
+export interface AttackSpecificTrap {
+  trapId: string
+  description: string    // What the trap is
+  wrongActionId: ActionId // Which action triggers it
+  explanation: string    // Why it's wrong for THIS attack vector
+}
+
+export interface ValidIRSequence {
+  name: string           // e.g. "rapid-containment", "evidence-first"
+  actionIds: ActionId[]  // Valid sequence (subset of all actions)
+  rationale: string      // When this sequence is appropriate
+}
+
+export interface ScenarioRubric {
+  rubricId: string
+  framework: "NIST-800-61" | "CIS-IG1" | "CIS-IG2" | "ISO-27001"
+  frameworkVersion: string
+  validIRSequences: ValidIRSequence[]
+  attackSpecificTraps: AttackSpecificTrap[]
+  frameworkReferences: RubricFrameworkReference[]
+  // Which action IDs are "pre-event" vs "post-event" (for pressureResilience scoring)
+  preEventActions: ActionId[]
+  postEventActions: ActionId[]
+  source: "llm" | "fallback"
 }
 
 export interface DebriefData {

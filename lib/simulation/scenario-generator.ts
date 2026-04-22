@@ -5,22 +5,33 @@
  * Follows the same pattern as lib/services/ai-llm-specialist.ts.
  */
 
+import { createHash } from "crypto"
 import type { CompleteResearchResult } from "@/types/research"
-import type { ScenarioGenerationInput, Scenario, SkillProfile } from "@/types/simulation"
+import type { ScenarioGenerationInput, Scenario, SkillProfile, ScenarioRubric } from "@/types/simulation"
 import { buildScenarioPrompt } from "@/lib/simulation/scenario-prompt-builder"
 import { parseScenarioResponse, generateScenarioRetryPrompt } from "@/lib/simulation/scenario-parser"
 import { validateScenarioQuality } from "@/lib/simulation/scenario-quality-validator"
+import { generateScenarioRubric, type EvaluationFramework } from "@/lib/simulation/rubric-engine"
+import { deriveEvaluationFramework } from "@/lib/simulation/framework-selector"
 import { generateChallengeWithOpenAI, isOpenAIConfigured } from "@/lib/llm/openai-client"
 import { generateChallengeWithAnthropic, isAnthropicConfigured } from "@/lib/llm/anthropic-client"
 import { logger, LogCategory } from "@/lib/utils/logger"
+import { prisma } from "@/lib/db/client"
 
-// Scenarios target ~8K tokens of JSON output. Budget 12K to handle adaptive
-// difficulty sections and complex scenarios without truncation.
-const SCENARIO_MAX_TOKENS = 12000
+// Easy → Haiku (fast, simple scenarios fit in ~3000 tokens)
+const EASY_MAX_TOKENS = 5500
+// Medium → Sonnet directly (avoids Haiku-truncate → Sonnet-retry = 2+ min)
+// Real medium output measured at ~7900 tokens, 9000 gives headroom.
+const MEDIUM_MAX_TOKENS = 9000
+// Hard → Sonnet with extra room for complex multi-node scenarios
+const HARD_MAX_TOKENS = 12000
 
 export interface ScenarioGenerationResult {
   success: boolean
   scenario?: Scenario
+  rubric?: ScenarioRubric
+  framework?: EvaluationFramework
+  contentHash?: string
   error?: string
   provider?: "openai" | "anthropic"
 }
@@ -30,6 +41,16 @@ export interface GenerateScenarioOptions {
   preferredProvider?: "openai" | "anthropic" | "auto"
   /** User's recent skill profiles for adaptive difficulty (newest first) */
   userProfiles?: SkillProfile[]
+  /** Evaluation framework override (derived automatically if not provided) */
+  framework?: EvaluationFramework
+  /** Sector context for automatic framework derivation */
+  sector?: string | null
+  /** Company size for automatic framework derivation */
+  companySize?: string | null
+  /** Regulations context for automatic framework derivation */
+  regulations?: string[]
+  /** Team profile ID for scenario versioning (deterministic hash) */
+  teamProfileId?: string
 }
 
 /**
@@ -45,8 +66,15 @@ export async function generateScenario(
   research: CompleteResearchResult,
   options: GenerateScenarioOptions = {}
 ): Promise<ScenarioGenerationResult> {
-  const { preferredProvider = "auto", userProfiles } = options
+  const { preferredProvider = "auto", userProfiles, framework: frameworkOverride, sector, companySize, regulations, teamProfileId } = options
   const startTime = Date.now()
+
+  // Derive framework from context (or use override)
+  const framework: EvaluationFramework = frameworkOverride ?? deriveEvaluationFramework({
+    sector: sector ?? input.sector,
+    companySize,
+    regulations,
+  })
 
   logger.info(LogCategory.LLM, "generate_scenario", "Starting scenario generation", {
     data: {
@@ -54,12 +82,29 @@ export async function generateScenario(
       role: input.role,
       sector: input.sector,
       difficulty: input.difficulty,
+      framework,
       preferredProvider,
       hasAdaptiveData: (userProfiles?.length ?? 0) >= 3,
     },
   })
 
   try {
+    // Step 0: Cache check — team scenarios are deterministic, skip LLM if already generated
+    if (teamProfileId) {
+      const candidateHash = computeContentHash(input.topic, input.difficulty ?? "medium", framework, teamProfileId)
+      const cached = await prisma.simulationScenario.findUnique({
+        where: { contentHash: candidateHash },
+        select: { data: true },
+      })
+      if (cached) {
+        const cachedScenario = JSON.parse(cached.data) as Scenario
+        logger.info(LogCategory.LLM, "generate_scenario", "Cache hit — returning existing team scenario", {
+          data: { contentHash: candidateHash, teamProfileId },
+        })
+        return { success: true, scenario: cachedScenario, framework, contentHash: candidateHash, provider: "anthropic" }
+      }
+    }
+
     // Step 1: Build prompt (with adaptive difficulty if user has history)
     const validated = research.validated
     if (!validated) {
@@ -69,14 +114,19 @@ export async function generateScenario(
       }
     }
 
-    const prompt = buildScenarioPrompt(input, validated, { userProfiles })
+    const prompt = buildScenarioPrompt(input, validated, { userProfiles, framework })
 
     logger.info(LogCategory.LLM, "build_scenario_prompt", "Scenario prompt built", {
       data: { promptLength: prompt.length },
     })
 
     // Step 2: Determine provider
-    const provider = resolveProvider(preferredProvider)
+    // Easy → Haiku (fast, simple scenarios fit in budget)
+    // Medium/Hard → Sonnet directly (avoids Haiku-truncate → Sonnet-retry = 2+ min)
+    const difficulty = input.difficulty ?? "medium"
+    const needsSonnet = difficulty === "medium" || difficulty === "hard"
+    const effectiveProvider = needsSonnet ? "anthropic" : preferredProvider
+    const provider = resolveProvider(effectiveProvider)
     if (!provider) {
       return {
         success: false,
@@ -89,7 +139,7 @@ export async function generateScenario(
     let usedProvider: "openai" | "anthropic"
 
     try {
-      rawResponse = await callProvider(provider, prompt)
+      rawResponse = await callProvider(provider, prompt, difficulty)
       usedProvider = provider
     } catch (primaryError) {
       const primaryMessage = primaryError instanceof Error ? primaryError.message : String(primaryError)
@@ -104,7 +154,7 @@ export async function generateScenario(
         throw new Error(`Provider ${provider} failed and no fallback is configured. Error: ${primaryMessage}`)
       }
 
-      rawResponse = await callProvider(fallback, prompt)
+      rawResponse = await callProvider(fallback, prompt, difficulty)
       usedProvider = fallback
     }
 
@@ -130,7 +180,7 @@ export async function generateScenario(
       })
 
       // Don't retry if the output was clearly too large — same limit will truncate again
-      if (parseMessage.includes("not valid JSON") && rawResponse.length > SCENARIO_MAX_TOKENS * 4) {
+      if (parseMessage.includes("not valid JSON") && rawResponse.length > HARD_MAX_TOKENS * 4) {
         throw new Error(`Scenario JSON was truncated (${rawResponse.length} chars). Try a simpler topic.`)
       }
 
@@ -176,6 +226,20 @@ export async function generateScenario(
       throw new Error(`Scenario quality validation failed: ${errorSummary}`)
     }
 
+    // Step 6 (Stage 3): Generate rubric — independent call, gracefully degrades on failure
+    const rubric = await generateScenarioRubric({
+      scenario,
+      framework,
+      attackTopic: input.topic,
+    })
+
+    logger.info(LogCategory.LLM, "generate_scenario", "Stage 3 rubric complete", {
+      data: { framework, rubricId: rubric.rubricId, source: rubric.source },
+    })
+
+    // Content hash for team scenario versioning (deterministic slug)
+    const contentHash = computeContentHash(input.topic, input.difficulty ?? "medium", framework, teamProfileId)
+
     const duration = Date.now() - startTime
     logger.info(LogCategory.LLM, "generate_scenario", "Scenario generation completed", {
       duration,
@@ -184,10 +248,12 @@ export async function generateScenario(
         scenarioId: scenario.id,
         nodeCount: scenario.nodes.length,
         qualityWarnings: warnings.length,
+        framework,
+        contentHash,
       },
     })
 
-    return { success: true, scenario, provider: usedProvider }
+    return { success: true, scenario, rubric, framework, contentHash, provider: usedProvider }
   } catch (error) {
     const duration = Date.now() - startTime
     const errorMessage = error instanceof Error ? error.message : String(error)
@@ -226,23 +292,49 @@ function resolveProvider(preferred: "openai" | "anthropic" | "auto"): "openai" |
   return null
 }
 
-async function callProvider(provider: "openai" | "anthropic", prompt: string): Promise<string> {
+/**
+ * Deterministic content hash for scenario versioning.
+ * Same topic + difficulty + framework + teamProfileId → same hash → cache hit.
+ * Enables all team members to play the identical scenario.
+ *
+ * Exported so callers (e.g. assignment route) can pre-check the cache
+ * before triggering a full generation request.
+ */
+export function computeContentHash(
+  topic: string,
+  difficulty: string,
+  framework: EvaluationFramework,
+  teamProfileId?: string
+): string {
+  const input = `${topic.toLowerCase().trim()}:${difficulty}:${framework}:${teamProfileId ?? "individual"}`
+  return createHash("sha256").update(input).digest("hex").slice(0, 16)
+}
+
+async function callProvider(provider: "openai" | "anthropic", prompt: string, difficulty: string = "medium"): Promise<string> {
+  const maxTokens = difficulty === "hard"
+    ? HARD_MAX_TOKENS
+    : difficulty === "medium"
+      ? MEDIUM_MAX_TOKENS
+      : EASY_MAX_TOKENS
+
   if (provider === "openai") {
     return generateChallengeWithOpenAI(
       prompt,
       `Generate the complete scenario JSON.`,
-      SCENARIO_MAX_TOKENS
+      maxTokens
     )
   }
 
-  // Haiku 4.5 for scenarios — 5-10x faster than Sonnet, prompt is well-structured enough.
-  // Post-generation patches (patchUnlockChain, patchGameOver) compensate for structural issues.
-  // Sonnet is used as retry fallback on parse failure.
+  // Easy → Haiku (fast, simple scenarios fit in 5500 tokens)
+  // Medium/Hard → Sonnet (avoids truncation → retry pattern)
   const HAIKU_MODEL = "claude-haiku-4-5-20251001"
+  const SONNET_MODEL = "claude-sonnet-4-5-20250929"
+  const model = difficulty === "easy" ? HAIKU_MODEL : SONNET_MODEL
+
   return generateChallengeWithAnthropic(
     prompt,
     `Output ONLY a single valid JSON object. No markdown fences, no explanation, no text before or after. The entire response must be parseable by JSON.parse().`,
-    SCENARIO_MAX_TOKENS,
-    HAIKU_MODEL
+    maxTokens,
+    model
   )
 }

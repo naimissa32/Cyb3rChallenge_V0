@@ -38,6 +38,23 @@ interface DimensionConfig {
 const MIN_SESSIONS_FOR_ADAPTIVE = 3
 
 const DIMENSION_CONFIGS: Record<SkillDimension, DimensionConfig> = {
+  correctness: {
+    label: "Attack-Specific Correctness",
+    promptWhenWeak: `ADAPTIVE FOCUS — CORRECTNESS: This user makes decisions that are generically valid but wrong for the specific attack vector. Design scenarios where:
+- At least 2 actions would be correct in a generic incident but are WRONG for this specific attack type
+- Terminal output contains attack-specific indicators that differentiate the correct response
+- In actionFeedback, explain WHY this specific attack requires a different approach than the standard playbook`,
+    promptWhenStrong: `NOTE: This user understands attack-specific responses well. Increase the specificity of the scenario — include CVE-specific behaviors and vendor-specific tooling that reward deep knowledge.`,
+  },
+  pressureResilience: {
+    label: "Pressure Resilience",
+    promptWhenWeak: `ADAPTIVE FOCUS — PRESSURE RESILIENCE: This user degrades under pressure. Design scenarios with:
+- An attackerEvent that fires at the 40% mark (early, to maximize pressure window)
+- The event should increase threat level AND add a chat message with urgency from multiple roles simultaneously
+- After the event, ensure 3-4 critical actions are still available — the user must decide under pressure
+- Track whether premature actions cluster AFTER the attacker event (common failure pattern)`,
+    promptWhenStrong: `NOTE: This user stays composed under pressure. Add multiple staggered attackerEvents to test sustained resilience across the full session.`,
+  },
   speed: {
     label: "Decision Speed",
     promptWhenWeak: `ADAPTIVE FOCUS — SPEED: This user is slow to decide. Design scenarios with TIME-SENSITIVE decision points:
@@ -157,7 +174,8 @@ interface RankedDimension {
 function computeWeightedAverage(profiles: SkillProfile[]): SkillProfile {
   const DECAY = 0.7
   let totalWeight = 0
-  const sums: SkillProfile = { speed: 0, methodology: 0, riskAssessment: 0, technicalDepth: 0, communication: 0 }
+  const sums = { speed: 0, methodology: 0, riskAssessment: 0, technicalDepth: 0, communication: 0, correctness: 0, pressureResilience: 0 }
+  const optionalCounts = { correctness: 0, pressureResilience: 0 }
 
   for (let i = 0; i < profiles.length; i++) {
     const weight = Math.pow(DECAY, i)
@@ -168,6 +186,8 @@ function computeWeightedAverage(profiles: SkillProfile[]): SkillProfile {
     sums.riskAssessment += p.riskAssessment * weight
     sums.technicalDepth += p.technicalDepth * weight
     sums.communication += p.communication * weight
+    if (p.correctness !== undefined) { sums.correctness += p.correctness * weight; optionalCounts.correctness += weight }
+    if (p.pressureResilience !== undefined) { sums.pressureResilience += p.pressureResilience * weight; optionalCounts.pressureResilience += weight }
   }
 
   return {
@@ -176,16 +196,25 @@ function computeWeightedAverage(profiles: SkillProfile[]): SkillProfile {
     riskAssessment: sums.riskAssessment / totalWeight,
     technicalDepth: sums.technicalDepth / totalWeight,
     communication: sums.communication / totalWeight,
+    correctness: optionalCounts.correctness > 0 ? sums.correctness / optionalCounts.correctness : undefined,
+    pressureResilience: optionalCounts.pressureResilience > 0 ? sums.pressureResilience / optionalCounts.pressureResilience : undefined,
   }
 }
 
 /**
  * Rank dimensions from weakest (index 0) to strongest.
+ * Optional dimensions (correctness, pressureResilience) are included only when data is available.
  */
 function rankDimensions(profile: SkillProfile): RankedDimension[] {
-  const dimensions: SkillDimension[] = ["speed", "methodology", "riskAssessment", "technicalDepth", "communication"]
+  const coreDimensions: SkillDimension[] = ["speed", "methodology", "riskAssessment", "technicalDepth", "communication"]
+  const optionalDimensions: SkillDimension[] = ["correctness", "pressureResilience"]
 
-  return dimensions
-    .map((d) => ({ dimension: d, score: profile[d] }))
+  const allDimensions = [
+    ...coreDimensions,
+    ...optionalDimensions.filter((d) => profile[d] !== undefined),
+  ]
+
+  return allDimensions
+    .map((d) => ({ dimension: d, score: profile[d] ?? 50 }))
     .sort((a, b) => a.score - b.score)
 }

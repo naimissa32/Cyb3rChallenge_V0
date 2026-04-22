@@ -152,3 +152,16 @@ export interface TeamWithMembers extends Team {
   members: TeamMember[]
   memberCount: number
 }
+
+export interface TeamProfile {
+  id: string
+  teamId: string
+  sector: "startup-saas" | "enterprise" | "healthcare" | "finance" | "government" | "education"
+  companySize: "1-50" | "51-500" | "501-5000" | "5000+"
+  evaluationFramework: "NIST-800-61" | "CIS-IG1" | "CIS-IG2" | "ISO-27001"
+  regulations: string[]
+  availableTools: string[]
+  trainingFocus: string[]
+  createdAt: string
+  updatedAt: string
+}

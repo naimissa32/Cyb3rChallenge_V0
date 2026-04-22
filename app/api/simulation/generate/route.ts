@@ -170,12 +170,30 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       data: { topic: input.topic, role: input.role, sector: input.sector, difficulty: input.difficulty },
     })
 
-    // Research phase
-    const research = await performResearch({
-      topic: input.topic,
-      keywords: [input.topic, input.sector ?? "cybersecurity", "incident response"],
-      focus: "all",
-    })
+    // Research + user profile + recent sessions in parallel (no added latency)
+    const [research, recentSessions, userProfile] = await Promise.all([
+      performResearch({
+        topic: input.topic,
+        keywords: [input.topic, input.sector ?? "cybersecurity", "incident response"],
+        focus: "all",
+      }),
+      prisma.simulationSession.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        select: {
+          speed: true,
+          methodology: true,
+          riskAssess: true,
+          techDepth: true,
+          communication: true,
+        },
+      }),
+      prisma.userProfile.findUnique({
+        where: { userId: user.id },
+        select: { sector: true, companySize: true, regulations: true },
+      }),
+    ])
 
     if (!research.validated) {
       logger.warn(LogCategory.API, "simulation_generate_post", "Research returned no validated data", {
@@ -190,8 +208,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       )
     }
 
-    // Generation phase
-    const result = await generateScenario(input, research, { preferredProvider: "auto" })
+    // Generation phase — pass user profile for adaptive personalization + framework derivation
+    const result = await generateScenario(input, research, {
+      preferredProvider: "auto",
+      userProfiles: recentSessions.length >= 3
+        ? recentSessions.map(s => ({
+            speed: s.speed,
+            methodology: s.methodology,
+            riskAssessment: s.riskAssess,
+            technicalDepth: s.techDepth,
+            communication: s.communication,
+          }))
+        : undefined,
+      sector: userProfile?.sector ?? input.sector,
+      companySize: userProfile?.companySize,
+      regulations: userProfile?.regulations ?? [],
+    })
 
     if (!result.success || !result.scenario) {
       logger.error(LogCategory.API, "simulation_generate_post", "Scenario generation failed", {
@@ -235,12 +267,47 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         scenarioId: result.scenario.id,
         provider: result.provider,
         nodeCount: result.scenario.nodes.length,
+        framework: result.framework,
+        rubricSource: result.rubric?.source,
       },
     })
 
-    return NextResponse.json(createSuccessResponse(result.scenario, "Scenario generated successfully"), {
-      status: 201,
-    })
+    // Persist rubric to DB async — do not block the response
+    if (result.rubric) {
+      const scenarioDbId = result.scenario.id
+      prisma.simulationScenario.findUnique({ where: { slug: scenarioDbId }, select: { id: true } })
+        .then((dbScenario) => {
+          if (dbScenario && result.rubric) {
+            return prisma.scenarioRubric.upsert({
+              where: { scenarioId: dbScenario.id },
+              create: {
+                scenarioId: dbScenario.id,
+                framework: result.rubric.framework,
+                frameworkVersion: result.rubric.frameworkVersion,
+                rubricData: JSON.stringify(result.rubric),
+                source: result.rubric.source,
+              },
+              update: {
+                rubricData: JSON.stringify(result.rubric),
+                source: result.rubric.source,
+              },
+            })
+          }
+        })
+        .catch((err: unknown) => {
+          logger.warn(LogCategory.API, "simulation_generate_post", "Failed to persist rubric (non-critical)", {
+            error: err instanceof Error ? err : new Error(String(err)),
+          })
+        })
+    }
+
+    return NextResponse.json(
+      createSuccessResponse(
+        { scenario: result.scenario, rubric: result.rubric, framework: result.framework },
+        "Scenario generated successfully"
+      ),
+      { status: 201 }
+    )
   } catch (error) {
     logger.error(LogCategory.API, "simulation_generate_post", "Unexpected error during scenario generation", {
       error: error instanceof Error ? error : new Error(String(error)),
