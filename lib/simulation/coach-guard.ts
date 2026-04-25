@@ -54,27 +54,113 @@ const NON_CYBER_CONTEXT_PATTERNS: RegExp[] = [
   /\b(receta\s+de|c[oó]mo\s+se\s+cocina|ingredientes)\b/i,
 ]
 
-// Signals that confirm cybersecurity intent (EN + ES)
-// Each pattern counts as 1 hit — need >= 2 hits for strong classification.
-const CYBERSEC_PATTERNS: RegExp[] = [
-  // English terms
-  /\b(ransomware|phishing|malware|exploit|CVE|vulnerability|vuln|breach|intrusion)\b/i,
-  /\b(incident\s+response|attack|threat|compromise|penetration\s+testing|pentest)\b/i,
-  /\b(SOC|SIEM|EDR|SOAR|IDS|IPS|firewall|WAF|CSIRT|CISO)\b/i,
-  /\b(MITRE|ATT&CK|kill\s*chain|TTP|IOC|lateral\s+movement|privilege\s+escalation)\b/i,
-  /\b(zero.?day|supply.?chain|insider\s+threat|credential\s+theft|data\s+breach)\b/i,
-  /\b(red\s+team|blue\s+team|purple\s+team)\b/i,
-  /\b(security|cybersecurity|hacker|defend|defender)\b/i,
-  /\b(NIST|CIS|ISO.?27001|PCI.?DSS|SOX|HIPAA|GDPR)\b/i,
-  /\b(aws|azure|gcp|kubernetes|docker|k8s|cloud\s+(security|attack|breach|incident))\b/i,
-  // Spanish cybersecurity terms
-  /\b(vulnerabilidad(es)?|brecha|incidente|ciberataque|amenaza\s+(de\s+)?seguridad)\b/i,
-  /\b(hackeo|hackear|hacke[ao]|ataque\s+(inform[aá]tico|cibern[eé]tico|de\s+red))\b/i,
-  /\b(contenci[oó]n|forense\s+digital|malicioso|c[oó]digo\s+malicioso)\b/i,
-  /\b(credencial(es)?|acceso\s+no\s+autorizado)\b/i,
-  // Challenge / training intent
+// ─── Strong signals ───────────────────────────────────────────────────────────
+// Unambiguous cybersecurity-domain terms. A SINGLE match is enough to classify
+// a prompt as "cybersec" (unless a non-cyber context conflict is detected).
+// Philosophy: cover the domain exhaustively rather than trying to block the
+// infinite space of off-topic content. L2 handles edge cases.
+
+const STRONG_CYBERSEC_PATTERNS: RegExp[] = [
+  // ── Malware families & attack delivery ──────────────────────────────────────
+  /\b(ransomware|phishing|spear.?phishing|whaling|vishing|smishing)\b/i,
+  /\b(malware|spyware|adware|worm|trojan|rootkit|keylogger|backdoor|botnet)\b/i,
+  /\b(RAT|dropper|loader|stager|implant|beacon|shellcode|payload|stageless)\b/i,
+  /\b(cryptolocker|lockbit|conti|blackcat|alphv|ryuk|emotet|trickbot|qakbot|cobalt\s*strike)\b/i,
+
+  // ── Vulnerability classes & exploit techniques ───────────────────────────────
+  /\bCVE-\d{4}-\d+/i,
+  /\b(sql.?inject|sqli|xss|cross.site.scripting|csrf|cross.site.request.forgery)\b/i,
+  /\b(ssrf|server.side.request.forgery|xxe|xml.external.entity|ssti|server.side.template)\b/i,
+  /\b(rce|remote.code.execut|lfi|local.file.inclus|rfi|remote.file.inclus|path.traversal|directory.traversal)\b/i,
+  /\b(buffer.overflow|heap.spray|use.after.free|format.string|integer.overflow|race.condition.exploit)\b/i,
+  /\b(deserialization|prototype.pollution|mass.assignment|open.redirect|clickjacking|idor|insecure.direct)\b/i,
+  /\b(template.inject|command.inject|ldap.inject|xpath.inject|os.command)\b/i,
+  /\b(zero.?day|0day|n-day)\b/i,
+
+  // ── Lateral movement & post-exploitation ────────────────────────────────────
+  /\b(lateral.movement|movimiento.lateral)\b/i,
+  /\b(privilege.escalat|escalaci[oó]n.de.privilegios|privesc)\b/i,
+  /\b(credential.theft|credential.stuffing|robo.de.credenciales|password.spray)\b/i,
+  /\b(pass.the.hash|pass.the.ticket|kerberoasting|golden.ticket|silver.ticket|dcsync)\b/i,
+  /\b(lsass|token.impersonat|living.off.the.land|lolbin|lolbas|fileless.malware)\b/i,
+  /\b(dll.hijack|dll.sideload|process.inject|process.hollow|reflective.load|memory.inject)\b/i,
+  /\b(persistence.mechanism|scheduled.task.abuse|registry.persist|wmi.abuse|com.hijack)\b/i,
+  /\b(island.hopping|pivoting|tunneling|port.forward)\b/i,
+
+  // ── Identity & access attacks ────────────────────────────────────────────────
+  /\b(mfa.bypass|sim.swap|session.hijack|token.theft|oauth.misconfigur|jwt.forg)\b/i,
+  /\b(active.directory.attack|domain.controller|domain.admin|kerberos.attack|ntlm.relay)\b/i,
+  /\b(ldap.inject|golden.saml|saml.attack|oidc.attack|pkce.bypass)\b/i,
+  /\b(iam.privilege|iam.escalat|iam.misconfigur|rbac.abuse|abac.bypass|pam.attack)\b/i,
+  /\b(service.account.abuse|workload.identity.attack|managed.identity.abuse)\b/i,
+
+  // ── Cloud-specific attacks ────────────────────────────────────────────────────
+  /\b(cloud.misconfigur|s3.bucket.expos|public.s3|storage.expos)\b/i,
+  /\b(container.escape|pod.breakout|kubernetes.attack|eks.attack|gke.attack|aks.attack)\b/i,
+  /\b(ssrf.metadata|metadata.service.attack|imds.attack|instance.metadata)\b/i,
+  /\b(lambda.inject|function.exploit|serverless.attack|api.gateway.abuse)\b/i,
+  /\b(azure.ad.attack|entra.id.attack|azure.rbac.abuse|gcp.iam.abuse|cross.tenant)\b/i,
+  /\b(sas.token.abuse|presigned.url.abuse|resource.policy.misconfigur)\b/i,
+
+  // ── Network attacks ──────────────────────────────────────────────────────────
+  /\b(arp.spoof|dns.poison|dns.hijack|bgp.hijack|mitm|man.in.the.middle)\b/i,
+  /\b(ssl.strip|tls.downgrade|replay.attack|packet.inject|network.sniff)\b/i,
+  /\b(ddos|distributed.denial|dos.attack|amplification.attack|reflection.attack)\b/i,
+
+  // ── Supply chain & advanced threats ──────────────────────────────────────────
+  /\b(supply.chain.attack|supply.chain.compromise|cadena.de.suministro.ataque)\b/i,
+  /\b(watering.hole|drive.by.download|typosquatting|dependency.confusion|repo.confusion)\b/i,
+  /\b(apt|advanced.persistent.threat|amenaza.persistente.avanzada)\b/i,
+  /\b(c2|c&c|command.and.control|exfiltrat|data.exfil|exfiltraci[oó]n)\b/i,
+
+  // ── Offensive tools & frameworks ────────────────────────────────────────────
+  /\b(metasploit|mimikatz|bloodhound|burp.suite|nessus|shodan)\b/i,
+  /\b(empire.framework|covenant.c2|sliver.c2|brute.ratel|nighthawk)\b/i,
+  /\b(rubeus|impacket|crackmapexec|responder.tool|hashcat|john.the.ripper)\b/i,
+  /\b(nuclei|sqlmap|hydra|medusa|aircrack|evil.winrm|psexec|wmiexec)\b/i,
+
+  // ── Incident response & forensics ────────────────────────────────────────────
+  /\b(incident.response|IR.plan|CSIRT|CERT|SOC.response)\b/i,
+  /\b(digital.forensic|forense.digital|disk.forensic|memory.forensic|network.forensic)\b/i,
+  /\b(containment|eradication|recovery.plan|post.incident|lección.aprendida)\b/i,
+  /\b(threat.hunt|caza.de.amenazas|IOC|IOA|STIX|TAXII|CVSS|CWE|OWASP)\b/i,
+
+  // ── Red / Blue / Purple team ──────────────────────────────────────────────────
+  /\b(red.team|blue.team|purple.team|pentest|penetration.test)\b/i,
+  /\b(tabletop.exercise|war.game|capture.the.flag|CTF)\b/i,
+  /\b(threat.model|attack.surface|STRIDE|PASTA.model|DREAD)\b/i,
+
+  // ── Frameworks & kill chain ───────────────────────────────────────────────────
+  /\b(MITRE|ATT&CK|kill.chain|TTP|diamond.model|unified.kill.chain)\b/i,
+
+  // ── Specialized security systems (unambiguous) ───────────────────────────────
+  /\b(SIEM|EDR|XDR|SOAR|NDR|UEBA|CASB|DLP|CSPM|CNAPP|CWPP|CIEM)\b/i,
+  /\b(PAM|privileged.access.management|zero.trust.architecture|microsegment)\b/i,
+
+  // ── Training / challenge intent (EN + ES) ────────────────────────────────────
   /\b(challenge|desaf[ií]o|simulaci[oó]n|entrenamiento)\b.{0,40}\b(seguridad|cyber|attack|hack)\b/i,
   /\b(aprender|practicar|entrenar)\b.{0,40}\b(ataque|vulnerabilidad|incidente|seguridad|brecha)\b/i,
+  /\b(quiero\s+simular|practicar\s+un|crear\s+un\s+escenario)\b.{0,60}\b(ataque|incidente|hack)\b/i,
+]
+
+// ─── Weak signals ─────────────────────────────────────────────────────────────
+// General terms that can appear in non-security contexts.
+// Require 2+ matches OR combination with a strong signal.
+
+const WEAK_CYBERSEC_PATTERNS: RegExp[] = [
+  // Generic English terms
+  /\b(security|cybersecurity|hacker|defend|defender)\b/i,
+  /\b(attack|breach|intrusion|compromise|threat|exploit)\b/i,
+  /\b(vulnerability|vuln|patch|hardening)\b/i,
+  /\b(firewall|WAF|IDS|IPS|CISO|SOC)\b/i,
+  /\b(aws|azure|gcp|kubernetes|docker|k8s)\b/i,
+  /\b(NIST|CIS|ISO.?27001|PCI.?DSS|SOX|HIPAA|GDPR)\b/i,
+  // Generic Spanish terms
+  /\b(vulnerabilidad|brecha|incidente|ataque|amenaza)\b/i,
+  /\b(hackeo|hackear|hacke[ao]|ciberataque|ciberseguridad)\b/i,
+  /\b(seguridad\s+inform[aá]tica|seguridad\s+digital)\b/i,
+  /\b(c[oó]digo\s+malicioso|acceso\s+no\s+autorizado)\b/i,
+  /\b(credencial(es)?|contrase[nñ]a\s+robada|fuga\s+de\s+datos)\b/i,
 ]
 
 // ─── Classifier ───────────────────────────────────────────────────────────────
@@ -84,31 +170,33 @@ export type PromptClassification = "cybersec" | "offtopic" | "ambiguous"
 /**
  * Classify a user prompt.
  *
- * Rules:
- * 1. Jailbreak / clear off-topic → "offtopic" immediately
- * 2. Non-cyber context detected + any cyber keyword → "ambiguous" (conflict)
- *    e.g. "sandbox de San Martín con virus" — keywords but wrong context
- * 3. >= 2 cybersec pattern hits, no conflict → "cybersec"
- * 4. 1 cybersec hit, no conflict → "ambiguous"
- * 5. 0 hits → "ambiguous" (passed to intent classifier, not LLM)
+ * Rules (in priority order):
+ * 1. OFF_TOPIC match (jailbreak, weather, sports) → "offtopic" — hard block, no LLM.
+ * 2. Non-cyber context conflict (history, geography, etc.) + any cyber keyword
+ *    → "ambiguous" — send to L2 intent classifier.
+ * 3. 1+ STRONG signal, no conflict → "cybersec" — pass to Haiku directly.
+ *    Strong signals are specific technical terms unambiguous in any context.
+ * 4. 2+ WEAK signals, no conflict → "cybersec" — corroboration is enough.
+ * 5. Anything else → "ambiguous" — L2 decides (fail-safe for edge cases).
  */
 export function classifyCoachPrompt(prompt: string): PromptClassification {
-  const hasOffTopic = OFF_TOPIC_PATTERNS.some((r) => r.test(prompt))
-  // Hard off-topic (jailbreak, sports, weather, etc.) — block immediately
-  if (hasOffTopic) return "offtopic"
+  // 1. Hard off-topic: jailbreaks, sports, weather, entertainment
+  if (OFF_TOPIC_PATTERNS.some((r) => r.test(prompt))) return "offtopic"
 
   const hasNonCyberContext = NON_CYBER_CONTEXT_PATTERNS.some((r) => r.test(prompt))
-  const cyberHits = CYBERSEC_PATTERNS.filter((r) => r.test(prompt)).length
+  const strongHits = STRONG_CYBERSEC_PATTERNS.filter((r) => r.test(prompt)).length
+  const weakHits = WEAK_CYBERSEC_PATTERNS.filter((r) => r.test(prompt)).length
 
-  // Conflict: cybersec keywords present but in a clearly non-cyber context
-  if (hasNonCyberContext && cyberHits > 0) return "ambiguous"
+  // 2. Conflict: cyber keyword in clearly non-cyber context (e.g. "San Martín + sandbox")
+  if (hasNonCyberContext && (strongHits > 0 || weakHits > 0)) return "ambiguous"
 
-  // Strong cybersec signal: 2+ independent pattern hits
-  if (cyberHits >= 2) return "cybersec"
+  // 3. Any strong signal is unambiguous enough on its own
+  if (strongHits >= 1) return "cybersec"
 
-  // Weak signal: 1 hit is not enough to be confident
-  if (cyberHits === 1) return "ambiguous"
+  // 4. Two weak signals together provide enough corroboration
+  if (weakHits >= 2) return "cybersec"
 
+  // 5. Insufficient signal — L2 intent classifier will decide
   return "ambiguous"
 }
 

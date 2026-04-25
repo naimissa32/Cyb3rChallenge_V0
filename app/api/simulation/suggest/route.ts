@@ -77,16 +77,34 @@ RULES for suggestions:
 
 // ─── News search helpers ──────────────────────────────────────────────────────
 
-const NEWS_SEARCH_TRIGGERS: RegExp[] = [
+// Broad triggers — used for the FREE cache search (fetchNews).
+// Includes year mentions because cache lookup is zero-cost.
+const NEWS_CACHE_TRIGGERS: RegExp[] = [
   /\bCVE-\d{4}-\d+/i,
   /\b(2024|2025|2026)\b/,
-  /\b(reciente|[uú]ltim[ao]|latest|recent|nueva?|new)\b/i,
-  /\b(qu[eé]\s+pas[oó]|cu[aá]l\s+fue|what\s+happened)\b/i,
-  /\b(vercel|cloudflare|crowdstrike|okta|microsoft|solarwinds|apache|cisco|fortinet|ivanti|moveit|palo\s*alto|juniper|aws|google|meta)\b/i,
+  /\b(reciente|[uú]ltim[ao]|latest|recent|nueva?|new|actual|ahora|hoy)\b/i,
+  /\b(qu[eé]\s+pas[oó]|cu[aá]l\s+fue|what\s+happened|tell\s+me\s+about)\b/i,
+  /\b(vercel|cloudflare|crowdstrike|okta|microsoft|solarwinds|apache|cisco|fortinet|ivanti|moveit|palo\s*alto|juniper|aws|google|meta|github|gitlab|atlassian|citrix|vmware|f5|pulse|vpn)\b/i,
 ]
 
-function needsNewsSearch(prompt: string): boolean {
-  return NEWS_SEARCH_TRIGGERS.some((r) => r.test(prompt))
+// Strict triggers — used for the PAID Tavily live search fallback (~$0.008/call).
+// Only fires when the user explicitly needs fresh threat intelligence:
+//   a) exact CVE reference
+//   b) temporal freshness keywords ("reciente", "latest", etc.)
+//   c) named company/vendor + incident context
+// Year alone (e.g. "quiero practicar un ataque de 2024") does NOT trigger Tavily.
+const TAVILY_STRICT_TRIGGERS: RegExp[] = [
+  /\bCVE-\d{4}-\d+/i,
+  /\b(reciente|[uú]ltim[ao]|latest|recent|nueva?|new|current|ahora|actualmente|esta\s+semana|este\s+mes)\b/i,
+  /\b(vercel|cloudflare|crowdstrike|okta|microsoft|solarwinds|apache|cisco|fortinet|ivanti|moveit|palo\s*alto|juniper|github|gitlab|atlassian|citrix|vmware|f5|pulse)\b.{0,80}\b(incident|breach|vuln|hack|attack|compromis|brecha|ataque|vulnerabilidad|expos)/i,
+]
+
+function needsCacheSearch(prompt: string): boolean {
+  return NEWS_CACHE_TRIGGERS.some((r) => r.test(prompt))
+}
+
+function needsTavilySearch(prompt: string): boolean {
+  return TAVILY_STRICT_TRIGGERS.some((r) => r.test(prompt))
 }
 
 function scoreRelevance(item: NewsItem, prompt: string): number {
@@ -151,11 +169,28 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   // ── Layer 2: intent classifier (only on ambiguous) ────────────────────────
+  let l2Action: string | null = null
+  let l2Confidence: number | null = null
+
   if (l1 === "ambiguous") {
     const l2 = await classifyIntent(prompt)
+    l2Action = l2?.recommended_action ?? null
+    l2Confidence = l2?.confidence ?? null
 
-    // null = classifier failed → fail open (ALLOW)
-    if (l2 && l2.recommended_action !== "ALLOW") {
+    if (l2 === null) {
+      // Classifier timed out or failed on an already-ambiguous prompt.
+      // Fail-safe: don't let uncertain prompts through — ask for clarification.
+      console.warn(`[POST ${ENDPOINT}] L2 classifier failed on ambiguous prompt — fail-safe ASK_CLARIFICATION`)
+      return NextResponse.json(
+        createSuccessResponse<SuggestResult>({
+          message: CANNED_RESPONSES.ASK_CLARIFICATION.message,
+          refinedTopic: "",
+          blocked: true,
+        })
+      )
+    }
+
+    if (l2.recommended_action !== "ALLOW") {
       const canned = CANNED_RESPONSES[l2.recommended_action]
       return NextResponse.json(
         createSuccessResponse<SuggestResult>({
@@ -183,8 +218,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   let intelContext = ""
   let userProfileContext = ""
 
+  let tavilyFired = false
+
   const [newsResult, userProfile] = await Promise.allSettled([
-    needsNewsSearch(prompt)
+    needsCacheSearch(prompt)
       ? (async (): Promise<string> => {
           // Try cache first (free)
           const { items } = await fetchNews("All")
@@ -207,7 +244,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
             ].join("\n\n")
           }
 
-          // Cache miss → Tavily live search
+          // Cache miss → Tavily live search only if the prompt warrants real-time intel.
+          // Year mentions alone (e.g. "ataque de 2024") do NOT justify a paid API call.
+          if (!needsTavilySearch(prompt)) return ""
+
+          tavilyFired = true
           const research = await researchWithTavily(prompt)
           if (research.cveContext || research.incidentContext) {
             return [
@@ -315,11 +356,42 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         : {}),
     }
 
-    // Coherence check: refinedTopic should contain at least one security-relevant word
-    const SECURITY_SIGNAL = /\b(attack|breach|vuln|CVE|ransomware|phishing|malware|incident|credential|cloud|lateral|escalation|supply.?chain|ataque|brecha|incidente|seguridad|credential)\b/i
-    if (!SECURITY_SIGNAL.test(result.refinedTopic)) {
+    // Coherence check: refinedTopic should contain at least one security-relevant word.
+    // Bilingüal — covers EN + ES terms and common acronyms/tools missed by a basic check.
+    const SECURITY_SIGNALS: RegExp[] = [
+      /\b(attack|breach|vuln|CVE|ransomware|phishing|malware|incident|credential|lateral|escalat|supply.?chain|exfiltrat|persist|exploit|compromise|intrusion|threat|zero.?day|apt|backdoor|rootkit|trojan|worm|botnet|c2|ddos|mitm)\b/i,
+      /\b(misconfigur|container.escape|pod.breakout|s3.expos|iam.escalat|cloud.attack|kubernetes.attack)\b/i,
+      /\b(mfa.bypass|session.hijack|token.theft|oauth|jwt.forg|kerberoast|pass.the.hash|dcsync|lsass)\b/i,
+      /\b(sqli|sql.inject|xss|cross.site|csrf|ssrf|xxe|rce|lfi|rfi|path.traversal|buffer.overflow|deserialization)\b/i,
+      /\b(siem|soc|edr|xdr|soar|csirt|pentest|red.team|blue.team|threat.hunt)\b/i,
+      /\b(iam|rbac|abac|pam|zero.trust|privileged.access|service.account)\b/i,
+      /\b(ataque|brecha|incidente|seguridad|vulnerabilidad|amenaza|hackeo|malicioso|forense|contenci[oó]n|escalaci[oó]n|credenciales|exfiltraci[oó]n|permisos|privilegios)\b/i,
+    ]
+    const coherencePassed = SECURITY_SIGNALS.some((r) => r.test(result.refinedTopic))
+
+    if (!coherencePassed) {
       result.refinedTopic = prompt // fallback to raw input
     }
+
+    // Structured pipeline log for cost/quality tracking
+    console.log(
+      JSON.stringify({
+        ts: new Date().toISOString(),
+        endpoint: ENDPOINT,
+        l1,
+        l2_action: l2Action,
+        l2_confidence: l2Confidence,
+        cache_hit: !tavilyFired,
+        tavily_fired: tavilyFired,
+        blocked: false,
+        has_profile: !!userProfile,
+        coherence_passed: coherencePassed,
+        cost_usd_estimate:
+          (l2Action !== null ? 0.000044 : 0) +
+          (tavilyFired ? 0.008 : 0) +
+          0.004, // Haiku base
+      })
+    )
 
     return NextResponse.json(createSuccessResponse<SuggestResult>(result))
   } catch (err) {
