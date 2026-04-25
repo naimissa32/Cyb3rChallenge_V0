@@ -26,6 +26,17 @@ feat/chat                  # wrong prefix (feat vs feature)
 feature/ChallengeCreator   # wrong case
 ```
 
+## Commit Authorization (MANDATORY)
+
+**NEVER create a git commit without explicit user permission.**
+
+Before running `git commit`:
+1. Show the proposed commit message (type, scope, subject, body)
+2. Ask: "¿Puedo hacer el commit?"
+3. Wait for confirmation before executing
+
+This applies even when the user says "/commit" — present the message first, commit after approval.
+
 ## Commit Messages (Conventional Commits)
 
 ```

@@ -63,7 +63,12 @@ You are a cybersecurity challenge designer. Given a specific scenario descriptio
 OUTPUT FORMAT:
 {"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard"}
 
-RULES for message:
+SCOPE ENFORCEMENT:
+Your domain is cybersecurity exclusively: incident response, attack techniques, CVEs, malware, cloud security, identity and access, web vulnerabilities, threat detection, forensics, compliance breaches, and red/blue team exercises.
+If the input is clearly NOT cybersecurity (weather, sports, cooking, travel, entertainment, general programming without a security angle, relationship advice), respond with this exact JSON and nothing else:
+{"message":"Solo puedo ayudarte a diseñar challenges de ciberseguridad. Describí un tipo de ataque, técnica, incidente, o herramienta de seguridad que querés practicar.","refinedTopic":"incident response training","suggestedRole":"soc-analyst","suggestedDifficulty":"medium"}
+
+RULES for message (cybersecurity inputs only):
 - 2-3 sentences in Latin American Spanish
 - Briefly confirm what they'll practice (attack techniques + response skills)
 - Be direct. No "¡Excelente elección!" or filler openings.
@@ -213,47 +218,45 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const guided = await classifyAndGuide(prompt, profileData)
 
     if (guided === null) {
-      // Classifier failed (timeout / API error) — soft redirect rather than blocking
-      return NextResponse.json(
-        createSuccessResponse<SuggestResult>({
-          message:
-            "No pude procesar tu solicitud en este momento. Intentá describir el tipo de ataque o incidente que querés practicar.",
-          refinedTopic: "",
-          blocked: true,
-        })
-      )
+      // Classifier unavailable (no API key, timeout, or parse error).
+      // Fail-open: pass the original prompt to Haiku rather than blocking the user.
+      // Haiku's system prompt handles scope enforcement as a second layer.
+      classifierAction = "GENERATE"
+      console.warn(`[POST ${ENDPOINT}] Classifier unavailable — proceeding with raw prompt`)
     }
 
-    classifierAction = guided.action
-    classifierMessage = guided.message
+    if (guided !== null) {
+      classifierAction = guided.action
+      classifierMessage = guided.message
 
-    if (guided.action === "CLARIFY") {
-      // Return the guiding question — no Haiku call needed
-      console.log(JSON.stringify({ ts: new Date().toISOString(), endpoint: ENDPOINT, action: "CLARIFY", has_profile: profileData !== null }))
-      return NextResponse.json(
-        createSuccessResponse<SuggestResult>({
-          message: guided.message,
-          refinedTopic: "",
-          clarifying: true,
-        })
-      )
-    }
+      if (guided.action === "CLARIFY") {
+        // Return the guiding question — no Haiku call needed
+        console.log(JSON.stringify({ ts: new Date().toISOString(), endpoint: ENDPOINT, action: "CLARIFY", has_profile: profileData !== null }))
+        return NextResponse.json(
+          createSuccessResponse<SuggestResult>({
+            message: guided.message,
+            refinedTopic: "",
+            clarifying: true,
+          })
+        )
+      }
 
-    if (guided.action === "REDIRECT") {
-      // Off-topic — propose a profile-based topic, no Haiku call
-      console.log(JSON.stringify({ ts: new Date().toISOString(), endpoint: ENDPOINT, action: "REDIRECT", has_profile: profileData !== null }))
-      return NextResponse.json(
-        createSuccessResponse<SuggestResult>({
-          message: guided.message,
-          refinedTopic: "",
-          blocked: true,
-        })
-      )
-    }
+      if (guided.action === "REDIRECT") {
+        // Off-topic — propose a profile-based topic, no Haiku call
+        console.log(JSON.stringify({ ts: new Date().toISOString(), endpoint: ENDPOINT, action: "REDIRECT", has_profile: profileData !== null }))
+        return NextResponse.json(
+          createSuccessResponse<SuggestResult>({
+            message: guided.message,
+            refinedTopic: "",
+            blocked: true,
+          })
+        )
+      }
 
-    // GENERATE: use the enriched prompt for Haiku instead of raw user input
-    if (guided.enriched_prompt) {
-      enrichedPrompt = guided.enriched_prompt
+      // GENERATE: use the enriched prompt for Haiku instead of raw user input
+      if (guided.enriched_prompt) {
+        enrichedPrompt = guided.enriched_prompt
+      }
     }
   }
 

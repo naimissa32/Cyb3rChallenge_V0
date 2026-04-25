@@ -153,7 +153,7 @@ export async function classifyAndGuide(
     const validActions: ClassifierAction[] = ["CLARIFY", "GENERATE", "REDIRECT"]
     if (!validActions.includes(parsed.action)) return null
     if (typeof parsed.message !== "string" || parsed.message.length === 0) return null
-    if (parsed.action === "GENERATE" && !parsed.enriched_prompt) return null
+    // enriched_prompt is optional on GENERATE — caller falls back to raw prompt if absent
 
     return parsed
   } catch {

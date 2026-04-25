@@ -100,6 +100,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
   const [applied, setApplied] = useState(false)
   const hasAutoCalledRef = useRef(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const chatInputRef = useRef<HTMLInputElement>(null)
 
   // Auto-call suggest when initialPrompt becomes available
   useEffect(() => {
@@ -112,6 +113,13 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [aiMessage, loading])
+
+  // Auto-focus input when AI asks a clarifying question
+  useEffect(() => {
+    if (lastResult?.clarifying && !loading) {
+      chatInputRef.current?.focus()
+    }
+  }, [lastResult?.clarifying, loading])
 
   async function callSuggest(prompt: string): Promise<void> {
     setLoading(true)
@@ -134,8 +142,8 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
       setLastResult(result)
       setAiMessage({ role: "assistant", content: result.message, blocked: result.blocked })
 
-      // Auto-apply if suggestion is valid — reduces friction
-      if (!result.blocked && result.refinedTopic) {
+      // Auto-apply if suggestion is valid and AI is not asking a question — reduces friction
+      if (!result.blocked && !result.clarifying && result.refinedTopic) {
         onApplyResult(
           result.refinedTopic,
           result.suggestedRole,
@@ -227,8 +235,8 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
         </div>
       )}
 
-      {/* Suggested topic card — only when not blocked */}
-      {lastResult && !lastResult.blocked && !loading && (
+      {/* Suggested topic card — only when not blocked and AI is not asking a question */}
+      {lastResult && !lastResult.blocked && !lastResult.clarifying && !loading && (
         <div className="px-4 py-3 border-t border-white/[0.04]">
           <div className="flex items-start gap-3 bg-green-500/[0.04] border border-green-500/15 rounded-sm px-3 py-2.5">
             <div className="flex-1 min-w-0">
@@ -278,13 +286,20 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
       {/* Input — always visible, sends new prompt to suggest */}
       <div className="px-4 py-2.5 border-t border-white/5 flex items-center gap-2">
         <input
+          ref={chatInputRef}
           type="text"
           value={chatInput}
           onChange={(e) => setChatInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") handleSend()
           }}
-          placeholder={hasStarted ? "Ajustá tu idea para obtener otra sugerencia..." : "Describí el challenge que querés crear..."}
+          placeholder={
+            lastResult?.clarifying
+              ? "Respondé la pregunta del coach..."
+              : hasStarted
+              ? "Ajustá tu idea para obtener otra sugerencia..."
+              : "Describí el challenge que querés crear..."
+          }
           disabled={loading}
           className={cn(
             "flex-1 bg-transparent font-mono text-xs text-white/70 placeholder:text-white/20",
