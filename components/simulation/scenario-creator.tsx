@@ -6,7 +6,7 @@ import { ChevronRight, Clock, Terminal, AlertCircle, Send } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
 import type { Scenario, ScenarioGenerationInput } from "@/types/simulation"
-import type { RefineResult } from "@/app/api/simulation/refine/route"
+import type { SuggestResult } from "@/app/api/simulation/suggest/route"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -27,6 +27,7 @@ interface TerminalLine {
 interface PromptMessage {
   role: "user" | "assistant"
   content: string
+  blocked?: boolean
 }
 
 interface NewsContext {
@@ -92,94 +93,62 @@ interface PromptAssistantProps {
 }
 
 function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: PromptAssistantProps) {
-  const [messages, setMessages] = useState<PromptMessage[]>([])
+  const [aiMessage, setAiMessage] = useState<PromptMessage | null>(null)
   const [loading, setLoading] = useState(false)
   const [chatInput, setChatInput] = useState("")
-  const [lastResult, setLastResult] = useState<RefineResult | null>(null)
+  const [lastResult, setLastResult] = useState<SuggestResult | null>(null)
   const [applied, setApplied] = useState(false)
-  // Server-side session ID — returned on first call, sent on all subsequent calls.
-  const [sessionId, setSessionId] = useState<string | null>(null)
-  // True when backend signals the user should generate the challenge now.
-  const [shouldGenerate, setShouldGenerate] = useState(false)
   const hasAutoCalledRef = useRef(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  // Auto-call refine when initialPrompt becomes available (may arrive async from sessionStorage)
+  // Auto-call suggest when initialPrompt becomes available
   useEffect(() => {
     if (hasAutoCalledRef.current || !initialPrompt) return
     hasAutoCalledRef.current = true
-    void callRefine(null, initialPrompt)
+    void callSuggest(initialPrompt)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPrompt])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [messages, loading])
+  }, [aiMessage, loading])
 
-  async function callRefine(userInput: string | null, promptOverride?: string): Promise<void> {
+  async function callSuggest(prompt: string): Promise<void> {
     setLoading(true)
+    setLastResult(null)
+    setApplied(false)
 
     try {
-      // First call: send initial prompt (+ threat feed header if applicable).
-      // Follow-up calls: send sessionId + new user message.
-      const effectivePrompt = promptOverride ?? initialPrompt ?? userInput ?? ""
-      const isFirstCall = sessionId === null
-      const isThreatFeed = isFirstCall && effectivePrompt.startsWith("[THREAT_FEED_CONTEXT]")
-
-      const requestBody = isFirstCall
-        ? { prompt: effectivePrompt }
-        : { sessionId, prompt: userInput ?? "" }
-
-      const res = await fetch("/api/simulation/refine", {
+      const res = await fetch("/api/simulation/suggest", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(isThreatFeed ? { "X-Source": "threat-feed" } : {}),
-        },
-        body: JSON.stringify(requestBody),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
       })
-      const json: { success: boolean; data?: RefineResult; error?: { message: string } } =
+
+      const json: { success: boolean; data?: SuggestResult; error?: { message: string } } =
         await res.json()
 
-      if (!json.success || !json.data) throw new Error(json.error?.message ?? "Refine failed")
+      if (!json.success || !json.data) throw new Error(json.error?.message ?? "Suggest failed")
 
       const result = json.data
-
-      // Persist session ID from first response.
-      if (result.sessionId && !sessionId) {
-        setSessionId(result.sessionId)
-      }
-
-      // Signal to show generate CTA when backend hints it's time.
-      if (result.shouldGenerate) {
-        setShouldGenerate(true)
-      }
-
       setLastResult(result)
-      setApplied(false)
+      setAiMessage({ role: "assistant", content: result.message, blocked: result.blocked })
 
-      if (userInput) {
-        setMessages((prev) => [
-          ...prev,
-          { role: "user", content: userInput },
-          { role: "assistant", content: result.message },
-        ])
-      } else {
-        setMessages((prev) => [...prev, { role: "assistant", content: result.message }])
-      }
-
-      // Set the raw user input as the topic immediately
-      if (userInput && !initialPrompt) {
-        onTopicChange(userInput)
+      // Auto-apply if suggestion is valid — reduces friction
+      if (!result.blocked && result.refinedTopic) {
+        onApplyResult(
+          result.refinedTopic,
+          result.suggestedRole,
+          result.suggestedSector,
+          result.suggestedDifficulty
+        )
+        setApplied(true)
       }
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: "No pude analizar tu idea. Escribí tu prompt y generá directamente.",
-        },
-      ])
+      setAiMessage({
+        role: "assistant",
+        content: "No pude analizar tu idea. Describí el tipo de amenaza o escenario que querés practicar.",
+      })
     } finally {
       setLoading(false)
     }
@@ -189,17 +158,12 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
     if (!chatInput.trim() || loading) return
     const input = chatInput.trim()
     setChatInput("")
-
-    // If no messages yet, this is the user's initial prompt
-    if (messages.length === 0) {
-      onTopicChange(input)
-    }
-
-    void callRefine(input)
+    onTopicChange(input)
+    void callSuggest(input)
   }
 
   function handleApply(): void {
-    if (!lastResult) return
+    if (!lastResult || lastResult.blocked) return
     onApplyResult(
       lastResult.refinedTopic,
       lastResult.suggestedRole,
@@ -209,7 +173,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
     setApplied(true)
   }
 
-  const hasStarted = messages.length > 0 || initialPrompt
+  const hasStarted = !!aiMessage || !!initialPrompt
 
   return (
     <div className="bg-[#0d0d0f] border border-green-500/15 rounded-sm">
@@ -224,7 +188,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
         </span>
       </div>
 
-      {/* Initial prompt display (only when coming from home/threat feed) */}
+      {/* Initial prompt display */}
       {initialPrompt && (
         <div className="px-4 py-2.5 border-b border-white/[0.04]">
           <p className="font-mono text-[9px] text-zinc-600 tracking-widest uppercase mb-1">
@@ -238,24 +202,16 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
         </div>
       )}
 
-      {/* Messages */}
+      {/* AI message */}
       {hasStarted && (
-        <div className="px-4 py-3 max-h-[360px] overflow-y-auto flex flex-col gap-3 min-h-[50px]">
-          {messages.map((msg, i) =>
-            msg.role === "assistant" ? (
-              <div key={i} className="flex items-start gap-2.5">
-                <div className="w-5 h-5 rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <span className="font-mono text-[8px] font-bold text-green-400">AI</span>
-                </div>
-                <p className="font-sans text-xs text-zinc-300 leading-relaxed">{msg.content}</p>
+        <div className="px-4 py-3 flex flex-col gap-3 min-h-[50px]">
+          {aiMessage && (
+            <div className="flex items-start gap-2.5">
+              <div className="w-5 h-5 rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <span className="font-mono text-[8px] font-bold text-green-400">AI</span>
               </div>
-            ) : (
-              <div key={i} className="flex justify-end">
-                <p className="font-sans text-xs text-zinc-400 bg-white/[0.04] border border-white/5 rounded-sm px-2.5 py-1.5 max-w-[85%] leading-relaxed">
-                  {msg.content}
-                </p>
-              </div>
-            )
+              <p className="font-sans text-xs text-zinc-300 leading-relaxed">{aiMessage.content}</p>
+            </div>
           )}
 
           {loading && (
@@ -271,8 +227,8 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
         </div>
       )}
 
-      {/* Suggested topic card */}
-      {lastResult && !loading && (
+      {/* Suggested topic card — only when not blocked */}
+      {lastResult && !lastResult.blocked && !loading && (
         <div className="px-4 py-3 border-t border-white/[0.04]">
           <div className="flex items-start gap-3 bg-green-500/[0.04] border border-green-500/15 rounded-sm px-3 py-2.5">
             <div className="flex-1 min-w-0">
@@ -319,17 +275,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
         </div>
       )}
 
-      {/* Generate CTA — shown when backend hints the user has refined enough */}
-      {shouldGenerate && (
-        <div className="px-4 py-2 border-t border-green-500/20 bg-green-500/[0.04] flex items-center gap-2">
-          <span className="w-1 h-1 rounded-full bg-green-500 flex-shrink-0" />
-          <p className="font-mono text-[10px] text-green-400/80 flex-1">
-            Ya tenés suficiente contexto — podés generar el challenge.
-          </p>
-        </div>
-      )}
-
-      {/* Input */}
+      {/* Input — always visible, sends new prompt to suggest */}
       <div className="px-4 py-2.5 border-t border-white/5 flex items-center gap-2">
         <input
           type="text"
@@ -338,7 +284,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange }: Prompt
           onKeyDown={(e) => {
             if (e.key === "Enter") handleSend()
           }}
-          placeholder={hasStarted ? "Ajustá tu idea o respondele al asistente..." : "Describí el challenge que querés crear..."}
+          placeholder={hasStarted ? "Ajustá tu idea para obtener otra sugerencia..." : "Describí el challenge que querés crear..."}
           disabled={loading}
           className={cn(
             "flex-1 bg-transparent font-mono text-xs text-white/70 placeholder:text-white/20",
@@ -633,7 +579,7 @@ export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorP
           <div className="pt-1 space-y-3">
             <button
               type="submit"
-              disabled={form.topic.trim().length < 3 || creatorState === "generating"}
+              disabled={form.topic.trim().length < 3}
               className={cn(
                 "w-full font-mono text-xs font-bold tracking-widest uppercase",
                 "bg-green-500/10 hover:bg-green-500/20 border border-green-500/30 hover:border-green-500/60",
