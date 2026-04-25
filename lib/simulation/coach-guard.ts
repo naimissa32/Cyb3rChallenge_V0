@@ -68,7 +68,8 @@ const STRONG_CYBERSEC_PATTERNS: RegExp[] = [
   /\b(cryptolocker|lockbit|conti|blackcat|alphv|ryuk|emotet|trickbot|qakbot|cobalt\s*strike)\b/i,
 
   // ── Vulnerability classes & exploit techniques ───────────────────────────────
-  /\bCVE-\d{4}-\d+/i,
+  /\bCVE-\d{4}-\d+/i,            // CVE-XXXX-NNNNN exact
+  /\bCVEs?\b/i,                  // "CVE" or "CVEs" alone — unambiguous acronym
   /\b(sql.?inject|sqli|xss|cross.site.scripting|csrf|cross.site.request.forgery)\b/i,
   /\b(ssrf|server.side.request.forgery|xxe|xml.external.entity|ssti|server.side.template)\b/i,
   /\b(rce|remote.code.execut|lfi|local.file.inclus|rfi|remote.file.inclus|path.traversal|directory.traversal)\b/i,
@@ -139,8 +140,8 @@ const STRONG_CYBERSEC_PATTERNS: RegExp[] = [
 
   // ── Training / challenge intent (EN + ES) ────────────────────────────────────
   /\b(challenge|desaf[ií]o|simulaci[oó]n|entrenamiento)\b.{0,40}\b(seguridad|cyber|attack|hack)\b/i,
-  /\b(aprender|practicar|entrenar)\b.{0,40}\b(ataque|vulnerabilidad|incidente|seguridad|brecha)\b/i,
-  /\b(quiero\s+simular|practicar\s+un|crear\s+un\s+escenario)\b.{0,60}\b(ataque|incidente|hack)\b/i,
+  /\b(aprender|practicar|entrenar)\b.{0,60}\b(ataque(s)?|vulnerabilidad(es)?|incidente(s)?|seguridad|brecha(s)?|CVEs?|exploit)\b/i,
+  /\b(quiero\s+simular|practicar\s+(un|las?|los?)|crear\s+un\s+escenario)\b.{0,60}\b(ataque|incidente|hack|vulnerabilidad(es)?|CVEs?)\b/i,
 ]
 
 // ─── Weak signals ─────────────────────────────────────────────────────────────
@@ -153,10 +154,10 @@ const WEAK_CYBERSEC_PATTERNS: RegExp[] = [
   /\b(attack|breach|intrusion|compromise|threat|exploit)\b/i,
   /\b(vulnerability|vuln|patch|hardening)\b/i,
   /\b(firewall|WAF|IDS|IPS|CISO|SOC)\b/i,
-  /\b(aws|azure|gcp|kubernetes|docker|k8s)\b/i,
+  /\b(aws|azure|gcp|kubernetes|docker|k8s|alibaba.?cloud|aliyun|oracle.?cloud|ibm.?cloud|digitalocean|linode|ovh|huawei.?cloud)\b/i,
   /\b(NIST|CIS|ISO.?27001|PCI.?DSS|SOX|HIPAA|GDPR)\b/i,
-  // Generic Spanish terms
-  /\b(vulnerabilidad|brecha|incidente|ataque|amenaza)\b/i,
+  // Generic Spanish terms — plurals included explicitly
+  /\b(vulnerabilidad(es)?|brecha(s)?|incidente(s)?|ataque(s)?|amenaza(s)?)\b/i,
   /\b(hackeo|hackear|hacke[ao]|ciberataque|ciberseguridad)\b/i,
   /\b(seguridad\s+inform[aá]tica|seguridad\s+digital)\b/i,
   /\b(c[oó]digo\s+malicioso|acceso\s+no\s+autorizado)\b/i,

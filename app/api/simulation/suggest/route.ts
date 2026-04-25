@@ -94,7 +94,7 @@ const NEWS_CACHE_TRIGGERS: RegExp[] = [
   /\b(2024|2025|2026)\b/,
   /\b(reciente|[uú]ltim[ao]|latest|recent|nueva?|new|actual|ahora|hoy)\b/i,
   /\b(qu[eé]\s+pas[oó]|cu[aá]l\s+fue|what\s+happened|tell\s+me\s+about)\b/i,
-  /\b(vercel|cloudflare|crowdstrike|okta|microsoft|solarwinds|apache|cisco|fortinet|ivanti|moveit|palo\s*alto|juniper|aws|google|meta|github|gitlab|atlassian|citrix|vmware|f5|pulse|vpn)\b/i,
+  /\b(vercel|cloudflare|crowdstrike|okta|microsoft|solarwinds|apache|cisco|fortinet|ivanti|moveit|palo\s*alto|juniper|aws|google|meta|github|gitlab|atlassian|citrix|vmware|f5|pulse|vpn|alibaba|aliyun|oracle|ibm|digitalocean|huawei|sap|salesforce|servicenow|snowflake|datadog|splunk)\b/i,
 ]
 
 // Strict triggers — used for the PAID Tavily live search fallback (~$0.008/call).
