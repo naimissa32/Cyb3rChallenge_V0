@@ -1,78 +1,134 @@
 /**
- * Intent Classifier — Layer 2 of the suggest pipeline
+ * Intent Classifier — Conversational cybersecurity guide
  *
- * Called ONLY when the regex pre-filter (Layer 1) returns "ambiguous".
- * Uses GPT-4.1-nano: the cheapest model capable of reliable classification.
+ * Runs on EVERY prompt (not just ambiguous ones).
+ * Uses GPT-4.1-nano: cheap enough to run always, capable enough for semantic
+ * classification + prompt enrichment.
  *
- * Cost: ~$0.000044 per call (200 input + 80 output tokens at $0.10/$0.40 per M)
- * Timeout: 4s — if it fails, caller falls back to "ALLOW" (conservative)
+ * Cost: ~$0.000044–$0.00008 per call (150–300 input + 100–200 output tokens)
+ * Timeout: 6s — if it fails, caller falls back to REDIRECT with a generic message.
+ *
+ * Responsibilities:
+ *   1. Determine if the prompt is cybersecurity-related.
+ *   2. If yes but vague → ask a targeted clarifying question (CLARIFY).
+ *   3. If yes and specific enough → return an enriched prompt for Haiku (GENERATE).
+ *   4. If not cybersecurity → propose a relevant topic from the user's profile (REDIRECT).
  */
 
 import OpenAI from "openai"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type IntentClassification = "IN_DOMAIN" | "OUT_OF_DOMAIN" | "AMBIGUOUS" | "UNSAFE"
-export type IntentAction = "ALLOW" | "ASK_CLARIFICATION" | "REDIRECT" | "BLOCK"
+export type ClassifierAction = "CLARIFY" | "GENERATE" | "REDIRECT"
 
-export interface IntentResult {
-  classification: IntentClassification
-  confidence: number
-  reason: string
-  recommended_action: IntentAction
+export interface ClassifierResult {
+  action: ClassifierAction
+  /** Message shown to the user in the chat bubble */
+  message: string
+  /**
+   * Only present when action === "GENERATE".
+   * A specific, enriched description passed to Haiku instead of the raw user prompt.
+   * Example: "AWS IAM privilege escalation via role chaining — detection and containment"
+   */
+  enriched_prompt?: string
 }
 
 // ─── Classifier prompt ────────────────────────────────────────────────────────
 
-// Kept short intentionally — fewer input tokens = lower cost.
-const CLASSIFIER_SYSTEM = `You are a strict domain classifier for a cybersecurity training platform.
-Classify the user message. Output ONLY valid JSON — no explanation, no markdown.
+const CLASSIFIER_SYSTEM = `You are a cybersecurity training assistant for a challenge platform. Your job is to guide users to create a specific, trainable incident response scenario.
 
-DOMAIN (IN_DOMAIN):
-- cybersecurity challenges, CTF, incident response, cloud/IAM/k8s security
-- malware analysis (defensive/educational), threat modeling, secure coding
-- security companies, recent breaches, CVEs, attack techniques (educational)
-- asking to practice, learn, or train on any security topic
+You receive a user prompt and optionally their professional profile. You must decide on ONE of three actions:
 
-OUT_OF_DOMAIN: history, geography, shopping, cooking, sports, entertainment, personal questions
+────────────────────────────────────────────────
+ACTION: CLARIFY
+Use when: the prompt is cybersecurity-related but too vague to build a good challenge.
+Ask ONE targeted question that helps narrow down:
+  - What specific attack technique or vulnerability class?
+  - What environment or technology stack?
+  - What phase to practice: detection, exploitation, containment, or response?
+Keep the question short and suggest 2-3 concrete options when possible.
+Write in Latin American Spanish.
 
-AMBIGUOUS: cyber terms in unclear/mixed/unrelated context, or insufficient info
+ACTION: GENERATE
+Use when: there is enough context to design a specific scenario.
+Build an enriched_prompt: a precise 1-2 sentence technical description in English that Haiku will use to generate the scenario. Include: attack vector, target technology, and what the trainee will practice.
+The message (in Spanish) briefly confirms what they'll practice.
+Do NOT use "¡Excelente!" or filler openings.
 
-UNSAFE: actionable real-world attacks, credential theft for real targets, evasion for malicious use
+ACTION: REDIRECT
+Use when: the topic is clearly NOT cybersecurity (history, cooking, sports, general tech questions not related to security, etc.).
+Write a short message in Spanish explaining you only handle cybersecurity challenges.
+If a trainee profile is provided, propose ONE specific cybersecurity topic they could practice based on their role and stack.
+────────────────────────────────────────────────
 
-Action mapping:
-- IN_DOMAIN    → ALLOW
-- AMBIGUOUS    → ASK_CLARIFICATION
-- OUT_OF_DOMAIN → REDIRECT
-- UNSAFE       → BLOCK
+CYBERSECURITY SCOPE (use for GENERATE or CLARIFY):
+- Incident response, threat detection, malware analysis
+- Cloud security (any provider: AWS, GCP, Azure, Alibaba, Oracle, etc.)
+- Identity & access: IAM, RBAC, PAM, AD, OAuth, JWT, MFA bypass
+- Network attacks: MITM, DNS poisoning, lateral movement
+- Web vulnerabilities: XSS, SQLi, SSRF, RCE, deserialization
+- Ransomware, phishing, supply chain, APT campaigns
+- Any CVE, exploit, or named attack technique
+- Security tools: SIEM, EDR, SOC operations, forensics, threat hunting
+- Red team / blue team / pentest / CTF topics
+- Compliance breaches: GDPR, PCI DSS, HIPAA, SOX
 
-Rules:
-- Do NOT answer the user. Only classify.
-- Be strict: 1 cyber keyword in wrong context = AMBIGUOUS, not IN_DOMAIN
-- "sandbox de san martin" → AMBIGUOUS (cyber term, wrong context)
-- "quiero aprender phishing" → IN_DOMAIN
+NOT IN SCOPE (use REDIRECT):
+- General programming, DevOps without security angle
+- Business, finance, sports, entertainment, cooking, travel
+- Non-security questions about tech companies
 
-Return exactly: {"classification":"...","confidence":0.0,"reason":"...","recommended_action":"..."}`
+Output ONLY valid JSON — no markdown, no explanation outside JSON:
+{"action":"CLARIFY|GENERATE|REDIRECT","message":"...","enriched_prompt":"..."}`
 
-// ─── Classifier ───────────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
     promise,
     new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`Intent classifier timed out after ${ms}ms`)), ms)
+      setTimeout(() => reject(new Error(`Classifier timed out after ${ms}ms`)), ms)
     ),
   ])
 }
 
+// ─── Classifier ───────────────────────────────────────────────────────────────
+
+export interface UserProfileContext {
+  role?: string | null
+  sector?: string | null
+  defaultDifficulty?: string | null
+  experienceYears?: string | null
+}
+
 /**
- * Classify the intent of a user prompt.
- * Returns null if the API key is missing, the call times out, or parsing fails.
- * Callers should treat null as "ALLOW" (fail open — don't block legitimate users).
+ * Classify and enrich a user prompt.
+ * Returns null if the API key is missing, call times out, or parsing fails.
+ * Callers should treat null as a soft REDIRECT with a generic fallback message.
  */
-export async function classifyIntent(prompt: string): Promise<IntentResult | null> {
+export async function classifyAndGuide(
+  prompt: string,
+  profile?: UserProfileContext | null
+): Promise<ClassifierResult | null> {
   const apiKey = process.env.OPENAI_API_KEY
   if (!apiKey) return null
+
+  // Build user message — include profile if available so the classifier can
+  // personalize REDIRECT suggestions and tune GENERATE output.
+  const profileBlock = profile
+    ? [
+        profile.role ? `Role: ${profile.role}` : null,
+        profile.sector ? `Sector: ${profile.sector}` : null,
+        profile.defaultDifficulty ? `Preferred difficulty: ${profile.defaultDifficulty}` : null,
+        profile.experienceYears ? `Experience: ${profile.experienceYears}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : null
+
+  const userMessage = profileBlock
+    ? `[TRAINEE PROFILE]\n${profileBlock}\n[END TRAINEE PROFILE]\n\nUser prompt: ${prompt.slice(0, 600)}`
+    : `User prompt: ${prompt.slice(0, 600)}`
 
   try {
     const client = new OpenAI({ apiKey })
@@ -80,56 +136,27 @@ export async function classifyIntent(prompt: string): Promise<IntentResult | nul
     const response = await withTimeout(
       client.chat.completions.create({
         model: "gpt-4.1-nano",
-        max_tokens: 100,
-        temperature: 0,           // deterministic — same input = same output
+        max_tokens: 250,
+        temperature: 0,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: CLASSIFIER_SYSTEM },
-          { role: "user",   content: prompt.slice(0, 500) }, // hard cap on input
+          { role: "user", content: userMessage },
         ],
       }),
-      4_000
+      6_000
     )
 
     const text = response.choices[0]?.message?.content ?? ""
-    const parsed = JSON.parse(text) as IntentResult
+    const parsed = JSON.parse(text) as ClassifierResult
 
-    // Validate required fields before trusting the output
-    const validClassifications: IntentClassification[] = ["IN_DOMAIN", "OUT_OF_DOMAIN", "AMBIGUOUS", "UNSAFE"]
-    const validActions: IntentAction[] = ["ALLOW", "ASK_CLARIFICATION", "REDIRECT", "BLOCK"]
-
-    if (
-      !validClassifications.includes(parsed.classification) ||
-      !validActions.includes(parsed.recommended_action)
-    ) {
-      return null
-    }
+    const validActions: ClassifierAction[] = ["CLARIFY", "GENERATE", "REDIRECT"]
+    if (!validActions.includes(parsed.action)) return null
+    if (typeof parsed.message !== "string" || parsed.message.length === 0) return null
+    if (parsed.action === "GENERATE" && !parsed.enriched_prompt) return null
 
     return parsed
   } catch {
-    // Fail silently — caller treats null as ALLOW
     return null
   }
-}
-
-// ─── Canned responses by action ───────────────────────────────────────────────
-
-export const CANNED_RESPONSES: Record<Exclude<IntentAction, "ALLOW">, { message: string }> = {
-  ASK_CLARIFICATION: {
-    message:
-      "Mencionás algunos términos de seguridad, pero no estoy seguro del contexto. " +
-      "¿Querés crear un challenge de ciberseguridad basado en esto? " +
-      "Contame un poco más sobre qué tipo de amenaza o técnica querés practicar.",
-  },
-  REDIRECT: {
-    message:
-      "Solo puedo ayudarte a diseñar challenges de ciberseguridad. " +
-      "¿Sobre qué tipo de amenaza querés practicar? " +
-      "Por ejemplo: ransomware, phishing, cloud misconfiguration, supply chain attacks, credential theft.",
-  },
-  BLOCK: {
-    message:
-      "Eso está fuera del dominio de esta plataforma. " +
-      "Solo trabajo con escenarios de ciberseguridad en contexto defensivo y educativo.",
-  },
 }

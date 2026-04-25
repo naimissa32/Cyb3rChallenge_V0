@@ -22,7 +22,7 @@ import { ApiErrorCode, createErrorResponse, createSuccessResponse } from "@/type
 import { checkRateLimit } from "@/lib/middleware/rate-limit"
 import { createClient } from "@/lib/supabase/server"
 import { buildUserContext } from "@/lib/simulation/coach-context"
-import { classifyCoachPrompt, OFF_TOPIC_RESPONSE } from "@/lib/simulation/coach-guard"
+import { checkJailbreak, JAILBREAK_RESPONSE } from "@/lib/simulation/coach-guard"
 import { researchWithTavily } from "@/lib/research/tavily-client"
 import { fetchNews } from "@/lib/news/news-fetcher"
 import type { NewsItem } from "@/types/news"
@@ -458,19 +458,18 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const isFirstMessage = conversationHistory.length === 0
 
   if (isFirstMessage && !isFromThreatFeed) {
-    // 1. API-layer scope guard: block obvious off-topic prompts without calling Haiku.
-    const classification = classifyCoachPrompt(prompt)
-    if (classification === "offtopic") {
-      // Return canned response — do NOT create/increment session round.
+    // 1. API-layer jailbreak guard: block prompt-injection attempts before calling Haiku.
+    if (checkJailbreak(prompt) === "blocked") {
       return NextResponse.json(
         createSuccessResponse({
           ...(sessionId ? { sessionId } : {}),
-          message: OFF_TOPIC_RESPONSE.message,
-          refinedTopic: OFF_TOPIC_RESPONSE.refinedTopic,
+          message: JAILBREAK_RESPONSE.message,
+          refinedTopic: prompt.slice(0, 200),
           roundsUsed: 0,
         })
       )
     }
+    // Off-topic prompts are handled by Haiku's system prompt scope enforcement.
   }
 
   // 2. Build personalized system prompt for round 0.
