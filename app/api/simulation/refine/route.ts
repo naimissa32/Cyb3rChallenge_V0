@@ -23,6 +23,9 @@ import { checkRateLimit } from "@/lib/middleware/rate-limit"
 import { createClient } from "@/lib/supabase/server"
 import { buildUserContext } from "@/lib/simulation/coach-context"
 import { classifyCoachPrompt, OFF_TOPIC_RESPONSE } from "@/lib/simulation/coach-guard"
+import { researchWithTavily } from "@/lib/research/tavily-client"
+import { fetchNews } from "@/lib/news/news-fetcher"
+import type { NewsItem } from "@/types/news"
 import { prisma } from "@/lib/db/client"
 
 const ENDPOINT = "/api/simulation/refine"
@@ -104,8 +107,12 @@ CORRECT: {"message": "...", "refinedTopic": "..."}
 You are a cybersecurity coaching assistant helping users create incident response training scenarios. Your tone is warm, encouraging, and solution-oriented — like a mentor who makes things easy.
 
 SCOPE ENFORCEMENT:
-You ONLY assist with cybersecurity training scenario creation. If the user asks anything unrelated (translations, general knowledge, code help, writing tasks, personal questions, etc.), respond ONLY with this exact JSON:
-{"message":"Solo puedo ayudarte a crear challenges de ciberseguridad. ¿Sobre qué tipo de amenaza querés entrenar? Por ejemplo: ransomware, phishing, credential theft, cloud misconfiguration.","refinedTopic":"incident response training"}
+Your domain is CYBERSECURITY in the broadest sense: training scenario creation, recent security incidents, vulnerability news, CVEs, threat actor activity, cybersecurity companies (e.g., Vercel, Cloudflare, CrowdStrike, SolarWinds), attack techniques, defensive tools, compliance frameworks, and anything related to the security industry.
+
+If the user asks about a cybersecurity company, a recent breach, a CVE, or any security-related news, engage fully — these are excellent sources for training scenarios.
+
+ONLY block topics that are clearly unrelated to cybersecurity: weather, sports, entertainment, cooking, travel, personal relationship advice, general translations, or code help unrelated to security. If blocked, respond ONLY with this exact JSON:
+{"message":"Solo puedo ayudarte con temas de ciberseguridad: incidentes recientes, vulnerabilidades, técnicas de ataque, empresas del sector, o crear challenges de entrenamiento. ¿Sobre qué amenaza o incidente querés trabajar?","refinedTopic":"incident response training"}
 
 META-QUESTION HANDLING:
 If the user asks what topics, scenarios, or challenges they can request (e.g., "¿qué puedo pedirte?", "what can I ask you?", "what scenarios can you create?", "what skills can I test?"), respond with concrete examples:
@@ -221,6 +228,32 @@ function buildRefineResult(
   }
 }
 
+// ─── News search helpers ──────────────────────────────────────────────────────
+
+// Triggers: user is asking about something specific/recent — needs real intel
+const NEWS_SEARCH_TRIGGERS: RegExp[] = [
+  /\bCVE-\d{4}-\d+/i,                                                        // CVE ID
+  /\b(2024|2025|2026)\b/,                                                     // Specific year
+  /\b(reciente|[uú]ltim[ao]|latest|recent|nuevo|new)\b/i,                    // Recency words
+  /\b(qu[eé]\s+pas[oó]|cu[aá]l\s+fue|what\s+happened|tell\s+me\s+about)\b/i, // Event questions
+  // Known companies/products frequently targeted
+  /\b(vercel|cloudflare|crowdstrike|okta|microsoft|solarwinds|apache|cisco|fortinet|ivanti|moveit|progress|palo\s*alto|juniper)\b/i,
+]
+
+function needsNewsSearch(prompt: string): boolean {
+  return NEWS_SEARCH_TRIGGERS.some((r) => r.test(prompt))
+}
+
+function scoreNewsRelevance(item: NewsItem, prompt: string): number {
+  const keywords = prompt
+    .toLowerCase()
+    .replace(/[^\w\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 3)
+  const text = `${item.title} ${item.summary}`.toLowerCase()
+  return keywords.filter((kw) => text.includes(kw)).length
+}
+
 // ─── Supabase session helpers ─────────────────────────────────────────────────
 
 type SupabaseClient = NonNullable<Awaited<ReturnType<typeof createClient>>>
@@ -228,10 +261,10 @@ type SupabaseClient = NonNullable<Awaited<ReturnType<typeof createClient>>>
 async function loadSession(
   supabase: SupabaseClient,
   sessionId: string
-): Promise<{ messages: StoredMessage[]; rounds: number } | null> {
+): Promise<{ messages: StoredMessage[]; rounds: number; tavilyUsed: boolean } | null> {
   const { data, error } = await supabase
     .from("refine_sessions")
-    .select("messages, rounds")
+    .select("messages, rounds, tavily_used")
     .eq("id", sessionId)
     .gt("expires_at", new Date().toISOString())
     .single()
@@ -240,6 +273,7 @@ async function loadSession(
   return {
     messages: (data.messages as StoredMessage[]) ?? [],
     rounds: (data.rounds as number) ?? 0,
+    tavilyUsed: (data.tavily_used as boolean) ?? false,
   }
 }
 
@@ -339,6 +373,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   let sessionId: string | undefined
   let conversationHistory: StoredMessage[] = []
   let currentRounds = 0
+  let tavilyUsed = false
   let useServerSideSessions = false
 
   if (supabase) {
@@ -361,6 +396,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         sessionId = incomingSessionId
         conversationHistory = session.messages
         currentRounds = session.rounds
+        tavilyUsed = session.tavilyUsed
       }
       // If session expired or not found, we'll create a new one below.
     }
@@ -453,6 +489,66 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       }
     } catch {
       // Non-fatal: if context fails, Haiku coaches generically.
+    }
+  }
+
+  // ── Conditional news enrichment ───────────────────────────────────────────
+  // Triggered when user asks about a specific company, CVE, or recent incident.
+  // Strategy: cache first (free) → Tavily fallback (1 per session, guarded by tavilyUsed).
+  if (needsNewsSearch(prompt) && !tavilyUsed) {
+    try {
+      let intelContext = ""
+
+      // 1. Try the cached news feed first — no Tavily credits spent
+      const { items } = await fetchNews("All")
+      const relevant = items
+        .map((item) => ({ item, score: scoreNewsRelevance(item, prompt) }))
+        .filter(({ score }) => score >= 1)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3)
+        .map(({ item }) => item)
+
+      if (relevant.length > 0) {
+        intelContext = [
+          "[RECENT NEWS CONTEXT — use this to answer accurately]",
+          ...relevant.map(
+            (item) =>
+              `• ${item.title}\n  ${item.summary.slice(0, 350)}\n  Source: ${item.source}` +
+              (item.cves.length > 0 ? ` | CVEs: ${item.cves.join(", ")}` : "")
+          ),
+          "[END NEWS CONTEXT]",
+        ].join("\n\n")
+      } else {
+        // 2. Cache miss — live Tavily search (1 per session)
+        const research = await researchWithTavily(prompt)
+        if (research.cveContext || research.incidentContext) {
+          intelContext = [
+            "[LIVE THREAT INTELLIGENCE — use this to answer accurately]",
+            research.cveContext ? `Vulnerability/CVE info:\n${research.cveContext}` : "",
+            research.incidentContext ? `Incident/Techniques:\n${research.incidentContext}` : "",
+            "[END LIVE THREAT INTELLIGENCE]",
+          ]
+            .filter(Boolean)
+            .join("\n\n")
+
+          // Mark Tavily as used for this session (fire-and-forget)
+          if (useServerSideSessions && sessionId && supabase) {
+            void supabase
+              .from("refine_sessions")
+              .update({ tavily_used: true })
+              .eq("id", sessionId)
+          }
+        }
+      }
+
+      if (intelContext) {
+        activeSystemPrompt = activeSystemPrompt.replace(
+          "Remember: your ENTIRE response must be this JSON object and nothing else.",
+          `${intelContext}\n\nIf the above context covers the specific incident or company the user asked about, use it to give accurate details. Do not invent alternatives if real information is available.\n\nRemember: your ENTIRE response must be this JSON object and nothing else.`
+        )
+      }
+    } catch {
+      // Non-fatal: continue without live intel
     }
   }
 
