@@ -18,12 +18,15 @@ import type { ScenarioGenerationInput } from "@/types/simulation"
 
 const ENDPOINT = "/api/simulation/generate"
 
-// Timeout per difficulty — keeps us well within Vercel's function limits
-// while giving Sonnet enough time for medium/hard scenarios.
+// Allow Vercel to run this function up to 5 minutes (Pro tier max).
+export const maxDuration = 300
+
+// Timeout per difficulty — Sonnet can take 90-120s for complex medium/hard
+// scenarios with 7+ nodes. These values include the research phase (~4s).
 const GENERATION_TIMEOUT_MS: Record<string, number> = {
-  easy: 25_000,
-  medium: 75_000,
-  hard: 110_000,
+  easy:   45_000,  // ~30s LLM + 4s research + buffer
+  medium: 150_000, // ~104s observed, 150s gives comfortable margin
+  hard:   220_000, // hard scenarios can exceed medium by 30-50%
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

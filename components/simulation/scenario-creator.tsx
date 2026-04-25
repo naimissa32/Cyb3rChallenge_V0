@@ -484,15 +484,16 @@ export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorP
         body: JSON.stringify(payload),
       })
 
-      const json: { success: boolean; data?: Scenario; error?: { message: string } } =
+      const json: { success: boolean; data?: { scenario: Scenario }; error?: { message: string } } =
         await res.json()
 
       if (!json.success) {
         throw new Error(json.error?.message ?? "Generation failed")
       }
 
-      setScenarioInStore(json.data!)
-      router.push(`/simulation/${json.data!.id}/brief`)
+      const scenario = json.data!.scenario
+      setScenarioInStore(scenario)
+      router.push(`/simulation/${scenario.id}/brief`)
     } catch (err) {
       const message = err instanceof Error ? err.message : "An unexpected error occurred"
       setError(message)
