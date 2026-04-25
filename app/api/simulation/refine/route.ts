@@ -21,6 +21,9 @@ import Anthropic from "@anthropic-ai/sdk"
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from "@/types/api"
 import { checkRateLimit } from "@/lib/middleware/rate-limit"
 import { createClient } from "@/lib/supabase/server"
+import { buildUserContext } from "@/lib/simulation/coach-context"
+import { classifyCoachPrompt, OFF_TOPIC_RESPONSE } from "@/lib/simulation/coach-guard"
+import { prisma } from "@/lib/db/client"
 
 const ENDPOINT = "/api/simulation/refine"
 const HAIKU_MODEL = "claude-haiku-4-5-20251001"
@@ -36,6 +39,13 @@ const SHOULD_GENERATE_ROUND = 6
 // Session TTL: 30 minutes of inactivity.
 const SESSION_TTL_MS = 30 * 60 * 1000
 
+// Daily session caps per tier (prevents sustained token abuse across sessions).
+const MAX_DAILY_SESSIONS: Record<string, number> = {
+  free: 3,
+  pro: 20,
+  team: 50,
+}
+
 // Internal Threat Feed marker — only trusted with X-Source header.
 const THREAT_FEED_MARKER = "[THREAT_FEED_CONTEXT]"
 const THREAT_FEED_HEADER = "threat-feed"
@@ -50,7 +60,8 @@ const messageSchema = z.object({
 const requestSchema = z.object({
   // Present on follow-up messages after session is established.
   sessionId: z.string().uuid().optional(),
-  prompt: z.string().min(3).max(1500).trim(),
+  // Tightened from 1500 to 600: coaching prompts don't need to be essays.
+  prompt: z.string().min(3).max(600).trim(),
   // Fallback only — used when Supabase is unavailable (local dev without DB).
   messages: z.array(messageSchema).max(10).default([]),
 })
@@ -77,6 +88,8 @@ interface StoredMessage {
 // ─── System Prompt ────────────────────────────────────────────────────────────
 
 // JSON OUTPUT INSTRUCTION placed FIRST — higher format compliance in Haiku.
+// User context (buildUserContext) is injected between FORMAT and COACHING sections
+// on round 0. Subsequent rounds reuse the system prompt stored in the session.
 const SYSTEM_PROMPT = `CRITICAL OUTPUT FORMAT — Read this first:
 Your response MUST be ONLY valid JSON. No markdown. No prose. No preamble.
 Start your response with { and end with }. Nothing before {. Nothing after }.
@@ -353,6 +366,34 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     if (!sessionId) {
+      // Daily session cap: count sessions created today for this user.
+      // Authenticated users only — anon users get no cap (they're IP-rate-limited).
+      if (userId) {
+        const subscription = await prisma.userSubscription.findUnique({
+          where: { userId },
+          select: { tier: true, status: true, isAdmin: true },
+        })
+        const isAdmin = subscription?.isAdmin === true
+        if (!isAdmin) {
+          const tier = subscription?.status === "active" ? (subscription.tier ?? "free") : "free"
+          const dailyCap = MAX_DAILY_SESSIONS[tier] ?? MAX_DAILY_SESSIONS.free
+          const startOfDay = new Date()
+          startOfDay.setHours(0, 0, 0, 0)
+          const todaySessions = await prisma.refineSession.count({
+            where: { userId, createdAt: { gte: startOfDay } },
+          })
+          if (todaySessions >= dailyCap) {
+            return NextResponse.json(
+              createErrorResponse(
+                ApiErrorCode.FORBIDDEN,
+                `Daily coaching limit reached (${dailyCap} sessions/day). Come back tomorrow or upgrade your plan.`
+              ),
+              { status: 403 }
+            )
+          }
+        }
+      }
+
       // First call or expired session — create a new one.
       const newId = await createSession(supabase, userId, ipHash)
       if (newId) {
@@ -375,6 +416,44 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ),
       { status: 403 }
     )
+  }
+
+  // ── Round-0 guards (only on first message, before any LLM call) ──────────────
+  const isFirstMessage = conversationHistory.length === 0
+
+  if (isFirstMessage && !isFromThreatFeed) {
+    // 1. API-layer scope guard: block obvious off-topic prompts without calling Haiku.
+    const classification = classifyCoachPrompt(prompt)
+    if (classification === "offtopic") {
+      // Return canned response — do NOT create/increment session round.
+      return NextResponse.json(
+        createSuccessResponse({
+          ...(sessionId ? { sessionId } : {}),
+          message: OFF_TOPIC_RESPONSE.message,
+          refinedTopic: OFF_TOPIC_RESPONSE.refinedTopic,
+          roundsUsed: 0,
+        })
+      )
+    }
+  }
+
+  // 2. Build personalized system prompt for round 0.
+  //    Subsequent rounds reuse the stored prompt via conversation history.
+  let activeSystemPrompt = SYSTEM_PROMPT
+  if (isFirstMessage && userId) {
+    try {
+      const userContext = await buildUserContext(userId)
+      if (userContext) {
+        // Inject context between format instructions and coaching instructions.
+        // The marker "---" is the separator in SYSTEM_PROMPT.
+        activeSystemPrompt = SYSTEM_PROMPT.replace(
+          "---\n\nYou are a cybersecurity",
+          `---\n\n${userContext}\n\n---\n\nYou are a cybersecurity`
+        )
+      }
+    } catch {
+      // Non-fatal: if context fails, Haiku coaches generically.
+    }
   }
 
   // Build conversation for LLM.
@@ -426,7 +505,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const response = await anthropic.messages.create({
       model: HAIKU_MODEL,
       max_tokens: MAX_TOKENS,
-      system: SYSTEM_PROMPT,
+      system: activeSystemPrompt,
       messages: conversationMessages,
     })
 

@@ -14,6 +14,9 @@ type CreatorState = "idle" | "generating"
 
 interface FormValues {
   topic: string
+  role?: ScenarioGenerationInput["role"]
+  sector?: string
+  difficulty?: ScenarioGenerationInput["difficulty"]
 }
 
 interface TerminalLine {
@@ -473,8 +476,11 @@ export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorP
     setCreatorState("generating")
     startLoadingAnimation()
 
-    const payload: Pick<ScenarioGenerationInput, "topic"> = {
+    const payload: Pick<ScenarioGenerationInput, "topic" | "role" | "sector" | "difficulty"> = {
       topic: form.topic,
+      ...(form.role ? { role: form.role } : {}),
+      ...(form.sector ? { sector: form.sector } : {}),
+      ...(form.difficulty ? { difficulty: form.difficulty } : {}),
     }
 
     try {
@@ -501,8 +507,19 @@ export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorP
     }
   }
 
-  function handleApplyResult(topic: string): void {
-    setForm((prev) => ({ ...prev, topic }))
+  function handleApplyResult(
+    topic: string,
+    role?: ScenarioGenerationInput["role"],
+    sector?: string,
+    difficulty?: ScenarioGenerationInput["difficulty"]
+  ): void {
+    setForm((prev) => ({
+      ...prev,
+      topic,
+      ...(role ? { role } : {}),
+      ...(sector ? { sector } : {}),
+      ...(difficulty ? { difficulty } : {}),
+    }))
   }
 
   function handleTopicChange(topic: string): void {

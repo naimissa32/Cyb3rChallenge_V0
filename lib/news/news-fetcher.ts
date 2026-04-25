@@ -1,12 +1,13 @@
 import { tavily } from "@tavily/core"
 import { createHash } from "crypto"
 import type { NewsItem, NewsCategory, NewsSeverity } from "@/types/news"
+import { prisma } from "@/lib/db/client"
 
 const TAVILY_TIMEOUT_MS = 6000
 const MAX_RESULTS = 8
-const CACHE_TTL_MS = 2 * 60 * 60 * 1000 // 2 horas
+const CACHE_TTL_MS = 2 * 60 * 60 * 1000 // 2 hours
 
-// ─── Cache in-memory ─────────────────────────────────────────────────────────
+// ─── Cache: layer 1 — in-memory (fastest, lost on restart) ───────────────────
 
 interface CacheEntry {
   items: NewsItem[]
@@ -101,9 +102,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 // ─── Función principal ────────────────────────────────────────────────────────
 
 /**
- * Obtiene noticias de ciberseguridad para una categoría dada.
- * Usa cache in-memory con TTL de 2 horas.
- * Si Tavily falla, devuelve array vacío sin lanzar error.
+ * Fetches cybersecurity news for a given category.
+ *
+ * 3-tier cache strategy:
+ *  1. In-memory  — fastest, lost on server restart/deploy
+ *  2. DB (NewsCache) — survives restarts, populated by cron or on-demand
+ *  3. Tavily fetch — live search, result persisted to both DB and memory
+ *
+ * Falls back to empty array if all sources fail, never throws.
  */
 export interface FetchNewsResult {
   items: NewsItem[]
@@ -111,12 +117,29 @@ export interface FetchNewsResult {
 }
 
 export async function fetchNews(category: NewsCategory): Promise<FetchNewsResult> {
-  // Verificar cache
-  const cached = memoryCache.get(category)
-  if (cached && cached.expiresAt > Date.now()) {
-    return { items: cached.items, cached: true }
+  // ── Layer 1: in-memory cache ─────────────────────────────────────────────
+  const memoryCached = memoryCache.get(category)
+  if (memoryCached && memoryCached.expiresAt > Date.now()) {
+    return { items: memoryCached.items, cached: true }
   }
 
+  // ── Layer 2: DB cache ────────────────────────────────────────────────────
+  try {
+    const dbCached = await prisma.newsCache.findUnique({
+      where: { category },
+      select: { items: true, expiresAt: true },
+    })
+    if (dbCached && dbCached.expiresAt > new Date()) {
+      const items = JSON.parse(dbCached.items) as NewsItem[]
+      // Hydrate memory cache so subsequent requests skip the DB
+      memoryCache.set(category, { items, expiresAt: dbCached.expiresAt.getTime() })
+      return { items, cached: true }
+    }
+  } catch {
+    // DB unavailable — continue to Tavily
+  }
+
+  // ── Layer 3: Tavily live fetch ───────────────────────────────────────────
   const apiKey = process.env.TAVILY_API_KEY
   if (!apiKey) {
     console.error("[news-fetcher] TAVILY_API_KEY not set — returning empty feed")
@@ -156,11 +179,21 @@ export async function fetchNews(category: NewsCategory): Promise<FetchNewsResult
       } satisfies NewsItem
     })
 
-    // Guardar en cache
-    memoryCache.set(category, {
-      items,
-      expiresAt: Date.now() + CACHE_TTL_MS,
-    })
+    const expiresAt = new Date(Date.now() + CACHE_TTL_MS)
+
+    // Persist to memory cache
+    memoryCache.set(category, { items, expiresAt: expiresAt.getTime() })
+
+    // Persist to DB cache (fire-and-forget — don't block the response)
+    prisma.newsCache
+      .upsert({
+        where: { category },
+        create: { category, items: JSON.stringify(items), expiresAt },
+        update: { items: JSON.stringify(items), expiresAt, fetchedAt: new Date() },
+      })
+      .catch((err: unknown) => {
+        console.error("[news-fetcher] Failed to persist to DB cache", err)
+      })
 
     return { items, cached: false }
   } catch (error) {
