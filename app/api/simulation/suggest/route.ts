@@ -62,6 +62,7 @@ RULES for message:
 - Briefly confirm what they'll practice (attack techniques + response skills)
 - Be direct. No "¡Excelente elección!" or filler openings.
 - Technical terms (CVEs, tools, protocols, services) stay in English within Spanish text.
+- Use the trainee profile to personalize the tone and focus of the message.
 
 RULES for refinedTopic:
 - 15-25 words, specific and technical
@@ -70,10 +71,18 @@ RULES for refinedTopic:
 - GOOD: "AWS Lambda environment variable injection — secrets exfiltration detection and containment"
 - If live threat intelligence is provided below, use it to make the topic accurate
 
-RULES for suggestions:
-- Use the trainee profile (role/sector/difficulty) to personalize. Infer if not provided.
-- soc-analyst → focus on detection/investigation; security-engineer → technical response; ciso → risk/comms
-- suggestedDifficulty: infer from topic complexity and user experience level`
+RULES for suggestedRole:
+- This is the SCENARIO CHARACTER the trainee will play, not their job title.
+- ciso → risk decisions and executive comms under pressure
+- security-engineer → technical containment and remediation
+- soc-analyst → detection, triage, and investigation
+- student → guided, explanatory, lower pressure
+- Infer from the topic type and trainee profile.
+
+RULES for suggestedSector and suggestedDifficulty:
+- If [TRAINEE PROFILE] below includes "Preferred difficulty" → OMIT suggestedDifficulty (set server-side from profile).
+- If [TRAINEE PROFILE] below includes "Sector" → OMIT suggestedSector (set server-side from profile).
+- Only infer these fields when the profile does NOT provide them (unauthenticated users).`
 
 // ─── News search helpers ──────────────────────────────────────────────────────
 
@@ -275,13 +284,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     intelContext = newsResult.value
   }
 
-  if (userProfile.status === "fulfilled" && userProfile.value) {
-    const p = userProfile.value
+  // profileData is kept for post-generation overrides (difficulty, sector).
+  const profileData = userProfile.status === "fulfilled" ? userProfile.value : null
+
+  if (profileData) {
     const parts = [
-      p.role ? `Role: ${p.role}` : null,
-      p.sector ? `Sector: ${p.sector}` : null,
-      p.defaultDifficulty ? `Preferred difficulty: ${p.defaultDifficulty}` : null,
-      p.experienceYears ? `Experience: ${p.experienceYears} years` : null,
+      profileData.role ? `Role: ${profileData.role}` : null,
+      profileData.sector ? `Sector: ${profileData.sector}` : null,
+      profileData.defaultDifficulty ? `Preferred difficulty: ${profileData.defaultDifficulty}` : null,
+      profileData.experienceYears ? `Experience: ${profileData.experienceYears}` : null,
     ].filter(Boolean)
 
     if (parts.length > 0) {
@@ -356,6 +367,23 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         : {}),
     }
 
+    // ── Profile overrides ────────────────────────────────────────────────────
+    // Authenticated users have difficulty and sector set from onboarding.
+    // These always take precedence over Haiku's inference.
+    // suggestedRole stays from Haiku — it's the scenario character (ciso/soc-analyst/etc.),
+    // which is a different taxonomy from the onboarding role (defender/attacker/builder/etc.).
+    if (profileData) {
+      if (profileData.defaultDifficulty) {
+        const d = profileData.defaultDifficulty
+        if (d === "easy" || d === "medium" || d === "hard") {
+          result.suggestedDifficulty = d
+        }
+      }
+      if (profileData.sector) {
+        result.suggestedSector = profileData.sector
+      }
+    }
+
     // Coherence check: refinedTopic should contain at least one security-relevant word.
     // Bilingüal — covers EN + ES terms and common acronyms/tools missed by a basic check.
     const SECURITY_SIGNALS: RegExp[] = [
@@ -384,7 +412,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         cache_hit: !tavilyFired,
         tavily_fired: tavilyFired,
         blocked: false,
-        has_profile: !!userProfile,
+        has_profile: profileData !== null,
         coherence_passed: coherencePassed,
         cost_usd_estimate:
           (l2Action !== null ? 0.000044 : 0) +

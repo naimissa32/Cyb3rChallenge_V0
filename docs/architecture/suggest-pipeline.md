@@ -131,14 +131,32 @@ scenario-creator.tsx             /api/simulation/suggest          ────�
 │   [TRAINEE PROFILE] rol / sector / dificultad / experiencia     │
 │   [RECENT NEWS CONTEXT] o [LIVE THREAT INTELLIGENCE]            │
 │                                                                 │
-│  Output JSON esperado:                                          │
+│  Output JSON de Haiku:                                          │
 │  {                                                              │
 │    "message": "2-3 frases en español...",                       │
 │    "refinedTopic": "15-25 palabras, técnico y específico",      │
 │    "suggestedRole": "ciso|security-engineer|soc-analyst|...",   │
-│    "suggestedSector": "fintech|salud|...",                      │
-│    "suggestedDifficulty": "easy|medium|hard"                    │
+│    "suggestedSector": "...",    ← omitido si perfil tiene sector│
+│    "suggestedDifficulty": "..." ← omitido si perfil tiene diff. │
 │  }                                                              │
+└─────────────────────────────────────────────────────────────────┘
+                  │
+                  ▼
+┌─────────────────────────────────────────────────────────────────┐
+│         PROFILE OVERRIDES (solo usuarios autenticados)          │
+│                                                                 │
+│  Los valores del onboarding siempre tienen prioridad sobre      │
+│  la inferencia de Haiku:                                        │
+│                                                                 │
+│  profile.defaultDifficulty → result.suggestedDifficulty         │
+│  profile.sector            → result.suggestedSector             │
+│                                                                 │
+│  suggestedRole NO se sobreescribe — es el personaje del         │
+│  escenario (ciso/soc-analyst/security-engineer/student),        │
+│  taxonomía distinta al rol de onboarding del usuario            │
+│  (defender/attacker/builder/risk-manager/learner/consultant).   │
+│                                                                 │
+│  Sin perfil (usuario anónimo): Haiku infiere los tres campos.   │
 └─────────────────────────────────────────────────────────────────┘
                   │
                   ▼
@@ -234,6 +252,24 @@ La clasificación ya no trata todos los hits como iguales.
 **WEAK** — se necesitan 2+ matches para "cybersec":
 - `security`, `hacker`, `cloud`, `attack`, `breach`, `vulnerability`, `threat`
 - `seguridad`, `hackeo`, `ataque`, `amenaza`, `incidente`, `credencial`
+
+---
+
+## Fuente de cada campo en SuggestResult
+
+| Campo | Usuario anónimo | Usuario autenticado |
+|---|---|---|
+| `message` | Haiku (siempre) | Haiku (siempre) |
+| `refinedTopic` | Haiku → coherence check | Haiku → coherence check |
+| `suggestedRole` | Haiku infiere (personaje del escenario) | Haiku infiere (personaje del escenario) |
+| `suggestedSector` | Haiku infiere | **Perfil de onboarding** (`UserProfile.sector`) |
+| `suggestedDifficulty` | Haiku infiere | **Perfil de onboarding** (`UserProfile.defaultDifficulty`) |
+| `blocked` | Pipeline (L1/L2) | Pipeline (L1/L2) |
+
+> **Distinción importante de roles:**
+> `UserProfile.role` = rol laboral del usuario en onboarding (`defender`, `attacker`, `builder`, `risk-manager`, `learner`, `consultant`).
+> `suggestedRole` = personaje que jugará en el escenario (`ciso`, `security-engineer`, `soc-analyst`, `student`).
+> Son taxonomías distintas. El rol de onboarding se usa como contexto para Haiku; el personaje del escenario lo infiere Haiku según el tipo de incidente.
 
 ---
 
