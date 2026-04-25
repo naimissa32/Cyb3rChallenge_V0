@@ -33,7 +33,8 @@ const RATE_LIMIT_CONFIG = { maxRequests: 20, windowMs: 60 * 1000 }
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
 const requestSchema = z.object({
-  prompt: z.string().min(3).max(500).trim(),
+  // 800 chars to accommodate [THREAT_FEED_CONTEXT] prompts (title + CVEs + truncated summary).
+  prompt: z.string().min(3).max(800).trim(),
 })
 
 // ─── Response type ────────────────────────────────────────────────────────────
@@ -165,7 +166,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const { prompt } = parsed.data
 
   // ── Layer 1: regex pre-filter ─────────────────────────────────────────────
-  const l1 = classifyCoachPrompt(prompt)
+  // Prompts prefixed with [THREAT_FEED_CONTEXT] originate from the curated Threat Feed
+  // (pre-vetted cybersecurity news). Skip classification layers entirely — they are
+  // guaranteed to be on-domain and would otherwise fail as "ambiguous" when the article
+  // has no explicit CVE mention in the title.
+  const l1 = prompt.startsWith("[THREAT_FEED_CONTEXT]")
+    ? ("cybersec" as const)
+    : classifyCoachPrompt(prompt)
 
   if (l1 === "offtopic") {
     return NextResponse.json(

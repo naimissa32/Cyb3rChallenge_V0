@@ -376,7 +376,8 @@ export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorP
 
       const item = parsed.items[0]
       const cveInfo = item.cves.length > 0 ? ` (${item.cves.join(", ")})` : ""
-      const prompt = `[THREAT_FEED_CONTEXT] Noticia: "${item.title}"${cveInfo}. Resumen: ${item.summary}. Categoría: ${item.category}.`
+      // Summary truncated to keep total prompt well under the 800-char API limit.
+      const prompt = `[THREAT_FEED_CONTEXT] Noticia: "${item.title}"${cveInfo}. Resumen: ${item.summary.slice(0, 250)}. Categoría: ${item.category}.`
 
       setNewsPrompt(prompt)
       setForm((prev) => ({ ...prev, topic: item.title }))
