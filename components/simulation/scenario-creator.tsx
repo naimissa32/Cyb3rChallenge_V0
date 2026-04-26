@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronRight, Clock, Terminal, AlertCircle, Send } from "lucide-react"
+import { Terminal, AlertCircle, Send } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
 import type { Scenario, ScenarioGenerationInput } from "@/types/simulation"
@@ -92,9 +92,7 @@ interface PromptAssistantProps {
     difficulty?: ScenarioGenerationInput["difficulty"]
   ) => void
   onTopicChange: (topic: string) => void
-  onOptionSelected: () => void
   form: FormValues
-  setForm: React.Dispatch<React.SetStateAction<FormValues>>
   userProfile?: {
     role?: string | null
     defaultDifficulty?: string | null
@@ -102,16 +100,15 @@ interface PromptAssistantProps {
   } | null
 }
 
-const SCENARIO_ROLES = ["ciso", "security-engineer", "soc-analyst", "student"] as const
-const DIFFICULTIES = ["easy", "medium", "hard"] as const
+const MAX_TURNS = 3
 
-function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, onOptionSelected, form, setForm, userProfile }: PromptAssistantProps) {
+function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, userProfile }: PromptAssistantProps) {
   const [messages, setMessages] = useState<PromptMessage[]>([])
   const [loading, setLoading] = useState(false)
   const [chatInput, setChatInput] = useState("")
   const [lastResult, setLastResult] = useState<SuggestResult | null>(null)
-  const [applied, setApplied] = useState(false)
   const [liveIntelActive, setLiveIntelActive] = useState(false)
+  const [turnCount, setTurnCount] = useState(0)
   const hasAutoCalledRef = useRef(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const chatInputRef = useRef<HTMLInputElement>(null)
@@ -136,16 +133,17 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, onOption
   }, [lastResult?.clarifying, loading])
 
   async function callSuggest(prompt: string, currentTopic?: string): Promise<void> {
+    const nextTurnCount = turnCount + 1
+    setTurnCount(nextTurnCount)
     setMessages((prev) => [...prev, { role: "user", content: prompt }])
     setLoading(true)
     setLastResult(null)
-    setApplied(false)
 
     try {
       const res = await fetch("/api/simulation/suggest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, ...(currentTopic ? { currentTopic } : {}) }),
+        body: JSON.stringify({ prompt, ...(currentTopic ? { currentTopic } : {}), turnCount: nextTurnCount }),
       })
 
       const json: { success: boolean; data?: SuggestResult; error?: { message: string } } =
@@ -177,7 +175,6 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, onOption
           result.suggestedSector,
           result.suggestedDifficulty
         )
-        setApplied(true)
       }
     } catch {
       setMessages((prev) => [
@@ -190,7 +187,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, onOption
   }
 
   function handleSend(): void {
-    if (!chatInput.trim() || loading) return
+    if (!chatInput.trim() || loading || turnCount >= MAX_TURNS) return
     const input = chatInput.trim()
     setChatInput("")
     onTopicChange(input)
@@ -201,44 +198,6 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, onOption
         ? lastResult.refinedTopic
         : undefined
     void callSuggest(input, currentTopic)
-  }
-
-  function handleApply(): void {
-    if (!lastResult || lastResult.blocked) return
-    onApplyResult(
-      lastResult.refinedTopic,
-      lastResult.suggestedRole,
-      lastResult.suggestedSector,
-      lastResult.suggestedDifficulty
-    )
-    setApplied(true)
-  }
-
-  function handleOptionClick(option: string): void {
-    const currentTopic =
-      lastResult && !lastResult.blocked && !lastResult.clarifying
-        ? lastResult.refinedTopic
-        : undefined
-    onOptionSelected()
-    void callSuggest(option, currentTopic)
-  }
-
-  function handleCycleDifficulty(): void {
-    setForm((prev) => {
-      const current = prev.difficulty ?? lastResult?.suggestedDifficulty ?? "medium"
-      const idx = DIFFICULTIES.indexOf(current)
-      const next = DIFFICULTIES[(idx + 1) % DIFFICULTIES.length]
-      return { ...prev, difficulty: next }
-    })
-  }
-
-  function handleCycleRole(): void {
-    setForm((prev) => {
-      const current = prev.role ?? lastResult?.suggestedRole ?? "soc-analyst"
-      const idx = SCENARIO_ROLES.indexOf(current as typeof SCENARIO_ROLES[number])
-      const next = SCENARIO_ROLES[(idx + 1) % SCENARIO_ROLES.length]
-      return { ...prev, role: next }
-    })
   }
 
   const hasStarted = messages.length > 0 || !!initialPrompt
@@ -345,142 +304,131 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, onOption
         </div>
       )}
 
-      {/* Options chips — expansion paths or mentor next-steps */}
-      {lastResult?.options && lastResult.options.length > 0 && !lastResult.blocked && !lastResult.clarifying && !loading && (
-        <div className="px-4 pb-2 pt-1 flex flex-wrap gap-1.5 border-t border-white/[0.04]">
-          <p className="w-full font-mono text-[9px] text-zinc-600 tracking-widest uppercase mb-1">
-            {lastResult.refining ? "Próximos pasos" : "Bifurcaciones técnicas"}
-          </p>
-          {lastResult.options.map((option, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => handleOptionClick(option)}
-              disabled={loading}
-              className={cn(
-                "font-mono text-[10px] px-2 py-1 border rounded-sm transition-all duration-200 text-left",
-                lastResult.refining
-                  ? "border-blue-500/20 text-blue-400/70 hover:border-blue-500/50 hover:text-blue-400"
-                  : "border-green-500/20 text-green-400/70 hover:border-green-500/50 hover:text-green-400"
-              )}
-            >
-              → {option}
-            </button>
-          ))}
-        </div>
-      )}
 
-      {/* Suggested topic card — only when not blocked and AI is not asking a question */}
+      {/* Mission Dossier — deploy button lives here, no external button needed */}
       {lastResult && !lastResult.blocked && !lastResult.clarifying && !loading && lastResult.refinedTopic && (
-        <div className="px-4 py-3 border-t border-white/[0.04]">
+        <div
+          className={cn(
+            "border-t overflow-hidden",
+            lastResult.refining ? "border-blue-500/20" : "border-green-500/20"
+          )}
+        >
+          {/* Badge + meta */}
           <div
             className={cn(
-              "flex items-start gap-3 border rounded-sm px-3 py-2.5",
-              lastResult.refining
-                ? "bg-blue-500/[0.04] border-blue-500/15"
-                : "bg-green-500/[0.04] border-green-500/15"
+              "px-4 pt-3 pb-2",
+              lastResult.refining ? "bg-blue-500/[0.05]" : "bg-green-500/[0.05]"
             )}
           >
-            <div className="flex-1 min-w-0">
-              <p className="font-mono text-[9px] text-zinc-600 tracking-widest uppercase mb-1.5">
-                {lastResult.refining ? "Contexto del reto" : "Tema sugerido"}
-              </p>
-              <p className="font-mono text-xs text-zinc-200 leading-relaxed">
-                {lastResult.refinedTopic}
-              </p>
-              {/* Only show role/difficulty chips if they are NOT already set by the user profile */}
+            <div className="flex items-center justify-between">
+              <span
+                className={cn(
+                  "font-mono text-[9px] tracking-widest uppercase",
+                  lastResult.refining ? "text-blue-400/60" : "text-green-400/60"
+                )}
+              >
+                {lastResult.refining ? "◈ Contexto del reto" : "★ Misión Asignada"}
+              </span>
+              {/* Meta chips — only show fields not already in profile */}
               {(() => {
-                const showRole = !userProfile?.role && (form.role ?? lastResult.suggestedRole)
-                const showDifficulty = !userProfile?.defaultDifficulty && (form.difficulty ?? lastResult.suggestedDifficulty)
-                const showSector = !userProfile?.sector && lastResult.suggestedSector
-                if (!showRole && !showDifficulty && !showSector) return null
-                return (
-                  <div className="flex gap-3 mt-1.5">
-                    {showRole && (
-                      <button
-                        type="button"
-                        onClick={handleCycleRole}
-                        title="Click para cambiar rol"
-                        className="font-mono text-[9px] text-green-400/60 hover:text-green-400 hover:underline transition-colors cursor-pointer"
-                      >
-                        {form.role ?? lastResult.suggestedRole}
-                      </button>
-                    )}
-                    {showSector && (
-                      <span className="font-mono text-[9px] text-green-400/60">
-                        {lastResult.suggestedSector}
+                const chips: string[] = []
+                if (!userProfile?.role && (form.role ?? lastResult.suggestedRole))
+                  chips.push(form.role ?? lastResult.suggestedRole!)
+                if (!userProfile?.sector && lastResult.suggestedSector)
+                  chips.push(lastResult.suggestedSector)
+                if (!userProfile?.defaultDifficulty && (form.difficulty ?? lastResult.suggestedDifficulty))
+                  chips.push(form.difficulty ?? lastResult.suggestedDifficulty!)
+                return chips.length > 0 ? (
+                  <div className="flex gap-2.5">
+                    {chips.map((chip, i) => (
+                      <span key={i} className="font-mono text-[9px] text-zinc-600 capitalize">
+                        {chip}
                       </span>
-                    )}
-                    {showDifficulty && (
-                      <button
-                        type="button"
-                        onClick={handleCycleDifficulty}
-                        title="Click para cambiar dificultad"
-                        className="font-mono text-[9px] text-green-400/60 hover:text-green-400 hover:underline transition-colors cursor-pointer"
-                      >
-                        {form.difficulty ?? lastResult.suggestedDifficulty}
-                      </button>
-                    )}
+                    ))}
                   </div>
-                )
+                ) : null
               })()}
             </div>
-            <button
-              type="button"
-              onClick={handleApply}
-              disabled={applied}
-              className={cn(
-                "flex-shrink-0 font-mono text-[10px] px-2.5 py-1.5 rounded-sm border transition-all duration-200",
-                applied
-                  ? "border-green-500/30 text-green-400 bg-green-500/10 cursor-default"
-                  : "border-white/10 text-zinc-400 hover:border-green-500/30 hover:text-green-400 hover:bg-green-500/5"
-              )}
-            >
-              {applied ? "✓ Aplicado" : "Usar este"}
-            </button>
           </div>
+
+          {/* Mission title */}
+          <div className="px-4 py-3">
+            <p className="font-mono text-base font-bold text-white/95 leading-snug uppercase tracking-tight">
+              {lastResult.refinedTopic}
+            </p>
+          </div>
+
+          {/* Full-width deploy button — flush at bottom of card */}
+          <button
+            type="submit"
+            className={cn(
+              "w-full font-mono text-xs font-bold tracking-widest uppercase",
+              "px-4 py-3.5 transition-all duration-300",
+              "flex items-center justify-center gap-2",
+              "focus-visible:outline-none",
+              lastResult.refining
+                ? "bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 hover:text-blue-300"
+                : [
+                    "bg-green-500/20 hover:bg-green-500/30",
+                    "text-green-400 hover:text-green-300",
+                    "shadow-[inset_0_1px_0_rgba(34,197,94,0.12)]",
+                    "hover:shadow-[inset_0_1px_0_rgba(34,197,94,0.2),0_0_20px_rgba(34,197,94,0.15)]",
+                  ]
+            )}
+          >
+            ACEPTAR MISIÓN · DEPLOY →
+          </button>
         </div>
       )}
 
-      {/* Input — always visible, sends new prompt to suggest */}
-      <div className="px-4 py-2.5 border-t border-white/5 flex items-center gap-2">
-        <input
-          ref={chatInputRef}
-          type="text"
-          value={chatInput}
-          onChange={(e) => setChatInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleSend()
-          }}
-          placeholder={
-            lastResult?.clarifying
-              ? "Respondé la pregunta del coach..."
-              : hasStarted
-              ? "Ajustá tu idea para obtener otra sugerencia..."
-              : "Describí el challenge que querés crear..."
-          }
-          disabled={loading}
-          className={cn(
-            "flex-1 bg-transparent font-mono text-xs text-white/70 placeholder:text-white/20",
-            "border-b border-white/10 focus:border-green-500/40 outline-none",
-            "py-1.5 transition-colors duration-200",
-            loading && "opacity-30 cursor-not-allowed"
-          )}
-        />
-        <button
-          type="button"
-          onClick={handleSend}
-          disabled={!chatInput.trim() || loading}
-          className={cn(
-            "flex-shrink-0 p-1.5 rounded-sm border transition-all duration-200",
-            chatInput.trim() && !loading
-              ? "border-green-500/30 text-green-400 hover:bg-green-500/10"
-              : "border-white/5 text-zinc-700 cursor-not-allowed"
-          )}
-          aria-label="Enviar mensaje"
-        >
-          <Send className="h-3 w-3" />
-        </button>
+      {/* Input — locked after MAX_TURNS */}
+      <div className="px-4 py-2.5 border-t border-white/5">
+        <div className="flex items-center gap-2">
+          <input
+            ref={chatInputRef}
+            type="text"
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleSend()
+            }}
+            placeholder={
+              turnCount >= MAX_TURNS
+                ? "Límite de ajustes alcanzado..."
+                : lastResult?.clarifying
+                ? "Respondé la pregunta del coach..."
+                : hasStarted
+                ? "Ajustá tu idea para obtener otra sugerencia..."
+                : "Describí el challenge que querés crear..."
+            }
+            disabled={loading || turnCount >= MAX_TURNS}
+            className={cn(
+              "flex-1 bg-transparent font-mono text-xs text-white/70 placeholder:text-white/20",
+              "border-b border-white/10 focus:border-green-500/40 outline-none",
+              "py-1.5 transition-colors duration-200",
+              (loading || turnCount >= MAX_TURNS) && "opacity-30 cursor-not-allowed"
+            )}
+          />
+          <button
+            type="button"
+            onClick={handleSend}
+            disabled={!chatInput.trim() || loading || turnCount >= MAX_TURNS}
+            className={cn(
+              "flex-shrink-0 p-1.5 rounded-sm border transition-all duration-200",
+              chatInput.trim() && !loading && turnCount < MAX_TURNS
+                ? "border-green-500/30 text-green-400 hover:bg-green-500/10"
+                : "border-white/5 text-zinc-700 cursor-not-allowed"
+            )}
+            aria-label="Enviar mensaje"
+          >
+            <Send className="h-3 w-3" />
+          </button>
+        </div>
+        {turnCount >= MAX_TURNS && (
+          <p className="font-mono text-[10px] text-yellow-500/70 mt-2 leading-relaxed">
+            ⚠ Configuración finalizada. Desplegá tu misión desde la tarjeta de arriba.
+          </p>
+        )}
       </div>
     </div>
   )
@@ -534,7 +482,6 @@ export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorP
     topic: initialPrompt ?? "",
   })
   const [error, setError] = useState<string | null>(null)
-  const [optionSelected, setOptionSelected] = useState(false)
   const [visibleLines, setVisibleLines] = useState<TerminalLine[]>([])
   const [cursorVisible, setCursorVisible] = useState(true)
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -723,22 +670,9 @@ export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorP
             initialPrompt={newsPrompt ?? initialPrompt}
             onApplyResult={handleApplyResult}
             onTopicChange={handleTopicChange}
-            onOptionSelected={() => setOptionSelected(true)}
             form={form}
-            setForm={setForm}
             userProfile={userProfile}
           />
-
-          {/* Applied topic indicator (only when topic is set) */}
-          {form.topic && (
-            <div className="flex items-center gap-2 px-1">
-              <span className="w-1 h-1 rounded-full bg-green-500/50" />
-              <p className="font-mono text-[10px] text-zinc-600 truncate">
-                <span className="text-zinc-500">Topic:</span>{" "}
-                <span className="text-zinc-400">{form.topic}</span>
-              </p>
-            </div>
-          )}
 
           {/* Profile context bar */}
           <ProfileContextBar
@@ -755,46 +689,6 @@ export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorP
             </div>
           )}
 
-          {/* Submit */}
-          <div className="pt-1 space-y-3">
-            <button
-              type="submit"
-              disabled={form.topic.trim().length < 3}
-              className={cn(
-                "w-full font-mono text-xs font-bold tracking-widest uppercase",
-                "border text-green-400",
-                "px-6 py-3.5 rounded-sm",
-                "transition-all duration-200",
-                "flex items-center justify-center gap-2",
-                "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-green-500/50",
-                "disabled:opacity-30 disabled:cursor-not-allowed",
-                optionSelected && form.topic.trim().length >= 3
-                  ? [
-                      "bg-green-500/15 hover:bg-green-500/25",
-                      "border-green-500/60 hover:border-green-500/80",
-                      "hover:text-green-300",
-                      "animate-pulse hover:animate-none",
-                      "shadow-[0_0_20px_rgba(34,197,94,0.20)]",
-                    ]
-                  : [
-                      "bg-green-500/10 hover:bg-green-500/20",
-                      "border-green-500/30 hover:border-green-500/60",
-                      "hover:text-green-300",
-                      "hover:shadow-[0_0_20px_rgba(34,197,94,0.15)]",
-                      "disabled:hover:bg-green-500/10 disabled:hover:border-green-500/30",
-                      "disabled:hover:text-green-400 disabled:hover:shadow-none",
-                    ]
-              )}
-            >
-              {optionSelected ? "Deploy Scenario" : "Generate Scenario"}
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-
-            <p className="flex items-center justify-center gap-1.5 font-mono text-xs text-white/20">
-              <Clock className="h-3 w-3" />
-              Generation takes ~30–60 seconds
-            </p>
-          </div>
         </form>
       </div>
     </div>

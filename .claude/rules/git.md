@@ -50,24 +50,57 @@ This applies even when the user says "/commit" — present the message first, co
 **Rules:**
 - **type**: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `perf`, `ci`
 - **subject**: imperative mood, no period, max 50 chars, lowercase after colon
-- **body**: wrap at 72 chars, explain *why* not *what*
+- **body**: narrativo por archivo/módulo — explicá qué cambió y por qué, no solo el qué
 - **footer**: `Closes #123`, `BREAKING CHANGE: ...`
 
-**Examples:**
-```
-feat(challenge-creator): add AI chat integration
+## Tono narrativo del body (OBLIGATORIO)
 
-- Implement chat interface with message history
-- Add real-time challenge preview
-- Integrate with AI generation API
+El body no es una lista genérica de cambios. Es una explicación clara, agrupada por archivo o módulo, que cuenta la historia de qué problema existía y cómo se resolvió.
 
-Closes #123
-```
+**Estructura:**
 
 ```
-fix(gameplay): resolve timer desync in multiplayer sessions
+<archivo o módulo>:
+- Qué se cambió y por qué — el contexto importa
+- Si había un bug: describir la causa raíz, no solo el síntoma
+- Si era una mejora: explicar qué comportamiento nuevo habilita
+```
 
-refactor(api): standardize error handling across all routes
+**Reglas de tono:**
+- Escribir en español para el body, inglés para subject y términos técnicos
+- Ser específico: nada de "fix bug" o "improve performance" sin contexto
+- Si un cambio tiene causa raíz, mencionarla: "retornaba null porque...", "bloqueaba al usuario cuando..."
+- Agrupar por archivo cuando hay múltiples cambios — no mezclar todo en una lista plana
 
-chore(deps): upgrade Prisma to v6.0
+**Ejemplo correcto:**
+```
+fix(simulation): handle clarifying state in frontend and fix classifier failures
+
+scenario-creator.tsx:
+- Agrega `clarifying: true` state al PromptAssistant — cuando el AI hace
+  una pregunta de clarificación no se auto-aplica el resultado ni se muestra
+  la tarjeta "TEMA SUGERIDO"
+- Auto-focus del input con placeholder "Respondé la pregunta del coach..."
+  para que el usuario sepa que tiene que responder
+
+suggest/route.ts:
+- Fix crítico: el classifier retornaba null y bloqueaba al usuario con un
+  error. Ahora si el classifier no está disponible, el pipeline pasa directo
+  a Haiku (fail-open) en lugar de bloquear
+- Agrega SCOPE ENFORCEMENT al system prompt de Haiku — segunda capa de
+  control de dominio cuando el classifier GPT-4.1-nano no está disponible
+
+intent-classifier.ts:
+- Elimina la validación estricta de enriched_prompt en GENERATE — si el
+  modelo lo omite, el caller usa el prompt original como fallback en lugar
+  de descartar silenciosamente toda la respuesta
+```
+
+**Ejemplo incorrecto (no hacer esto):**
+```
+fix(simulation): various bug fixes
+
+- Fixed classifier
+- Updated frontend
+- Added enforcement
 ```

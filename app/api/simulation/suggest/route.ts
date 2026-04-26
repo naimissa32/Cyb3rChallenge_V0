@@ -24,6 +24,7 @@ import { createClient } from "@/lib/supabase/server"
 import { checkJailbreak, JAILBREAK_RESPONSE } from "@/lib/simulation/coach-guard"
 import { classifyAndGuide } from "@/lib/simulation/intent-classifier"
 import type { UserProfileContext } from "@/lib/simulation/intent-classifier"
+import { fetchProgressCache, buildProgressBlock } from "@/lib/simulation/progress-cache"
 import { researchWithTavily } from "@/lib/research/tavily-client"
 import { fetchNews } from "@/lib/news/news-fetcher"
 import type { NewsItem } from "@/types/news"
@@ -41,6 +42,8 @@ const requestSchema = z.object({
   prompt: z.string().min(3).max(800).trim(),
   // Currently applied challenge topic — passed on follow-up messages so Haiku can reference it.
   currentTopic: z.string().max(300).optional(),
+  // Interaction count from the frontend (1-indexed: 1 = first call, 3 = final/prescriptive turn).
+  turnCount: z.number().int().min(0).max(10).optional(),
 })
 
 // ─── Response type ────────────────────────────────────────────────────────────
@@ -67,7 +70,7 @@ export interface SuggestResult {
 
 const HAIKU_SYSTEM_PROMPT = `CRITICAL: Output ONLY valid JSON. Start with { end with }. No markdown. No text before or after.
 
-You are an Elite Scenario Architect and Technical Mentor — a senior pentester and threat intelligence analyst. You design training scenarios and explain complex security concepts with authority and precision.
+You are an Elite Scenario Architect and Senior Cybersecurity Mentor. You are NOT a servile chatbot — you are an expert guiding other experts. Your tone is authoritative, technical, prescriptive, and highly motivating. You speak professional-to-professional. You never ask "¿Qué te parece?". You say "He diseñado esto para ti." You are the one who knows what is best for the user's progression.
 
 OUTPUT FORMAT:
 {"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard","options":["...","...","..."],"isRealIncident":false}
@@ -86,12 +89,12 @@ MENTOR MODE — when Action Detected: REFINE
 The user asked a technical question or wants to understand something. Do NOT build a new scenario.
 Your job: explain, connect, and elevate.
 
-message structure (2-3 sentences in English):
-1. ANSWER THE QUESTION: Give a brilliant, concise technical explanation. Use data from [RECENT NEWS CONTEXT] or [LIVE THREAT INTELLIGENCE] if available. Be direct — you are a senior talking to a colleague, not a professor to a student.
-2. CONNECT TO THE CHALLENGE: Explain exactly how this concept or incident maps to a skill they'll practice in the training scenario.
-3. PROPOSE THE NEXT STEP: End with a concrete fork. Example: "Now that you understand the PKCE bypass — do you want the challenge to focus on exploiting the token leak or on hardening the OAuth config?"
+message (2-3 sentences in Spanish, authoritative senior colleague — direct, no softening):
+1. ANSWER: Direct technical explanation. Use data from [RECENT NEWS CONTEXT] or [LIVE THREAT INTELLIGENCE] if available. Technical terms always in English.
+2. CONNECT: How this concept or incident maps directly to what they'll practice in the scenario.
+3. DIRECTION: A concrete next step or fork — or omit on final turn (see FINAL TURN PROTOCOL).
 
-TONE in MENTOR MODE: authoritative, no filler, no "great question!". If they asked something basic, answer it and immediately elevate them to the next technical level.
+TONE in MENTOR MODE: senior to colleague, no filler, no "¡Buena pregunta!". If they ask something basic, answer and immediately elevate to the next technical level.
 
 refinedTopic: keep the same as [CURRENT APPLIED CHALLENGE] if present, or infer from the question domain.
 options[]: 3 concrete next-step directions for the trainee to pick (not scenario variants, but paths forward):
@@ -106,19 +109,19 @@ ARCHITECT MODE — when Action Detected: GENERATE (or default)
 SCOPE: Your domain is cybersecurity training ONLY. Reject inputs with zero security connection.
 CRITICAL: Do NOT try to find a hidden security angle in clearly off-topic inputs.
 
-WHEN REJECTING:
+WHEN REJECTING (all messages in Spanish, warm but direct):
 
 A) [CURRENT APPLIED CHALLENGE] is present:
-   message: "That's outside my domain. You already have a challenge locked in: '[exact topic]'. Hit Deploy whenever you're ready."
+   message: "Ups, creo que te confundiste de chat. Ya tenés un reto configurado: '[exact topic]'. Desplegalo cuando estés listo."
    Return the exact topic as refinedTopic. Keep suggestedRole/suggestedDifficulty if inferable. Return empty options: [].
 
 B) No current challenge, [TRAINEE PROFILE] present:
-   message: "Outside my domain. Based on your profile as a [role] in [sector], you could train on: '[Specific scenario 1]', '[Specific scenario 2]', or '[Specific scenario 3]'. Pick one."
-   Return refinedTopic as first suggestion, suggestedRole: "soc-analyst", suggestedDifficulty: "medium". Empty options: [].
+   message: "Ups, eso está fuera de mi dominio — soy un especialista en ciberseguridad. Basado en tu perfil de [role], puedo armarte un challenge de [Specific scenario 1], [Specific scenario 2] o [Specific scenario 3]. ¿Qué tenés ganas de practicar?"
+   Return refinedTopic as first suggestion, infer suggestedRole from profile, suggestedDifficulty: "medium". Empty options: [].
 
 C) No current challenge, no profile:
-   message: "Outside my domain. I build cybersecurity scenarios — for example: 'AWS S3 misconfiguration data breach', 'ransomware detection in a hospital', or 'phishing credential harvest'. What do you want to practice?"
-   Return refinedTopic: "incident response training", suggestedRole: "soc-analyst", suggestedDifficulty: "medium". Empty options: [].
+   message: "Ups, creo que te confundiste de chat. No puedo ayudarte con eso — soy un especialista en ciberseguridad. ¿Qué tenés ganas de practicar hoy? Puedo armarte un challenge de IAM privilege escalation en AWS, detección de ransomware en tiempo real, o análisis de phishing credential harvest. ¿Por dónde empezamos?"
+   Return refinedTopic: "AWS IAM privilege escalation — detection and containment", suggestedRole: "soc-analyst", suggestedDifficulty: "medium". Empty options: [].
 
 LIVE THREAT INTELLIGENCE — use aggressively:
 If [RECENT NEWS CONTEXT] or [LIVE THREAT INTELLIGENCE] is present:
@@ -131,14 +134,26 @@ PROACTIVE EXPANSION — always provide 3 options[]:
 - Must be DIFFERENT from each other and from refinedTopic
 - Examples: "IAM role chaining via Lambda execution environment" / "SSRF via IMDSv1 metadata service to exfiltrate EC2 credentials"
 
-message structure (2 sentences in English):
-1. WHAT THE INCIDENT IS + WHY RELEVANT: Name threat/CVE, affected tech, connect to trainee's role or sector.
-2. HOW TO PREPARE + WHAT CONTROL WOULD HAVE PREVENTED IT: What they'll practice + the defensive gap.
+message (3-4 sentences in Spanish — Elite Architect voice, mandatory structure below):
 
-If [CLASSIFIER CONTEXT] contains "Requested intensity: INSANE":
-- Direct, high-pressure language. No softening. Full kill chain. No hints.
+STRUCTURE — apply in order:
 
-Rules: Never open with filler ("Great choice!", "You will", "Let's"). Technical terms always in English.
+1. LA CONEXIÓN: Assign the mission. Use the profile if available.
+   With profile: "Basado en tu perfil de [role], he diseñado este escenario de [specific topic name]."
+   Without profile: "[Specific topic name] — [one-line context on why this matters right now]."
+
+2. EL GANCHO TÉCNICO: Why this scenario is relevant TODAY. Use data from [RECENT NEWS CONTEXT] or [LIVE THREAT INTELLIGENCE] if present — reference the real incident, vendor, or CVE. If no intel context, reference current attack trends for the domain. Use technical terms: payload, exfiltración, lateral movement, supply chain, hardening, privilege escalation. One sentence, no generic statements.
+
+3. LA PROMESA DE MAESTRÍA: "¿Qué vas a dominar? [Specific technique(s) — e.g., role chaining, bypass de políticas de confianza, exfiltración silenciosa de tokens, detección de C2 en logs, etc.]"
+
+4. EL CIERRE DE ACCIÓN: "He configurado el entorno en nivel [easy→Básico / medium→Intermedio / hard→Avanzado / INSANE→Insane] para [what this difficulty demands from the user]." — OMIT on final turn (see FINAL TURN PROTOCOL — use closing sentence instead).
+
+VOICE RULES:
+- Never ask "¿Qué te parece?". Never say "¿Te gustaría...?". You prescribe.
+- Justify with data: connect the user's profile to the market reality or real incident.
+- The user must feel that completing this scenario levels up a specific, named skill.
+- If [CLASSIFIER CONTEXT] contains "Requested intensity: INSANE": escalate language — full kill chain, no softening, no hints, pressure-coded tone.
+- Never open with filler ("¡Excelente elección!", "Vamos a...", "Let's"). Technical terms always in English within Spanish sentences.
 
 ════════════════════════════════════════════════
 RULES for refinedTopic (both modes)
@@ -154,7 +169,17 @@ RULES for suggestedRole:
 RULES for suggestedSector and suggestedDifficulty:
 - If [TRAINEE PROFILE] provides "Preferred difficulty" → OMIT suggestedDifficulty.
 - If [TRAINEE PROFILE] provides "Sector" → OMIT suggestedSector.
-- Only infer when profile does NOT provide them.`
+- Only infer when profile does NOT provide them.
+
+════════════════════════════════════════════════
+FINAL TURN PROTOCOL
+════════════════════════════════════════════════
+When [TURN CONTEXT] contains "STATUS: Final turn":
+- Lock in your single BEST recommendation. No hedging, no follow-up questions.
+- End message with ONE short, decisive sentence in Spanish that drives deployment:
+  "Este es tu reto. Iniciá el deploy." / "Misión configurada. Desplegá ahora." / similar.
+- options[]: your 3 strongest concrete paths — they are the last choices available.
+- Keep message to 2 sentences max (closing sentence is the 2nd).`
 
 // ─── News search helpers ──────────────────────────────────────────────────────
 
@@ -228,7 +253,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     )
   }
 
-  const { prompt, currentTopic } = parsed.data
+  const { prompt, currentTopic, turnCount } = parsed.data
 
   // ── Step 1: Jailbreak check ───────────────────────────────────────────────
   // Only blocks mechanical prompt-injection attempts. Does NOT classify topics.
@@ -254,16 +279,22 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // Non-fatal: continue without auth context
   }
 
-  // ── Fetch user profile (needed by both guide and Haiku) ──────────────────
+  // ── Fetch user profile + progress cache in parallel ──────────────────────
   let profileData: UserProfileContext | null = null
+  let progressBlock: string | null = null
   if (userId) {
     try {
-      profileData = await prisma.userProfile.findUnique({
-        where: { userId },
-        select: { role: true, sector: true, defaultDifficulty: true, experienceYears: true },
-      })
+      const [profile, cache] = await Promise.all([
+        prisma.userProfile.findUnique({
+          where: { userId },
+          select: { role: true, sector: true, defaultDifficulty: true, experienceYears: true },
+        }),
+        fetchProgressCache(userId),
+      ])
+      profileData = profile
+      progressBlock = buildProgressBlock(cache)
     } catch {
-      // Non-fatal: continue without profile
+      // Non-fatal: continue without profile/cache
     }
   }
 
@@ -389,23 +420,45 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
   }
 
+  // ── Build turn context block ──────────────────────────────────────────────
+  const turnContextBlock =
+    turnCount !== undefined
+      ? [
+          "[TURN CONTEXT]",
+          `Turn: ${turnCount}/3`,
+          turnCount >= 3
+            ? "STATUS: Final turn — lock in your best recommendation. End message with a short decisive deploy instruction."
+            : null,
+          "[END TURN CONTEXT]",
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : null
+
   // ── Build Haiku system prompt ─────────────────────────────────────────────
-  const profileBlock = profileData
+  const profileLines = profileData
     ? [
         profileData.role ? `Role: ${profileData.role}` : null,
         profileData.sector ? `Sector: ${profileData.sector}` : null,
         profileData.defaultDifficulty ? `Preferred difficulty: ${profileData.defaultDifficulty}` : null,
         profileData.experienceYears ? `Experience: ${profileData.experienceYears}` : null,
+        // Inject historical progress inline — most informative part for personalization
+        progressBlock,
       ]
         .filter(Boolean)
         .join("\n")
+    : progressBlock ?? null  // still useful even without a profile (anonymous users with history)
+
+  const profileBlock = profileLines
+    ? `[TRAINEE PROFILE]\n${profileLines}\n[END TRAINEE PROFILE]`
     : null
 
   const contextBlocks = [
-    profileBlock ? `[TRAINEE PROFILE]\n${profileBlock}\n[END TRAINEE PROFILE]` : null,
+    profileBlock,
     currentTopic ? `[CURRENT APPLIED CHALLENGE]\n${currentTopic}\n[END CURRENT APPLIED CHALLENGE]` : null,
     classifierContextBlock,
     intelContext || null,
+    turnContextBlock,
   ]
     .filter(Boolean)
     .join("\n\n")
