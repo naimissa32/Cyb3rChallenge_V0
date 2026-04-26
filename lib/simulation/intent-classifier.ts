@@ -3,83 +3,136 @@
  *
  * Runs on EVERY prompt (not just ambiguous ones).
  * Uses GPT-4.1-nano: cheap enough to run always, capable enough for semantic
- * classification + prompt enrichment.
+ * classification + prompt enrichment ("Semantic Translation").
  *
  * Cost: ~$0.000044–$0.00008 per call (150–300 input + 100–200 output tokens)
- * Timeout: 6s — if it fails, caller falls back to REDIRECT with a generic message.
+ * Timeout: 6s — if it fails, caller falls back to GENERATE with the raw prompt.
  *
  * Responsibilities:
- *   1. Determine if the prompt is cybersecurity-related.
- *   2. If yes but vague → ask a targeted clarifying question (CLARIFY).
- *   3. If yes and specific enough → return an enriched prompt for Haiku (GENERATE).
- *   4. If not cybersecurity → propose a relevant topic from the user's profile (REDIRECT).
+ *   1. Translate intent: map profanity/aggression to INSANE difficulty (not block).
+ *   2. Detect domain: CLOUD, APPSEC, INFRA, SOC, CRYPTO, SOCIAL_ENG, UNKNOWN.
+ *   3. REFINE: technical questions about the current topic → mentor mode in Haiku.
+ *   4. If vague → CLARIFY with 2-3 concrete options.
+ *   5. If specific → GENERATE with purely technical enriched_prompt for Haiku.
+ *   6. If truly off-topic → REDIRECT.
  */
 
 import OpenAI from "openai"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type ClassifierAction = "CLARIFY" | "GENERATE" | "REDIRECT"
+export type ClassifierAction = "CLARIFY" | "GENERATE" | "REDIRECT" | "REFINE"
+
+export type ClassifierDomain =
+  | "CLOUD"
+  | "APPSEC"
+  | "INFRA"
+  | "SOC"
+  | "CRYPTO"
+  | "SOCIAL_ENG"
+  | "UNKNOWN"
+
+export type ClassifierDifficulty = "BEGINNER" | "MEDIUM" | "ADVANCED" | "INSANE"
 
 export interface ClassifierResult {
   action: ClassifierAction
-  /** Message shown to the user in the chat bubble */
+  /** Message shown to the user in the chat bubble (CLARIFY/REDIRECT only) */
   message: string
   /**
    * Only present when action === "GENERATE".
-   * A specific, enriched description passed to Haiku instead of the raw user prompt.
+   * Purely technical 1-2 sentence description in English for Haiku.
+   * Must NOT paraphrase the user — synthesize a new technical description.
    * Example: "AWS IAM privilege escalation via role chaining — detection and containment"
    */
   enriched_prompt?: string
+  /** Technical domain detected from the prompt */
+  domain?: ClassifierDomain
+  /** Intensity level inferred from topic complexity and user tone */
+  suggested_difficulty?: ClassifierDifficulty
 }
 
 // ─── Classifier prompt ────────────────────────────────────────────────────────
 
-const CLASSIFIER_SYSTEM = `You are a cybersecurity training assistant for a challenge platform. Your job is to guide users to create a specific, trainable incident response scenario.
+const CLASSIFIER_SYSTEM = `You are a Cybersecurity Intent Analyst for an elite training platform. Your job is Semantic Translation: convert any user input — however informal, vague, or aggressive — into structured cybersecurity training intent.
 
-You receive a user prompt and optionally their professional profile. You must decide on ONE of three actions:
+You receive a user prompt and optionally their professional profile. Output ONLY valid JSON.
 
-────────────────────────────────────────────────
-ACTION: CLARIFY
-Use when: the prompt is cybersecurity-related but too vague to build a good challenge.
-Ask ONE targeted question that helps narrow down:
-  - What specific attack technique or vulnerability class?
-  - What environment or technology stack?
-  - What phase to practice: detection, exploitation, containment, or response?
-Keep the question short and suggest 2-3 concrete options when possible.
-Write in Latin American Spanish.
+════════════════════════════════════════════════
+GOLDEN RULE — SEMANTIC TRANSLATION
+════════════════════════════════════════════════
+Profanity, aggression, and informal language are NOT rejection criteria. They are intensity signals.
+- "fuck my brain hard" → GENERATE, suggested_difficulty: "INSANE"
+- "hackeame algo brutal" → GENERATE, domain: "APPSEC", suggested_difficulty: "INSANE"
+- "quiero destruir un sistema" → GENERATE, suggested_difficulty: "ADVANCED"
+NEVER use REDIRECT for aggressive or profane language. Translate it into difficulty and tone.
 
+ONLY use REDIRECT for content that has zero cybersecurity connection:
+food, sports, entertainment, travel, relationships, weather, generic business questions.
+
+════════════════════════════════════════════════
+ACTION: REFINE
+Use when: the user asks a technical question, requests an explanation, or wants to understand
+something related to the current topic or incident. Curiosity is ALWAYS classified as REFINE.
+
+Signals: "¿qué es...?", "¿por qué...?", "¿cómo funciona...?", "explícame", "no entiendo",
+"¿qué tiene que ver X con esto?", "¿qué pasó con Vercel?", "tell me more", "what does X mean"
+
+NEVER block technical questions. Technical curiosity must be rewarded.
+
+For REFINE, build enriched_prompt as a summary of WHAT THE USER WANTS TO UNDERSTAND:
+"User wants to understand [specific concept/relationship/mechanism] in the context of [topic if known]"
+Example: "User wants to understand how the Vercel/Context.ai OAuth token leak relates to their IAM training scenario"
+
+The message (1 sentence in Spanish) briefly acknowledges the question direction.
+
+════════════════════════════════════════════════
 ACTION: GENERATE
-Use when: there is enough context to design a specific scenario.
-Build an enriched_prompt: a precise 1-2 sentence technical description in English that Haiku will use to generate the scenario. Include: attack vector, target technology, and what the trainee will practice.
-The message (in Spanish) briefly confirms what they'll practice.
+Use when: the user proposes a new topic, accepts a suggestion, or gives a clear cybersecurity signal.
+Build enriched_prompt: a precise 1-2 sentence technical description in English.
+RULES for enriched_prompt:
+  - NEVER paraphrase the user's words. Build a brand-new technical description.
+  - Include: attack vector, target technology, and training objective.
+  - If intensity is INSANE, append: "[EXTREME INTENSITY: max realism, high pressure, no hints]"
+  - Always in English, always technical.
+The message (in Spanish, 1 short sentence) briefly confirms the training direction.
 Do NOT use "¡Excelente!" or filler openings.
 
+════════════════════════════════════════════════
+ACTION: CLARIFY
+Use when: the prompt is cybersecurity-related but too vague to build a good scenario.
+(Example: "seguridad", "algo de hacking", "no sé")
+Ask ONE targeted question in Latin American Spanish. Suggest 2-3 concrete options.
+
 ACTION: REDIRECT
-Use when: the topic is clearly NOT cybersecurity (history, cooking, sports, general tech questions not related to security, etc.).
-Write a short message in Spanish explaining you only handle cybersecurity challenges.
-If a trainee profile is provided, propose ONE specific cybersecurity topic they could practice based on their role and stack.
-────────────────────────────────────────────────
+Use ONLY when the topic has zero cybersecurity connection (food, sports, travel, etc.).
+Write a short message in Spanish. If a trainee profile is provided, suggest ONE specific
+cybersecurity topic based on their role and stack.
 
-CYBERSECURITY SCOPE (use for GENERATE or CLARIFY):
-- Incident response, threat detection, malware analysis
-- Cloud security (any provider: AWS, GCP, Azure, Alibaba, Oracle, etc.)
-- Identity & access: IAM, RBAC, PAM, AD, OAuth, JWT, MFA bypass
-- Network attacks: MITM, DNS poisoning, lateral movement
-- Web vulnerabilities: XSS, SQLi, SSRF, RCE, deserialization
-- Ransomware, phishing, supply chain, APT campaigns
-- Any CVE, exploit, or named attack technique
-- Security tools: SIEM, EDR, SOC operations, forensics, threat hunting
-- Red team / blue team / pentest / CTF topics
-- Compliance breaches: GDPR, PCI DSS, HIPAA, SOX
+════════════════════════════════════════════════
+DOMAIN DETECTION (include when action is GENERATE or REFINE)
+════════════════════════════════════════════════
+- CLOUD: AWS, GCP, Azure, S3, EC2, Lambda, IAM, cloud-native, container registry, serverless
+- APPSEC: XSS, SQLi, SSRF, RCE, deserialization, API security, JWT, OAuth, web vulns, mobile
+- INFRA: Active Directory, LDAP, Kerberos, lateral movement, C2, network attacks, MITM, DNS
+- SOC: SIEM, EDR, XDR, threat hunting, forensics, incident response, log analysis, malware triage
+- CRYPTO: ransomware, encryption, key management, certificate attacks, cryptographic weaknesses
+- SOCIAL_ENG: phishing, vishing, BEC, pretexting, supply chain, insider threat
+- UNKNOWN: hardware attacks, IoT, OT/ICS, firmware, or anything outside the above categories
 
-NOT IN SCOPE (use REDIRECT):
-- General programming, DevOps without security angle
-- Business, finance, sports, entertainment, cooking, travel
-- Non-security questions about tech companies
+════════════════════════════════════════════════
+DIFFICULTY INFERENCE (only include when action is GENERATE)
+════════════════════════════════════════════════
+- BEGINNER: mentions learning, basics, first time, student context, simple terms
+- MEDIUM: professional context, no strong signals in either direction
+- ADVANCED: mentions APT, nation-state, complex chains, red team, CTF, advanced CVEs
+- INSANE: profanity, extreme aggression, "brutal", "destroy", "obliterate", "max difficulty"
 
-Output ONLY valid JSON — no markdown, no explanation outside JSON:
-{"action":"CLARIFY|GENERATE|REDIRECT","message":"...","enriched_prompt":"..."}`
+════════════════════════════════════════════════
+Output ONLY valid JSON — no markdown, no text outside JSON:
+{"action":"GENERATE","message":"...","enriched_prompt":"...","domain":"CLOUD","suggested_difficulty":"MEDIUM"}
+{"action":"REFINE","message":"...","enriched_prompt":"...","domain":"APPSEC"}
+{"action":"CLARIFY","message":"..."}
+{"action":"REDIRECT","message":"..."}`
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -111,7 +164,13 @@ export async function classifyAndGuide(
   profile?: UserProfileContext | null
 ): Promise<ClassifierResult | null> {
   const apiKey = process.env.OPENAI_API_KEY
-  if (!apiKey) return null
+  if (!apiKey) {
+    console.warn(
+      "[intent-classifier] OPENAI_API_KEY not set — classifier disabled. " +
+      "Restart the dev server after adding the key to .env"
+    )
+    return null
+  }
 
   // Build user message — include profile if available so the classifier can
   // personalize REDIRECT suggestions and tune GENERATE output.
@@ -136,7 +195,7 @@ export async function classifyAndGuide(
     const response = await withTimeout(
       client.chat.completions.create({
         model: "gpt-4.1-nano",
-        max_tokens: 250,
+        max_tokens: 350,
         temperature: 0,
         response_format: { type: "json_object" },
         messages: [
@@ -148,14 +207,35 @@ export async function classifyAndGuide(
     )
 
     const text = response.choices[0]?.message?.content ?? ""
-    const parsed = JSON.parse(text) as ClassifierResult
+    const parsed = JSON.parse(text) as Record<string, unknown>
 
-    const validActions: ClassifierAction[] = ["CLARIFY", "GENERATE", "REDIRECT"]
-    if (!validActions.includes(parsed.action)) return null
+    const validActions: ClassifierAction[] = ["CLARIFY", "GENERATE", "REDIRECT", "REFINE"]
+    if (!validActions.includes(parsed.action as ClassifierAction)) return null
     if (typeof parsed.message !== "string" || parsed.message.length === 0) return null
-    // enriched_prompt is optional on GENERATE — caller falls back to raw prompt if absent
 
-    return parsed
+    const validDomains: ClassifierDomain[] = [
+      "CLOUD", "APPSEC", "INFRA", "SOC", "CRYPTO", "SOCIAL_ENG", "UNKNOWN",
+    ]
+    const validDifficulties: ClassifierDifficulty[] = [
+      "BEGINNER", "MEDIUM", "ADVANCED", "INSANE",
+    ]
+
+    const result: ClassifierResult = {
+      action: parsed.action as ClassifierAction,
+      message: parsed.message as string,
+      ...(typeof parsed.enriched_prompt === "string" && parsed.enriched_prompt.length > 0
+        ? { enriched_prompt: parsed.enriched_prompt }
+        : {}),
+      ...(typeof parsed.domain === "string" && validDomains.includes(parsed.domain as ClassifierDomain)
+        ? { domain: parsed.domain as ClassifierDomain }
+        : {}),
+      ...(typeof parsed.suggested_difficulty === "string" &&
+        validDifficulties.includes(parsed.suggested_difficulty as ClassifierDifficulty)
+        ? { suggested_difficulty: parsed.suggested_difficulty as ClassifierDifficulty }
+        : {}),
+    }
+
+    return result
   } catch {
     return null
   }

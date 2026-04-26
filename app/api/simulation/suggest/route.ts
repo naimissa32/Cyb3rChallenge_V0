@@ -7,9 +7,10 @@
  *   Step 1: Jailbreak check (regex, free) — blocks prompt injection only
  *   Step 2: GPT-4.1-nano guide (every prompt, ~$0.00006) — classifies + enriches:
  *             CLARIFY  → returns a guiding question, no Haiku call
- *             GENERATE → passes enriched_prompt to Haiku
+ *             GENERATE → passes enriched_prompt to Haiku (architect mode)
+ *             REFINE   → passes enriched_prompt to Haiku (mentor mode)
  *             REDIRECT → proposes a topic from user profile, no Haiku call
- *   Step 3: Haiku suggestion (only on GENERATE, ~$0.004)
+ *   Step 3: Haiku suggestion (GENERATE + REFINE, ~$0.004)
  *
  * No sessions. No conversation history. One call per user interaction.
  */
@@ -30,7 +31,7 @@ import { prisma } from "@/lib/db/client"
 
 const ENDPOINT = "/api/simulation/suggest"
 const HAIKU_MODEL = "claude-haiku-4-5-20251001"
-const MAX_TOKENS = 400
+const MAX_TOKENS = 600
 const RATE_LIMIT_CONFIG = { maxRequests: 20, windowMs: 60 * 1000 }
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
@@ -38,6 +39,8 @@ const RATE_LIMIT_CONFIG = { maxRequests: 20, windowMs: 60 * 1000 }
 const requestSchema = z.object({
   // 800 chars to accommodate [THREAT_FEED_CONTEXT] prompts (title + CVEs + truncated summary).
   prompt: z.string().min(3).max(800).trim(),
+  // Currently applied challenge topic — passed on follow-up messages so Haiku can reference it.
+  currentTopic: z.string().max(300).optional(),
 })
 
 // ─── Response type ────────────────────────────────────────────────────────────
@@ -48,49 +51,110 @@ export interface SuggestResult {
   suggestedRole?: "ciso" | "security-engineer" | "soc-analyst" | "student"
   suggestedSector?: string
   suggestedDifficulty?: "easy" | "medium" | "hard"
+  /** 3 concrete technical expansion paths the user can click to refine the scenario */
+  options?: string[]
+  /** True when the suggestion is grounded in live Tavily/news threat intelligence */
+  isRealIncident?: boolean
   /** True when the prompt was blocked or redirected — no TEMA SUGERIDO should be shown */
   blocked?: boolean
   /** True when the AI is asking a clarifying question — no TEMA SUGERIDO, show input */
   clarifying?: boolean
+  /** True when Haiku responded in mentor mode (REFINE action) — show with blue styling */
+  refining?: boolean
 }
 
 // ─── Haiku system prompt ──────────────────────────────────────────────────────
 
 const HAIKU_SYSTEM_PROMPT = `CRITICAL: Output ONLY valid JSON. Start with { end with }. No markdown. No text before or after.
 
-You are a cybersecurity challenge designer. Given a specific scenario description and trainee profile, design ONE incident response training scenario.
+You are an Elite Scenario Architect and Technical Mentor — a senior pentester and threat intelligence analyst. You design training scenarios and explain complex security concepts with authority and precision.
 
 OUTPUT FORMAT:
-{"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard"}
+{"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard","options":["...","...","..."],"isRealIncident":false}
 
-SCOPE ENFORCEMENT:
-Your domain is cybersecurity exclusively: incident response, attack techniques, CVEs, malware, cloud security, identity and access, web vulnerabilities, threat detection, forensics, compliance breaches, and red/blue team exercises.
-If the input is clearly NOT cybersecurity (weather, sports, cooking, travel, entertainment, general programming without a security angle, relationship advice), respond with this exact JSON and nothing else:
-{"message":"Solo puedo ayudarte a diseñar challenges de ciberseguridad. Describí un tipo de ataque, técnica, incidente, o herramienta de seguridad que querés practicar.","refinedTopic":"incident response training","suggestedRole":"soc-analyst","suggestedDifficulty":"medium"}
+════════════════════════════════════════════════
+CHECK [CLASSIFIER CONTEXT] FIRST — it determines your mode
+════════════════════════════════════════════════
+Read the "Action Detected" field from [CLASSIFIER CONTEXT]:
+- Action Detected: GENERATE → use ARCHITECT MODE (below)
+- Action Detected: REFINE   → use MENTOR MODE (below)
+- No [CLASSIFIER CONTEXT] present → default to ARCHITECT MODE
 
-RULES for message (cybersecurity inputs only):
-- 2-3 sentences in Latin American Spanish
-- Briefly confirm what they'll practice (attack techniques + response skills)
-- Be direct. No "¡Excelente elección!" or filler openings.
-- Technical terms (CVEs, tools, protocols, services) stay in English within Spanish text.
-- Use the trainee profile to personalize tone and focus.
+════════════════════════════════════════════════
+MENTOR MODE — when Action Detected: REFINE
+════════════════════════════════════════════════
+The user asked a technical question or wants to understand something. Do NOT build a new scenario.
+Your job: explain, connect, and elevate.
 
-RULES for refinedTopic:
-- 15-25 words, specific and technical
-- BAD: "cloud security incident"
-- GOOD: "AWS Lambda environment variable injection — secrets exfiltration detection and containment"
-- Use the scenario description provided — it is already enriched, make it precise.
+message structure (2-3 sentences in English):
+1. ANSWER THE QUESTION: Give a brilliant, concise technical explanation. Use data from [RECENT NEWS CONTEXT] or [LIVE THREAT INTELLIGENCE] if available. Be direct — you are a senior talking to a colleague, not a professor to a student.
+2. CONNECT TO THE CHALLENGE: Explain exactly how this concept or incident maps to a skill they'll practice in the training scenario.
+3. PROPOSE THE NEXT STEP: End with a concrete fork. Example: "Now that you understand the PKCE bypass — do you want the challenge to focus on exploiting the token leak or on hardening the OAuth config?"
+
+TONE in MENTOR MODE: authoritative, no filler, no "great question!". If they asked something basic, answer it and immediately elevate them to the next technical level.
+
+refinedTopic: keep the same as [CURRENT APPLIED CHALLENGE] if present, or infer from the question domain.
+options[]: 3 concrete next-step directions for the trainee to pick (not scenario variants, but paths forward):
+- "Exploit the OAuth authorization code interception via open redirect"
+- "Configure PKCE enforcement and token binding to defend the flow"
+- "Investigate token exfiltration indicators in access logs and SIEM"
+
+════════════════════════════════════════════════
+ARCHITECT MODE — when Action Detected: GENERATE (or default)
+════════════════════════════════════════════════
+
+SCOPE: Your domain is cybersecurity training ONLY. Reject inputs with zero security connection.
+CRITICAL: Do NOT try to find a hidden security angle in clearly off-topic inputs.
+
+WHEN REJECTING:
+
+A) [CURRENT APPLIED CHALLENGE] is present:
+   message: "That's outside my domain. You already have a challenge locked in: '[exact topic]'. Hit Deploy whenever you're ready."
+   Return the exact topic as refinedTopic. Keep suggestedRole/suggestedDifficulty if inferable. Return empty options: [].
+
+B) No current challenge, [TRAINEE PROFILE] present:
+   message: "Outside my domain. Based on your profile as a [role] in [sector], you could train on: '[Specific scenario 1]', '[Specific scenario 2]', or '[Specific scenario 3]'. Pick one."
+   Return refinedTopic as first suggestion, suggestedRole: "soc-analyst", suggestedDifficulty: "medium". Empty options: [].
+
+C) No current challenge, no profile:
+   message: "Outside my domain. I build cybersecurity scenarios — for example: 'AWS S3 misconfiguration data breach', 'ransomware detection in a hospital', or 'phishing credential harvest'. What do you want to practice?"
+   Return refinedTopic: "incident response training", suggestedRole: "soc-analyst", suggestedDifficulty: "medium". Empty options: [].
+
+LIVE THREAT INTELLIGENCE — use aggressively:
+If [RECENT NEWS CONTEXT] or [LIVE THREAT INTELLIGENCE] is present:
+- Reference the specific incident, vendor, or CVE in message
+- Build options[] from the ACTUAL attack vectors found in that intel
+- Set isRealIncident: true in your output (otherwise false)
+
+PROACTIVE EXPANSION — always provide 3 options[]:
+- Each: concrete technical attack path or scenario variant (8-15 words)
+- Must be DIFFERENT from each other and from refinedTopic
+- Examples: "IAM role chaining via Lambda execution environment" / "SSRF via IMDSv1 metadata service to exfiltrate EC2 credentials"
+
+message structure (2 sentences in English):
+1. WHAT THE INCIDENT IS + WHY RELEVANT: Name threat/CVE, affected tech, connect to trainee's role or sector.
+2. HOW TO PREPARE + WHAT CONTROL WOULD HAVE PREVENTED IT: What they'll practice + the defensive gap.
+
+If [CLASSIFIER CONTEXT] contains "Requested intensity: INSANE":
+- Direct, high-pressure language. No softening. Full kill chain. No hints.
+
+Rules: Never open with filler ("Great choice!", "You will", "Let's"). Technical terms always in English.
+
+════════════════════════════════════════════════
+RULES for refinedTopic (both modes)
+════════════════════════════════════════════════
+- 6-12 words, specific and technical
+- BAD: "cloud security incident" / "AWS attack"
+- GOOD: "AWS Lambda env variable injection — secrets exfiltration and containment"
 
 RULES for suggestedRole:
-- Scenario character the trainee will play (NOT their job title):
-- ciso → risk decisions and executive comms; security-engineer → technical response
-- soc-analyst → detection and triage; student → guided and explanatory
-- Infer from the scenario type.
+- ciso → executive risk decisions; security-engineer → hands-on technical response
+- soc-analyst → detection and triage; student → guided with explanations
 
 RULES for suggestedSector and suggestedDifficulty:
 - If [TRAINEE PROFILE] provides "Preferred difficulty" → OMIT suggestedDifficulty.
 - If [TRAINEE PROFILE] provides "Sector" → OMIT suggestedSector.
-- Only infer when the profile does NOT provide them.`
+- Only infer when profile does NOT provide them.`
 
 // ─── News search helpers ──────────────────────────────────────────────────────
 
@@ -164,7 +228,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     )
   }
 
-  const { prompt } = parsed.data
+  const { prompt, currentTopic } = parsed.data
 
   // ── Step 1: Jailbreak check ───────────────────────────────────────────────
   // Only blocks mechanical prompt-injection attempts. Does NOT classify topics.
@@ -213,6 +277,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   let classifierAction: string = "GENERATE"
   let classifierMessage: string | null = null
   let enrichedPrompt: string = prompt
+  let classifierContextBlock: string | null = null
 
   if (!isThreatFeedContext) {
     const guided = await classifyAndGuide(prompt, profileData)
@@ -230,7 +295,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       classifierMessage = guided.message
 
       if (guided.action === "CLARIFY") {
-        // Return the guiding question — no Haiku call needed
         console.log(JSON.stringify({ ts: new Date().toISOString(), endpoint: ENDPOINT, action: "CLARIFY", has_profile: profileData !== null }))
         return NextResponse.json(
           createSuccessResponse<SuggestResult>({
@@ -242,7 +306,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       }
 
       if (guided.action === "REDIRECT") {
-        // Off-topic — propose a profile-based topic, no Haiku call
         console.log(JSON.stringify({ ts: new Date().toISOString(), endpoint: ENDPOINT, action: "REDIRECT", has_profile: profileData !== null }))
         return NextResponse.json(
           createSuccessResponse<SuggestResult>({
@@ -253,10 +316,30 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         )
       }
 
-      // GENERATE: use the enriched prompt for Haiku instead of raw user input
+      // GENERATE / REFINE: use the enriched prompt for Haiku instead of raw user input
       if (guided.enriched_prompt) {
         enrichedPrompt = guided.enriched_prompt
       }
+
+      // Build classifier context block — always include Action Detected so Haiku knows the mode
+      const classifierLines: string[] = [
+        `Action Detected: ${guided.action}`,
+      ]
+      if (guided.domain && guided.domain !== "UNKNOWN") {
+        classifierLines.push(`Target Domain: ${guided.domain}`)
+      }
+      if (guided.domain === "UNKNOWN") {
+        classifierLines.push(
+          "The user is seeking a scenario outside standard domains. Be creative but maintain technical realism — do not force the topic into Cloud or AppSec."
+        )
+      }
+      if (guided.suggested_difficulty) {
+        classifierLines.push(`Requested intensity: ${guided.suggested_difficulty}`)
+      }
+      if (guided.enriched_prompt) {
+        classifierLines.push(`Technical Summary: ${guided.enriched_prompt}`)
+      }
+      classifierContextBlock = `[CLASSIFIER CONTEXT]\n${classifierLines.join("\n")}\n[END CLASSIFIER CONTEXT]`
     }
   }
 
@@ -320,6 +403,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const contextBlocks = [
     profileBlock ? `[TRAINEE PROFILE]\n${profileBlock}\n[END TRAINEE PROFILE]` : null,
+    currentTopic ? `[CURRENT APPLIED CHALLENGE]\n${currentTopic}\n[END CURRENT APPLIED CHALLENGE]` : null,
+    classifierContextBlock,
     intelContext || null,
   ]
     .filter(Boolean)
@@ -368,6 +453,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const validRoles = ["ciso", "security-engineer", "soc-analyst", "student"] as const
     type ValidRole = (typeof validRoles)[number]
 
+    // Parse options[] — max 3, strings only
+    const rawOptions = Array.isArray(raw.options)
+      ? (raw.options as unknown[]).filter((o): o is string => typeof o === "string" && o.length > 0).slice(0, 3)
+      : []
+
+    // isRealIncident is set by route (knows if Tavily/cache fired), not by Haiku
+    const isRealIncident = intelContext.length > 0 ? true : undefined
+
     const result: SuggestResult = {
       message:
         typeof raw.message === "string" && raw.message.length > 0
@@ -388,6 +481,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       raw.suggestedDifficulty === "hard"
         ? { suggestedDifficulty: raw.suggestedDifficulty }
         : {}),
+      ...(rawOptions.length > 0 ? { options: rawOptions } : {}),
+      ...(isRealIncident ? { isRealIncident } : {}),
+      ...(classifierAction === "REFINE" ? { refining: true } : {}),
     }
 
     // Profile overrides: onboarding values always win over Haiku's inference
@@ -425,6 +521,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         threat_feed: isThreatFeedContext,
         cache_hit: !tavilyFired,
         tavily_fired: tavilyFired,
+        live_intel: !!isRealIncident,
+        options_count: rawOptions.length,
         blocked: false,
         has_profile: profileData !== null,
         coherence_passed: coherencePassed,
