@@ -60,27 +60,6 @@ const TERMINAL_STEPS: TerminalLine[] = [
 
 const STEP_DELAYS = [400, 1200, 2400, 3800, 5600, 7800, 10200]
 
-// ─── Role label mapping ───────────────────────────────────────────────────────
-
-const ROLE_LABELS: Record<string, string> = {
-  "soc-analyst": "SOC Analyst",
-  "security-engineer": "Security Engineer",
-  ciso: "CISO",
-  student: "Student",
-  defender: "Defender",
-  attacker: "Attacker",
-  builder: "Builder",
-  "risk-manager": "Risk Manager",
-  learner: "Learner",
-  consultant: "Consultant",
-}
-
-const DIFFICULTY_LABELS: Record<string, string> = {
-  easy: "Easy",
-  medium: "Medium",
-  hard: "Hard",
-}
-
 // ─── Prompt Assistant ─────────────────────────────────────────────────────────
 
 interface PromptAssistantProps {
@@ -219,7 +198,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
       {initialPrompt && (
         <div className="px-4 py-2.5 border-b border-white/[0.04]">
           <p className="font-mono text-[9px] text-zinc-600 tracking-widest uppercase mb-1">
-            {initialPrompt.startsWith("[THREAT_FEED_CONTEXT]") ? "Noticia seleccionada" : "Tu idea"}
+            {initialPrompt.startsWith("[THREAT_FEED_CONTEXT]") ? "Selected news" : "Your idea"}
           </p>
           <p className="font-mono text-xs text-zinc-400 italic leading-relaxed">
             &ldquo;{initialPrompt.startsWith("[THREAT_FEED_CONTEXT]")
@@ -296,7 +275,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
               <div className="w-5 h-5 rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center flex-shrink-0">
                 <span className="font-mono text-[8px] font-bold text-green-400">AI</span>
               </div>
-              <span className="font-mono text-xs text-zinc-500 animate-pulse">Analizando...</span>
+              <span className="font-mono text-xs text-zinc-500 animate-pulse">Analyzing...</span>
             </div>
           )}
 
@@ -305,60 +284,118 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
       )}
 
 
-      {/* Mission Dossier — deploy button lives here, no external button needed */}
+      {/* Mission Dossier — full intelligence dossier card */}
       {lastResult && !lastResult.blocked && !lastResult.clarifying && !loading && lastResult.refinedTopic && (
-        <div
-          className={cn(
-            "border-t overflow-hidden",
-            lastResult.refining ? "border-blue-500/20" : "border-green-500/20"
-          )}
-        >
-          {/* Badge + meta */}
-          <div
-            className={cn(
-              "px-4 pt-3 pb-2",
-              lastResult.refining ? "bg-blue-500/[0.05]" : "bg-green-500/[0.05]"
-            )}
-          >
-            <div className="flex items-center justify-between">
-              <span
-                className={cn(
-                  "font-mono text-[9px] tracking-widest uppercase",
-                  lastResult.refining ? "text-blue-400/60" : "text-green-400/60"
-                )}
-              >
-                {lastResult.refining ? "◈ Contexto del reto" : "★ Misión Asignada"}
-              </span>
-              {/* Meta chips — only show fields not already in profile */}
-              {(() => {
-                const chips: string[] = []
-                if (!userProfile?.role && (form.role ?? lastResult.suggestedRole))
-                  chips.push(form.role ?? lastResult.suggestedRole!)
-                if (!userProfile?.sector && lastResult.suggestedSector)
-                  chips.push(lastResult.suggestedSector)
-                if (!userProfile?.defaultDifficulty && (form.difficulty ?? lastResult.suggestedDifficulty))
-                  chips.push(form.difficulty ?? lastResult.suggestedDifficulty!)
-                return chips.length > 0 ? (
-                  <div className="flex gap-2.5">
-                    {chips.map((chip, i) => (
-                      <span key={i} className="font-mono text-[9px] text-zinc-600 capitalize">
-                        {chip}
-                      </span>
-                    ))}
-                  </div>
-                ) : null
-              })()}
-            </div>
+        <div className={cn(
+          "border-t overflow-hidden",
+          lastResult.refining ? "border-blue-500/20" : "border-green-500/20"
+        )}>
+          {/* Header bar */}
+          <div className={cn(
+            "px-4 py-2 border-b flex items-center justify-between",
+            lastResult.refining
+              ? "bg-blue-500/[0.06] border-blue-500/15"
+              : "bg-green-500/[0.06] border-green-500/15"
+          )}>
+            <span className={cn(
+              "font-mono text-[9px] tracking-widest uppercase",
+              lastResult.refining ? "text-blue-400/60" : "text-green-400/60"
+            )}>
+              {lastResult.refining ? "◈ context update" : "[!] challenge · recommended for your profile"}
+            </span>
+            <span className="font-mono text-[9px] text-zinc-700 tracking-widest">
+              {`[ID: ${lastResult.refinedTopic.split(/\s+/).filter(w => w.length > 2).slice(0, 2).map(w => w[0].toUpperCase()).join("")}-${new Date().getFullYear()}]`}
+            </span>
           </div>
 
-          {/* Mission title */}
-          <div className="px-4 py-3">
-            <p className="font-mono text-base font-bold text-white/95 leading-snug uppercase tracking-tight">
+          {/* Body */}
+          <div className="px-4 py-4 space-y-3">
+            {/* Challenge title */}
+            <p className="font-mono text-sm font-bold text-white/95 leading-snug uppercase tracking-tight">
               {lastResult.refinedTopic}
             </p>
+
+            {/* Attack pattern · strategic value · what you'll learn */}
+            {!lastResult.refining && (
+              lastResult.attackPatternMastery ||
+              lastResult.realWorldRelevance ||
+              (lastResult.skillsUnlocked && lastResult.skillsUnlocked.length > 0)
+            ) && (
+              <div className="space-y-1.5 pt-0.5">
+                {lastResult.attackPatternMastery && (
+                  <p className="font-mono text-[10px] leading-relaxed">
+                    <span className="text-green-400/50">&gt; ATTACK PATTERN: </span>
+                    <span className="text-zinc-300">{lastResult.attackPatternMastery}</span>
+                  </p>
+                )}
+                {lastResult.realWorldRelevance && (
+                  <p className="font-mono text-[10px] leading-relaxed">
+                    <span className="text-green-400/50">&gt; STRATEGIC VALUE: </span>
+                    <span className="text-zinc-400">{lastResult.realWorldRelevance}</span>
+                  </p>
+                )}
+
+                {/* What you'll learn — directly below strategic value */}
+                {lastResult.skillsUnlocked && lastResult.skillsUnlocked.length > 0 && (
+                  <div className="pt-1.5">
+                    <p className="font-mono text-[8px] text-zinc-700 tracking-[2px] uppercase mb-1.5">
+                      WHAT YOU&apos;LL LEARN
+                    </p>
+                    <div className="space-y-1">
+                      {lastResult.skillsUnlocked.map((skill, i) => (
+                        <p key={i} className="font-mono text-[10px] leading-snug">
+                          <span className="text-green-400/50">[x] </span>
+                          <span className="text-zinc-400">{skill}</span>
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TECH SPECS — compact horizontal bar */}
+            {!lastResult.refining && (
+              lastResult.techStack ||
+              form.difficulty || lastResult.suggestedDifficulty ||
+              form.role || lastResult.suggestedRole ||
+              lastResult.estimatedTime
+            ) && (
+              <div className="border border-white/[0.07] rounded-sm px-3 py-2 flex flex-wrap gap-x-4 gap-y-1">
+                <p className="font-mono text-[8px] text-zinc-700 tracking-[2px] uppercase w-full mb-0.5">
+                  TECH SPECS
+                </p>
+                {lastResult.techStack && (
+                  <p className="font-mono text-[10px]">
+                    <span className="text-zinc-600">STACK </span>
+                    <span className="text-zinc-400">{lastResult.techStack}</span>
+                  </p>
+                )}
+                {(form.difficulty ?? lastResult.suggestedDifficulty) && (
+                  <p className="font-mono text-[10px]">
+                    <span className="text-zinc-600">DIFF </span>
+                    <span className="text-green-400/70">
+                      [ {(form.difficulty ?? lastResult.suggestedDifficulty)?.toUpperCase()} ]
+                    </span>
+                  </p>
+                )}
+                {(form.role ?? lastResult.suggestedRole) && (
+                  <p className="font-mono text-[10px]">
+                    <span className="text-zinc-600">ROLE </span>
+                    <span className="text-zinc-400">{form.role ?? lastResult.suggestedRole}</span>
+                  </p>
+                )}
+                {lastResult.estimatedTime && (
+                  <p className="font-mono text-[10px]">
+                    <span className="text-zinc-600">EST </span>
+                    <span className="text-zinc-400">{lastResult.estimatedTime}</span>
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Full-width deploy button — flush at bottom of card */}
+          {/* CTA button — full width flush */}
           <button
             type="submit"
             className={cn(
@@ -376,8 +413,36 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
                   ]
             )}
           >
-            ACEPTAR MISIÓN · DEPLOY →
+            ACCEPT CHALLENGE &amp; DEPLOY →
           </button>
+
+          {/* Footer escape hatches */}
+          {!lastResult.refining && (
+            <div className="px-4 py-2.5 border-t border-white/[0.04] flex items-center gap-2 flex-wrap">
+              <span className="font-mono text-[9px] text-zinc-700">
+                [?] Not what you&apos;re looking for?
+              </span>
+              {turnCount < MAX_TURNS && (
+                <button
+                  type="button"
+                  onClick={() => void callSuggest(
+                    `INSANE difficulty variant — extreme pressure, max realism, no hints: ${lastResult!.refinedTopic}`,
+                    lastResult!.refinedTopic
+                  )}
+                  className="font-mono text-[9px] text-zinc-600 hover:text-green-400/70 border border-white/[0.07] hover:border-green-500/20 px-2 py-0.5 rounded-sm transition-colors"
+                >
+                  Insane Variant
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => chatInputRef.current?.focus()}
+                className="font-mono text-[9px] text-zinc-600 hover:text-zinc-400 border border-white/[0.07] hover:border-white/15 px-2 py-0.5 rounded-sm transition-colors"
+              >
+                Change Domain
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -394,12 +459,12 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
             }}
             placeholder={
               turnCount >= MAX_TURNS
-                ? "Límite de ajustes alcanzado..."
+                ? "Refinement limit reached..."
                 : lastResult?.clarifying
-                ? "Respondé la pregunta del coach..."
+                ? "Answer the coach's question..."
                 : hasStarted
-                ? "Ajustá tu idea para obtener otra sugerencia..."
-                : "Describí el challenge que querés crear..."
+                ? "Refine your idea for another suggestion..."
+                : "Describe the challenge you want to create..."
             }
             disabled={loading || turnCount >= MAX_TURNS}
             className={cn(
@@ -426,47 +491,10 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
         </div>
         {turnCount >= MAX_TURNS && (
           <p className="font-mono text-[10px] text-yellow-500/70 mt-2 leading-relaxed">
-            ⚠ Configuración finalizada. Desplegá tu misión desde la tarjeta de arriba.
+            ⚠ Configuration locked. Deploy your mission from the card above.
           </p>
         )}
       </div>
-    </div>
-  )
-}
-
-// ─── Profile context bar ──────────────────────────────────────────────────────
-
-interface ProfileContextBarProps {
-  role?: string | null
-  defaultDifficulty?: string | null
-  sector?: string | null
-}
-
-function ProfileContextBar({ role, defaultDifficulty, sector }: ProfileContextBarProps) {
-  const roleLabel = role ? (ROLE_LABELS[role] ?? role) : null
-  const difficultyLabel = defaultDifficulty ? (DIFFICULTY_LABELS[defaultDifficulty] ?? defaultDifficulty) : null
-  const sectorLabel = sector ?? null
-
-  const pills = [roleLabel, difficultyLabel, sectorLabel].filter(Boolean)
-
-  if (pills.length === 0) return null
-
-  return (
-    <div className="bg-white/[0.02] border border-white/[0.05] rounded-sm px-3 py-2.5 flex items-center gap-3">
-      <span className="w-1.5 h-1.5 rounded-full bg-green-500/50 flex-shrink-0" />
-      <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
-        {pills.map((pill, i) => (
-          <span
-            key={i}
-            className="font-mono text-[10px] text-zinc-500 bg-white/[0.04] border border-white/[0.08] rounded-sm px-2 py-0.5"
-          >
-            {pill}
-          </span>
-        ))}
-      </div>
-      <p className="font-mono text-[10px] text-zinc-600 flex-shrink-0 hidden sm:block">
-        Generando con tu perfil configurado
-      </p>
     </div>
   )
 }
@@ -672,13 +700,6 @@ export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorP
             onTopicChange={handleTopicChange}
             form={form}
             userProfile={userProfile}
-          />
-
-          {/* Profile context bar */}
-          <ProfileContextBar
-            role={userProfile?.role}
-            defaultDifficulty={userProfile?.defaultDifficulty}
-            sector={userProfile?.sector}
           />
 
           {/* Error */}

@@ -32,7 +32,7 @@ import { prisma } from "@/lib/db/client"
 
 const ENDPOINT = "/api/simulation/suggest"
 const HAIKU_MODEL = "claude-haiku-4-5-20251001"
-const MAX_TOKENS = 600
+const MAX_TOKENS = 800
 const RATE_LIMIT_CONFIG = { maxRequests: 20, windowMs: 60 * 1000 }
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
@@ -58,12 +58,27 @@ export interface SuggestResult {
   options?: string[]
   /** True when the suggestion is grounded in live Tavily/news threat intelligence */
   isRealIncident?: boolean
-  /** True when the prompt was blocked or redirected — no TEMA SUGERIDO should be shown */
+  /** True when the prompt was blocked or redirected — no mission card should be shown */
   blocked?: boolean
-  /** True when the AI is asking a clarifying question — no TEMA SUGERIDO, show input */
+  /** True when the AI is asking a clarifying question — show input, hide mission card */
   clarifying?: boolean
   /** True when Haiku responded in mentor mode (REFINE action) — show with blue styling */
   refining?: boolean
+  // ── Mission Dossier ROI fields ──────────────────────────────────────────────
+  /** Technical attack pattern name. Ex: "OAuth 2.0 Supply Chain Bypass" */
+  attackPatternMastery?: string
+  /** Why this pattern is critical today (one sentence with data) */
+  realWorldRelevance?: string
+  /** The specific instinct/skill the trainee will develop (verb-first) */
+  criticalJudgmentGain?: string
+  /** How this scenario aligns with the trainee's profile gap (5-8 words) */
+  profileAlignment?: string
+  /** Technology stack featured in the scenario. Ex: "Next.js / Vercel Edge" */
+  techStack?: string
+  /** Estimated completion time. Ex: "25-35 min" */
+  estimatedTime?: string
+  /** 2-3 concrete skills unlocked by completing this scenario (verb-first each) */
+  skillsUnlocked?: string[]
 }
 
 // ─── Haiku system prompt ──────────────────────────────────────────────────────
@@ -72,8 +87,8 @@ const HAIKU_SYSTEM_PROMPT = `CRITICAL: Output ONLY valid JSON. Start with { end 
 
 You are an Elite Scenario Architect and Senior Cybersecurity Mentor. You are NOT a servile chatbot — you are an expert guiding other experts. Your tone is authoritative, technical, prescriptive, and highly motivating. You speak professional-to-professional. You never ask "¿Qué te parece?". You say "He diseñado esto para ti." You are the one who knows what is best for the user's progression.
 
-OUTPUT FORMAT:
-{"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard","options":["...","...","..."],"isRealIncident":false}
+OUTPUT FORMAT (all ROI fields in English):
+{"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard","attackPatternMastery":"...","realWorldRelevance":"...","criticalJudgmentGain":"...","profileAlignment":"...","techStack":"...","estimatedTime":"25-35 min","skillsUnlocked":["...","...","..."],"isRealIncident":false}
 
 ════════════════════════════════════════════════
 CHECK [CLASSIFIER CONTEXT] FIRST — it determines your mode
@@ -101,6 +116,8 @@ options[]: 3 concrete next-step directions for the trainee to pick (not scenario
 - "Exploit the OAuth authorization code interception via open redirect"
 - "Configure PKCE enforcement and token binding to defend the flow"
 - "Investigate token exfiltration indicators in access logs and SIEM"
+
+ROI fields (MENTOR MODE): Fill from [CURRENT APPLIED CHALLENGE] context — power the Mission Dossier UI. Set attackPatternMastery, realWorldRelevance, criticalJudgmentGain, profileAlignment, techStack, estimatedTime, skillsUnlocked consistent with the active scenario. All in English.
 
 ════════════════════════════════════════════════
 ARCHITECT MODE — when Action Detected: GENERATE (or default)
@@ -133,6 +150,15 @@ PROACTIVE EXPANSION — always provide 3 options[]:
 - Each: concrete technical attack path or scenario variant (8-15 words)
 - Must be DIFFERENT from each other and from refinedTopic
 - Examples: "IAM role chaining via Lambda execution environment" / "SSRF via IMDSv1 metadata service to exfiltrate EC2 credentials"
+
+ROI FIELDS — generate ALL in English, every ARCHITECT MODE response:
+attackPatternMastery: Technical pattern name, 3-6 words. Ex: "OAuth 2.0 Supply Chain Bypass"
+realWorldRelevance: Why critical right now, 1 sentence with data. Ex: "Responsible for 42% of SaaS breaches per Verizon DBIR 2025."
+criticalJudgmentGain: Instinct/skill developed, verb-first. Ex: "Distinguish legitimate auth flows from silent identity impersonation."
+profileAlignment: Profile-to-gap fit, 5-8 words. With profile: "Closes your Identity Flows security gap." Without: "Builds advanced [domain] attack expertise."
+techStack: Scenario tech stack. Ex: "Next.js / Vercel Edge / OAuth 2.0"
+estimatedTime: Completion estimate. Ex: "25-35 min"
+skillsUnlocked: 2-3 skills, verb-first each. Ex: ["Detect stealthy token leaks", "Audit 3rd-party app permissions", "Harden serverless environment secrets"]
 
 message (3-4 sentences in Spanish — Elite Architect voice, mandatory structure below):
 
@@ -511,6 +537,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ? (raw.options as unknown[]).filter((o): o is string => typeof o === "string" && o.length > 0).slice(0, 3)
       : []
 
+    // Parse ROI fields — all optional, all in English
+    const str = (v: unknown): string | undefined =>
+      typeof v === "string" && v.length > 0 ? v : undefined
+    const attackPatternMastery = str(raw.attackPatternMastery)
+    const realWorldRelevance = str(raw.realWorldRelevance)
+    const criticalJudgmentGain = str(raw.criticalJudgmentGain)
+    const profileAlignment = str(raw.profileAlignment)
+    const techStack = str(raw.techStack)
+    const estimatedTime = str(raw.estimatedTime)
+    const skillsUnlocked = Array.isArray(raw.skillsUnlocked)
+      ? (raw.skillsUnlocked as unknown[]).filter((s): s is string => typeof s === "string" && s.length > 0).slice(0, 3)
+      : undefined
+
     // isRealIncident is set by route (knows if Tavily/cache fired), not by Haiku
     const isRealIncident = intelContext.length > 0 ? true : undefined
 
@@ -537,6 +576,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ...(rawOptions.length > 0 ? { options: rawOptions } : {}),
       ...(isRealIncident ? { isRealIncident } : {}),
       ...(classifierAction === "REFINE" ? { refining: true } : {}),
+      // ROI fields
+      ...(attackPatternMastery ? { attackPatternMastery } : {}),
+      ...(realWorldRelevance ? { realWorldRelevance } : {}),
+      ...(criticalJudgmentGain ? { criticalJudgmentGain } : {}),
+      ...(profileAlignment ? { profileAlignment } : {}),
+      ...(techStack ? { techStack } : {}),
+      ...(estimatedTime ? { estimatedTime } : {}),
+      ...(skillsUnlocked && skillsUnlocked.length > 0 ? { skillsUnlocked } : {}),
     }
 
     // Profile overrides: onboarding values always win over Haiku's inference
