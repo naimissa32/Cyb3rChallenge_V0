@@ -48,6 +48,7 @@ export function useSaveSession(): { saved: boolean; error: string | null } {
       terminalCommandLog: debriefData.terminalCommandLog,
       actualSequence: debriefData.actualSequence,
       optimalSequence: debriefData.optimalSequence,
+      hintCount: 0, // TODO: track via store when hintAction counting is implemented
       // Include scenario data for auto-persist
       scenarioData: JSON.stringify(scenario),
       scenarioTitle: scenario.title,

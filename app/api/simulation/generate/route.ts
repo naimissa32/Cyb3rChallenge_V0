@@ -14,6 +14,7 @@ import { performResearch } from "@/lib/research/research-agent"
 import { generateScenario } from "@/lib/simulation/scenario-generator"
 import { createClient } from "@/lib/supabase/server"
 import { prisma } from "@/lib/db/client"
+import { fetchProgressCache } from "@/lib/simulation/progress-cache"
 import type { ScenarioGenerationInput } from "@/types/simulation"
 
 const ENDPOINT = "/api/simulation/generate"
@@ -211,8 +212,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       data: { topic: parsed.data.topic, role: parsed.data.role, sector: parsed.data.sector, difficulty: parsed.data.difficulty },
     })
 
-    // Research + user profile + recent sessions in parallel (no added latency)
-    const [research, recentSessions, userProfile] = await Promise.all([
+    // Research + user profile + recent sessions + progress cache in parallel (no added latency)
+    const [research, recentSessions, userProfile, progressCache] = await Promise.all([
       performResearch({
         topic: parsed.data.topic,
         keywords: [parsed.data.topic, parsed.data.sector ?? "cybersecurity", "incident response"],
@@ -234,7 +235,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         where: { userId: user.id },
         select: { sector: true, companySize: true, regulations: true, role: true, defaultDifficulty: true },
       }),
+      fetchProgressCache(user.id),
     ])
+
+    // Build personalization context from progress cache — injected into ScenarioGenerationInput
+    // so the scenario generator can reinforce weak areas and avoid already-covered categories.
+    const progressContext: string[] = []
+    if (progressCache) {
+      if (progressCache.weakestCategory) {
+        progressContext.push(`User is weakest in: ${progressCache.weakestCategory}`)
+      }
+      if (progressCache.untouchedCategories.length > 0) {
+        progressContext.push(`Never practiced: ${progressCache.untouchedCategories.slice(0, 4).join(", ")}`)
+      }
+      if (progressCache.recentSlugs.length > 0) {
+        progressContext.push(`Avoid repeating: ${progressCache.recentSlugs.slice(0, 3).join(", ")}`)
+      }
+    }
+    const personalizationContext = progressContext.length > 0 ? progressContext.join(". ") + "." : undefined
 
     const input: ScenarioGenerationInput = {
       topic: parsed.data.topic,
@@ -242,7 +260,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       sector: parsed.data.sector,
       difficulty: parsed.data.difficulty ?? (userProfile?.defaultDifficulty as ScenarioGenerationInput["difficulty"] | undefined),
       focus: parsed.data.focus,
-      context: parsed.data.context,
+      context: parsed.data.context ?? personalizationContext,
     }
 
     if (!research.validated) {

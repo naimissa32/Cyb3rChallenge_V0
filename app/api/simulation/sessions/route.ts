@@ -11,6 +11,7 @@ import { getCurrentUser } from "@/lib/middleware/auth"
 import { stringifyJsonField } from "@/lib/db/helpers"
 import { createSuccessResponse, createErrorResponse, ApiErrorCode } from "@/types/api"
 import { recomputePercentiles } from "@/lib/simulation/percentile-calculator"
+import { upsertProgressCache } from "@/lib/simulation/progress-cache"
 import { saveSessionSchema, sessionHistoryQuerySchema } from "@/lib/validations/simulation"
 import type { SessionSummary } from "@/types/simulation-api"
 
@@ -66,6 +67,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       )
     }
 
+    // Detect replay: has this user completed this exact scenario before?
+    const priorPlays = await prisma.simulationSession.count({
+      where: { userId: user.id, scenarioId: scenario.id },
+    })
+    const isReplay = priorPlays > 0
+
     // Create session
     const session = await prisma.simulationSession.create({
       data: {
@@ -84,6 +91,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         actionLog: stringifyJsonField(input.actionLog) ?? "[]",
         actualSeq: stringifyJsonField(input.actualSequence) ?? "[]",
         optimalSeq: stringifyJsonField(input.optimalSequence) ?? "[]",
+        // Personalization tracking
+        scenarioCategory: scenario.category,
+        hintCount: input.hintCount,
+        isReplay,
       },
     })
 
@@ -107,6 +118,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     recomputePercentiles(scenario.id, input.difficulty).catch(() => {
       // Silently swallow — percentile computation is best-effort
     })
+
+    // Update personalization cache (non-blocking — failure cannot affect the response)
+    upsertProgressCache({
+      userId: user.id,
+      scenarioId: scenario.id,
+      scenarioSlug: input.scenarioSlug,
+      scenarioCategory: scenario.category,
+      score: input.score,
+      maxScore: input.maxScore,
+      timeSec: input.timeSec,
+      outcome: input.outcome,
+      speed: input.skillProfile.speed,
+      methodology: input.skillProfile.methodology,
+      riskAssess: input.skillProfile.riskAssessment,
+      techDepth: input.skillProfile.technicalDepth,
+      communication: input.skillProfile.communication,
+    }).catch(() => { /* errors logged inside upsertProgressCache */ })
 
     return NextResponse.json(
       createSuccessResponse({ sessionId: session.id }),

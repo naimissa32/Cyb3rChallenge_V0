@@ -151,6 +151,13 @@ PROACTIVE EXPANSION — always provide 3 options[]:
 - Must be DIFFERENT from each other and from refinedTopic
 - Examples: "IAM role chaining via Lambda execution environment" / "SSRF via IMDSv1 metadata service to exfiltrate EC2 credentials"
 
+TRAINEE HISTORY — apply when [TRAINEE HISTORY] is present:
+- NEVER PRACTICED categories → strongly prefer one of them for refinedTopic (exploration over reinforcement)
+- WEAK AREA → design refinedTopic to directly exercise that specific skill gap
+- AVOID REPEATING slugs → ensure refinedTopic does not replicate those exact scenarios
+- Profile gap takes priority over the user's vague topic preference when a clear gap exists
+- profileAlignment must reference the specific gap: "Closes your [category] coverage gap." or "Strengthens your weak [category] skills."
+
 ROI FIELDS — generate ALL in English, every ARCHITECT MODE response:
 attackPatternMastery: Technical pattern name, 3-6 words. Ex: "OAuth 2.0 Supply Chain Bypass"
 realWorldRelevance: Why critical right now, 1 sentence with data. Ex: "Responsible for 42% of SaaS breaches per Verizon DBIR 2025."

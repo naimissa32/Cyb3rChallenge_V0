@@ -61,6 +61,8 @@ export const saveSessionSchema = z.object({
   terminalCommandLog: z.array(terminalCommandLogSchema).default([]),
   actualSequence: z.array(actionIdSchema),
   optimalSequence: z.array(actionIdSchema),
+  // Personalization tracking
+  hintCount: z.number().int().min(0).default(0),
   // Optional scenario data for auto-persist
   scenarioData: z.string().optional(),
   scenarioTitle: z.string().max(100).optional(),

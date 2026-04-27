@@ -315,10 +315,12 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
               {lastResult.refinedTopic}
             </p>
 
-            {/* Attack pattern · strategic value · what you'll learn */}
+            {/* Attack pattern · strategic value · profile fit · judgment gain · what you'll learn */}
             {!lastResult.refining && (
               lastResult.attackPatternMastery ||
               lastResult.realWorldRelevance ||
+              lastResult.profileAlignment ||
+              lastResult.criticalJudgmentGain ||
               (lastResult.skillsUnlocked && lastResult.skillsUnlocked.length > 0)
             ) && (
               <div className="space-y-1.5 pt-0.5">
@@ -334,8 +336,20 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
                     <span className="text-zinc-400">{lastResult.realWorldRelevance}</span>
                   </p>
                 )}
+                {lastResult.profileAlignment && (
+                  <p className="font-mono text-[10px] leading-relaxed">
+                    <span className="text-green-400/50">&gt; WHY YOU: </span>
+                    <span className="text-zinc-400">{lastResult.profileAlignment}</span>
+                  </p>
+                )}
+                {lastResult.criticalJudgmentGain && (
+                  <p className="font-mono text-[10px] leading-relaxed">
+                    <span className="text-green-400/50">&gt; JUDGMENT GAIN: </span>
+                    <span className="text-zinc-400">{lastResult.criticalJudgmentGain}</span>
+                  </p>
+                )}
 
-                {/* What you'll learn — directly below strategic value */}
+                {/* What you'll learn — directly below judgment gain */}
                 {lastResult.skillsUnlocked && lastResult.skillsUnlocked.length > 0 && (
                   <div className="pt-1.5">
                     <p className="font-mono text-[8px] text-zinc-700 tracking-[2px] uppercase mb-1.5">

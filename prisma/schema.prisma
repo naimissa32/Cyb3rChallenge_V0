@@ -270,6 +270,13 @@ model SimulationSession {
   optimalSeq  String   // JSON: ActionId[] (ideal order)
   // Percentile (computed async after enough data)
   scorePctl   Float?   // Score percentile within same scenario+difficulty
+  // ─── Personalization tracking ─────────────────────────────────────────────
+  // Denormalized from SimulationScenario.category — avoids JOIN when computing UserProgressCache
+  scenarioCategory String   @default("unknown") @map("scenario_category")
+  // Number of hints used during the session (hintAction calls from the UI)
+  hintCount        Int      @default(0)          @map("hint_count")
+  // True if the user had already completed this same scenario before
+  isReplay         Boolean  @default(false)       @map("is_replay")
   createdAt   DateTime @default(now())
 
   scenario SimulationScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
@@ -487,6 +494,47 @@ model EvaluationAudit {
 
   @@index([rubricId])
   @@map("evaluation_audits")
+}
+
+// ─── User Progress Cache (denormalized, updated on each session save) ────────
+// Single row per user. Source of truth for the recommendation engine.
+// Avoids expensive aggregation queries on every suggest/generate call.
+
+model UserProgressCache {
+  id     String @id @default(cuid())
+  userId String @unique @map("user_id")
+
+  // Per-category aggregated stats.
+  // JSON: Record<string, CategoryStat>
+  // CategoryStat = { plays, wins, avgScorePct, avgSpeed, avgMethodology,
+  //                  avgRiskAssess, avgTechDepth, avgComm, lastPlayedAt }
+  categoryStats String @default("{}") @map("category_stats")
+
+  // How many times each tag was encountered across all sessions.
+  // JSON: Record<string, number>  e.g. { "aws": 4, "iam": 2, "privilege-escalation": 1 }
+  tagExposure String @default("{}") @map("tag_exposure")
+
+  // Categories (from the 8 known) where the user has 0 plays.
+  // Recomputed on every session save.
+  untouchedCategories String[] @default([]) @map("untouched_categories")
+
+  // Derived summaries — pre-computed for fast prompt injection.
+  weakestCategory   String? @map("weakest_category")   // lowest avgScorePct (>= 1 play)
+  strongestCategory String? @map("strongest_category") // highest avgScorePct (>= 2 plays)
+
+  // Last 10 scenario slugs played (newest first).
+  // Used by suggest/generate to avoid recommending the exact same topic again.
+  recentSlugs String[] @default([]) @map("recent_slugs")
+
+  // Global totals
+  totalSessions    Int       @default(0) @map("total_sessions")
+  totalPlaytimeSec Int       @default(0) @map("total_playtime_sec")
+  lastPlayedAt     DateTime?             @map("last_played_at")
+
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("user_progress_cache")
 }
 
 // ─── Dispute Request (CISO can flag incorrect evaluations) ───────────────────
