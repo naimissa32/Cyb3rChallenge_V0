@@ -26,20 +26,50 @@ const BADGE_CONFIG = {
   developing: { label: "Developing", color: "text-zinc-400", bg: "bg-zinc-500/10", border: "border-zinc-500/30", glow: "rgba(161,161,170,0.1)" },
 } as const
 
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface RoleStatProfile {
+  roleId: string
+  roleName: string
+  sessions: number
+  avgMetrics: { speed: number; methodology: number; riskAssess: number; techDepth: number; communication: number }
+  weakAreas: string[]
+}
+
+interface CurrentProfile {
+  roleId: string
+  roleName: string
+  contextId: string
+  contextLabel: string
+  experienceLevel: string
+  preferredFormat: string | null
+  stack: string[]
+}
+
+const SENIORITY_LABELS: Record<string, string> = {
+  junior: "Junior",
+  ssr: "Semi Senior",
+  sr: "Senior",
+  expert: "Expert",
+}
+
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function SimulationProfilePage(): React.ReactElement {
   const [profile, setProfile] = useState<UserSkillProfile | null>(null)
   const [sessions, setSessions] = useState<SessionSummary[]>([])
+  const [roleProfiles, setRoleProfiles] = useState<RoleStatProfile[]>([])
+  const [currentProfile, setCurrentProfile] = useState<CurrentProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     async function load(): Promise<void> {
       try {
-        const [profileRes, sessionsRes] = await Promise.all([
+        const [profileRes, sessionsRes, statsRes] = await Promise.all([
           fetch("/api/simulation/profile"),
           fetch("/api/simulation/sessions?limit=20"),
+          fetch("/api/simulation/profile-stats"),
         ])
 
         if (profileRes.ok) {
@@ -50,6 +80,12 @@ export default function SimulationProfilePage(): React.ReactElement {
         if (sessionsRes.ok) {
           const sessionsData = await sessionsRes.json()
           if (sessionsData.data?.sessions) setSessions(sessionsData.data.sessions)
+        }
+
+        if (statsRes.ok) {
+          const statsData = await statsRes.json()
+          if (statsData.data?.profiles) setRoleProfiles(statsData.data.profiles)
+          if (statsData.data?.currentProfile) setCurrentProfile(statsData.data.currentProfile)
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Error cargando perfil")
@@ -101,6 +137,105 @@ export default function SimulationProfilePage(): React.ReactElement {
       }}
     >
       <div className="max-w-4xl mx-auto px-6 py-12 flex flex-col gap-12">
+
+        {/* Current onboarding profile */}
+        {currentProfile && (
+          <section className="border border-white/5 rounded-sm bg-[#0d0d0f] p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[10px] text-zinc-600 tracking-[3px] uppercase">Perfil activo</p>
+              <Link
+                href="/onboarding"
+                className="font-mono text-[10px] text-green-400 hover:text-green-300 transition-colors"
+              >
+                Actualizar perfil →
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full border border-green-500/30 bg-green-500/10 px-3 py-1 font-mono text-xs text-green-400">
+                {currentProfile.roleName}
+              </span>
+              <span className="rounded-full border border-white/10 bg-white/[0.02] px-3 py-1 font-mono text-xs text-zinc-400">
+                {currentProfile.contextLabel}
+              </span>
+              {currentProfile.experienceLevel && (
+                <span className="rounded-full border border-white/10 bg-white/[0.02] px-3 py-1 font-mono text-xs text-zinc-400">
+                  {SENIORITY_LABELS[currentProfile.experienceLevel] ?? currentProfile.experienceLevel}
+                </span>
+              )}
+              {currentProfile.preferredFormat && (
+                <span className="rounded-full border border-white/10 bg-white/[0.02] px-3 py-1 font-mono text-xs text-zinc-500">
+                  {currentProfile.preferredFormat}
+                </span>
+              )}
+            </div>
+            {currentProfile.stack.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {currentProfile.stack.map((s) => (
+                  <span key={s} className="rounded border border-white/5 px-2 py-0.5 font-mono text-[10px] text-zinc-600">
+                    {s}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Per-role history */}
+        {roleProfiles.length > 0 && (
+          <section className="border-l-2 border-green-500/30 pl-6 flex flex-col gap-4">
+            <h2 className="font-mono text-[11px] text-zinc-500 tracking-[3px] uppercase">
+              Historial por rol
+            </h2>
+            <div className="flex flex-col gap-3">
+              {roleProfiles.map((rp) => (
+                <div
+                  key={rp.roleId}
+                  className={cn(
+                    "bg-[#0d0d0f] border rounded-sm p-4",
+                    rp.roleId === currentProfile?.roleId
+                      ? "border-green-500/20"
+                      : "border-white/5"
+                  )}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-sm text-zinc-200">{rp.roleName}</span>
+                      {rp.roleId === currentProfile?.roleId && (
+                        <span className="rounded-full bg-green-500/10 border border-green-500/20 px-2 py-0.5 font-mono text-[10px] text-green-400">
+                          activo
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono text-[10px] text-zinc-600">
+                      {rp.sessions} {rp.sessions === 1 ? "sesión" : "sesiones"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {(["speed","methodology","riskAssess","techDepth","communication"] as const).map((k) => (
+                      <div key={k} className="flex flex-col items-center gap-1">
+                        <span className="font-mono text-base font-bold text-zinc-200">{rp.avgMetrics[k]}</span>
+                        <div className="h-0.5 w-full rounded-full bg-white/5">
+                          <div
+                            className={cn("h-full rounded-full", rp.avgMetrics[k] >= 70 ? "bg-green-500" : rp.avgMetrics[k] >= 40 ? "bg-amber-500" : "bg-red-500")}
+                            style={{ width: `${rp.avgMetrics[k]}%` }}
+                          />
+                        </div>
+                        <span className="font-mono text-[8px] text-zinc-600 text-center leading-tight">
+                          {SKILL_LABELS[k as keyof SkillProfile] ?? k}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  {rp.weakAreas.length > 0 && (
+                    <p className="mt-2 font-mono text-[10px] text-amber-500/70">
+                      Oportunidad: {rp.weakAreas.join(", ")}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Header */}
         <header className="flex flex-col gap-2">

@@ -1,6 +1,6 @@
 /**
  * POST /api/onboarding — Save user profile from onboarding flow
- * GET  /api/onboarding — Get current user's onboarding profile
+ * GET  /api/onboarding — Get current user's onboarding profile (with role + context relations)
  */
 
 import { NextResponse } from "next/server"
@@ -45,37 +45,59 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       )
     }
 
-    const { role, context, stack, experienceYears, defaultDifficulty } = parsed.data
+    const { roleId, contextId, stack, experienceLevel, defaultDifficulty, preferredFormat } = parsed.data
 
-    // Upsert: create or update the profile
-    const profile = await prisma.userProfile.upsert({
-      where: { userId },
-      create: {
-        userId,
-        role,
-        context,
-        stack,
-        experienceYears,
-        defaultDifficulty,
-        completedOnboarding: true,
-      },
-      update: {
-        role,
-        context,
-        stack,
-        experienceYears,
-        defaultDifficulty,
-        completedOnboarding: true,
-      },
+    // Run profile upsert + stack junction update in a transaction
+    const profile = await prisma.$transaction(async (tx) => {
+      // Upsert the profile with FK references
+      const saved = await tx.userProfile.upsert({
+        where: { userId },
+        create: {
+          userId,
+          roleId,
+          contextId,
+          experienceLevel,
+          preferredFormat,
+          defaultDifficulty,
+          completedOnboarding: true,
+        },
+        update: {
+          roleId,
+          contextId,
+          experienceLevel,
+          preferredFormat,
+          defaultDifficulty,
+          completedOnboarding: true,
+        },
+        include: {
+          role: true,
+          context: true,
+        },
+      })
+
+      // Replace user stacks: delete all existing, then insert selected
+      await tx.userStack.deleteMany({ where: { userId } })
+
+      if (stack.length > 0) {
+        await tx.userStack.createMany({
+          data: stack.map((stackId) => ({ userId, stackId })),
+          skipDuplicates: true,
+        })
+      }
+
+      return saved
     })
 
     return NextResponse.json(
       createSuccessResponse({
+        roleId: profile.roleId,
         role: profile.role,
+        contextId: profile.contextId,
         context: profile.context,
-        stack: profile.stack,
-        experienceYears: profile.experienceYears,
+        experienceLevel: profile.experienceLevel,
+        preferredFormat: profile.preferredFormat,
         defaultDifficulty: profile.defaultDifficulty,
+        stack,
       }, "Profile saved"),
       { status: 201 }
     )
@@ -101,12 +123,17 @@ export async function GET(): Promise<NextResponse> {
     const profile = await prisma.userProfile.findUnique({
       where: { userId },
       select: {
-        role: true,
-        context: true,
-        stack: true,
-        experienceYears: true,
+        roleId: true,
+        contextId: true,
+        experienceLevel: true,
+        preferredFormat: true,
         defaultDifficulty: true,
         completedOnboarding: true,
+        role: true,
+        context: true,
+        stacks: {
+          select: { stackId: true },
+        },
       },
     })
 
@@ -117,7 +144,12 @@ export async function GET(): Promise<NextResponse> {
       )
     }
 
-    return NextResponse.json(createSuccessResponse(profile))
+    return NextResponse.json(
+      createSuccessResponse({
+        ...profile,
+        stack: profile.stacks.map((s) => s.stackId),
+      })
+    )
   } catch (error) {
     console.error("[GET /api/onboarding]", error)
     return NextResponse.json(

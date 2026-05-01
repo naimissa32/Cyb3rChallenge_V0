@@ -27,6 +27,7 @@ export default function OnboardingPage() {
     setContext,
     toggleStack,
     setExperience,
+    setPreferredFormat,
     nextStep,
     prevStep,
     save,
@@ -73,10 +74,10 @@ export default function OnboardingPage() {
         {/* Step content */}
         <div className="min-h-[360px]">
           {step === 1 && (
-            <StepRole selected={profile.role} onSelect={setRole} />
+            <StepRole selected={profile.roleId} onSelect={setRole} />
           )}
           {step === 2 && (
-            <StepContext selected={profile.context} onSelect={setContext} />
+            <StepContext selected={profile.contextId} onSelect={setContext} />
           )}
           {step === 3 && (
             <StepStack
@@ -86,8 +87,10 @@ export default function OnboardingPage() {
           )}
           {step === 4 && (
             <StepExperience
-              selected={profile.experienceYears}
+              selected={profile.experienceLevel}
+              selectedFormat={profile.preferredFormat}
               onSelect={setExperience}
+              onSelectFormat={setPreferredFormat}
             />
           )}
         </div>

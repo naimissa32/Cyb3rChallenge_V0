@@ -2,6 +2,11 @@
 
 /**
  * Hook for managing the 4-step onboarding flow state.
+ *
+ * Step 1: Role     (micro-rol técnico)
+ * Step 2: Context  (tipo de organización)
+ * Step 3: Stack    (tecnologías, opcional)
+ * Step 4: Experience (seniority) + PreferredFormat
  */
 
 import { useState, useCallback } from "react"
@@ -12,13 +17,14 @@ import type {
   CompanyContext,
   TechStack,
   ExperienceLevel,
+  PreferredFormat,
 } from "@/types/onboarding"
 
-const EXPERIENCE_TO_DIFFICULTY: Record<ExperienceLevel, "easy" | "medium" | "hard"> = {
-  "less-than-1": "easy",
-  "1-to-3": "easy",
-  "3-to-5": "medium",
-  "more-than-5": "hard",
+const SENIORITY_TO_DIFFICULTY: Record<ExperienceLevel, "easy" | "medium" | "hard"> = {
+  junior: "easy",
+  ssr:    "medium",
+  sr:     "hard",
+  expert: "hard",
 }
 
 interface UseOnboardingReturn {
@@ -30,6 +36,7 @@ interface UseOnboardingReturn {
   setContext: (context: CompanyContext) => void
   toggleStack: (stack: TechStack) => void
   setExperience: (exp: ExperienceLevel) => void
+  setPreferredFormat: (format: PreferredFormat) => void
   nextStep: () => void
   prevStep: () => void
   goToStep: (step: OnboardingStep) => void
@@ -43,11 +50,11 @@ export function useOnboarding(): UseOnboardingReturn {
   const [isSaving, setIsSaving] = useState(false)
 
   const setRole = useCallback((role: UserRole) => {
-    setProfile((prev) => ({ ...prev, role }))
+    setProfile((prev) => ({ ...prev, roleId: role }))
   }, [])
 
   const setContext = useCallback((context: CompanyContext) => {
-    setProfile((prev) => ({ ...prev, context }))
+    setProfile((prev) => ({ ...prev, contextId: context }))
   }, [])
 
   const toggleStack = useCallback((stack: TechStack) => {
@@ -64,16 +71,20 @@ export function useOnboarding(): UseOnboardingReturn {
   const setExperience = useCallback((exp: ExperienceLevel) => {
     setProfile((prev) => ({
       ...prev,
-      experienceYears: exp,
-      defaultDifficulty: EXPERIENCE_TO_DIFFICULTY[exp],
+      experienceLevel: exp,
+      defaultDifficulty: SENIORITY_TO_DIFFICULTY[exp],
     }))
   }, [])
 
+  const setPreferredFormat = useCallback((format: PreferredFormat) => {
+    setProfile((prev) => ({ ...prev, preferredFormat: format }))
+  }, [])
+
   const canProceed =
-    (step === 1 && !!profile.role) ||
-    (step === 2 && !!profile.context) ||
-    (step === 3) || // Stack is optional
-    (step === 4 && !!profile.experienceYears)
+    (step === 1 && !!profile.roleId) ||
+    (step === 2 && !!profile.contextId) ||
+    step === 3 || // Stack is optional
+    (step === 4 && !!profile.experienceLevel)
 
   const nextStep = useCallback(() => {
     if (step < 4) setStep((s) => (s + 1) as OnboardingStep)
@@ -88,9 +99,9 @@ export function useOnboarding(): UseOnboardingReturn {
   }, [])
 
   const isComplete = !!(
-    profile.role &&
-    profile.context &&
-    profile.experienceYears &&
+    profile.roleId &&
+    profile.contextId &&
+    profile.experienceLevel &&
     profile.defaultDifficulty
   )
 
@@ -103,11 +114,12 @@ export function useOnboarding(): UseOnboardingReturn {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          role: profile.role,
-          context: profile.context,
+          roleId: profile.roleId,
+          contextId: profile.contextId,
           stack: profile.stack ?? [],
-          experienceYears: profile.experienceYears,
+          experienceLevel: profile.experienceLevel,
           defaultDifficulty: profile.defaultDifficulty,
+          preferredFormat: profile.preferredFormat ?? "terminal",
         }),
       })
 
@@ -128,6 +140,7 @@ export function useOnboarding(): UseOnboardingReturn {
     setContext,
     toggleStack,
     setExperience,
+    setPreferredFormat,
     nextStep,
     prevStep,
     goToStep,

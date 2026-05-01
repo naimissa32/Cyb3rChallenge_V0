@@ -67,10 +67,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       )
     }
 
-    // Detect replay: has this user completed this exact scenario before?
-    const priorPlays = await prisma.simulationSession.count({
-      where: { userId: user.id, scenarioId: scenario.id },
-    })
+    // Detect replay + fetch active role in parallel
+    const [priorPlays, userProfile] = await Promise.all([
+      prisma.simulationSession.count({
+        where: { userId: user.id, scenarioId: scenario.id },
+      }),
+      prisma.userProfile.findUnique({
+        where: { userId: user.id },
+        select: { roleId: true },
+      }),
+    ])
     const isReplay = priorPlays > 0
 
     // Create session
@@ -95,6 +101,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         scenarioCategory: scenario.category,
         hintCount: input.hintCount,
         isReplay,
+        roleId: userProfile?.roleId ?? null,
       },
     })
 

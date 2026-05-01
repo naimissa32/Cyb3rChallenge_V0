@@ -1,85 +1,99 @@
 /**
  * Types for the 4-step onboarding flow.
  *
- * The onboarding collects role, company context, tech stack, and IR experience
- * to personalize challenge recommendations and default difficulty.
+ * Step 1: Role (micro-rol técnico con catálogo normalizado)
+ * Step 2: Context (tipo de organización)
+ * Step 3: Stack (tecnologías, opcional)
+ * Step 4: Experience (seniority) + PreferredFormat
  */
+
+import type { RoleDefinition } from "@/lib/onboarding/role-catalog"
+import type { ContextDefinition } from "@/lib/onboarding/context-catalog"
+import type { StackDefinition } from "@/lib/onboarding/stack-catalog"
+
+// Re-exportamos para que los componentes solo necesiten importar desde types/
+export type { RoleDefinition, ContextDefinition, StackDefinition }
 
 // ─── Step 1: Role ────────────────────────────────────────────────────────────
 
 export type UserRole =
-  | "defender"     // SOC, Blue Team, IR, detection
-  | "attacker"     // Red team, pentesting
-  | "builder"      // DevSecOps, developers
-  | "risk-manager" // CISO, manager, compliance
-  | "learner"      // Estudiante, transición de carrera
-  | "consultant"   // Freelance, auditoría
-
-export interface RoleOption {
-  id: UserRole
-  label: string
-  description: string
-  icon: string // Lucide icon name
-}
+  | "soc-analyst"
+  | "security-engineer"
+  | "devsecops"
+  | "red-team"
+  | "ciso"
+  | "learner"
 
 // ─── Step 2: Company Context ─────────────────────────────────────────────────
 
 export type CompanyContext =
-  | "enterprise"   // +500 empleados
-  | "medium"       // 50-500 empleados
-  | "startup"      // menos de 50
-  | "independent"  // sin empresa, academia
-
-export interface ContextOption {
-  id: CompanyContext
-  label: string
-  description: string
-}
+  | "enterprise"
+  | "medium"
+  | "startup"
+  | "independent"
+  | "gobierno"
+  | "academia"
 
 // ─── Step 3: Tech Stack ──────────────────────────────────────────────────────
 
 export type TechStack =
   | "aws"
-  | "gcp"
   | "azure"
+  | "gcp"
+  | "oci"
   | "kubernetes"
   | "docker"
+  | "openshift"
   | "linux"
   | "windows-ad"
+  | "macos"
   | "terraform"
+  | "ansible"
+  | "pulumi"
   | "github-gitlab"
+  | "jenkins"
   | "splunk-siem"
+  | "elk-siem"
+  | "sentinel-siem"
   | "crowdstrike-edr"
+  | "carbonblack-edr"
+  | "okta-iam"
+  | "azure-ad"
   | "on-premise"
+  | "serverless"
+  | "iot-ot"
+  | "databases"
+  | "saas"
+  | "networking"
 
-export interface StackOption {
-  id: TechStack
-  label: string
-}
-
-// ─── Step 4: Experience ──────────────────────────────────────────────────────
+// ─── Step 4: Experience (Seniority) ──────────────────────────────────────────
 
 export type ExperienceLevel =
-  | "less-than-1"  // Easy · guiado
-  | "1-to-3"       // Easy → Medium
-  | "3-to-5"       // Medium · real
-  | "more-than-5"  // Hard · experto
+  | "junior" // Easy — primeros pasos
+  | "ssr"    // Medium — maneja incidentes reales
+  | "sr"     // Hard — toma decisiones complejas
+  | "expert" // Hard — diseña estrategias y equipos
 
 export interface ExperienceOption {
   id: ExperienceLevel
   label: string
-  difficultyLabel: string
+  description: string
   defaultDifficulty: "easy" | "medium" | "hard"
 }
+
+// ─── Preferred Format ─────────────────────────────────────────────────────────
+
+export type PreferredFormat = "terminal" | "panel"
 
 // ─── Complete Onboarding Profile ─────────────────────────────────────────────
 
 export interface OnboardingProfile {
-  role: UserRole
-  context: CompanyContext
+  roleId: UserRole
+  contextId: CompanyContext
   stack: TechStack[]
-  experienceYears: ExperienceLevel
+  experienceLevel: ExperienceLevel
   defaultDifficulty: "easy" | "medium" | "hard"
+  preferredFormat: PreferredFormat
 }
 
 // ─── Onboarding Step State ───────────────────────────────────────────────────

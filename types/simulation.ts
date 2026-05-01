@@ -179,7 +179,7 @@ export interface Scenario {
 
 export interface ScenarioGenerationInput {
   topic: string
-  role?: "ciso" | "security-engineer" | "soc-analyst" | "student"
+  role?: "soc-analyst" | "security-engineer" | "devsecops" | "red-team" | "ciso" | "learner" | "student"
   sector?: string
   difficulty?: "easy" | "medium" | "hard"
   focus?: string[]

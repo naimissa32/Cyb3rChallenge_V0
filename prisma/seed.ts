@@ -12,6 +12,9 @@ import { PrismaClient } from "@prisma/client"
 import { Pool } from "pg"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { CATALOG_SEED, type CatalogSeedEntry } from "../lib/catalog/seed-challenges"
+import { ROLE_CATALOG_LIST } from "../lib/onboarding/role-catalog"
+import { CONTEXT_CATALOG_LIST } from "../lib/onboarding/context-catalog"
+import { STACK_CATALOG_LIST } from "../lib/onboarding/stack-catalog"
 import type { Scenario, SimNode, SimEdge, GameAction, ActionId, Effect } from "../types/simulation"
 
 // ─── Prisma client (standalone, no Next.js globals) ──────────────────────────
@@ -482,7 +485,62 @@ function buildInitialChat(entry: CatalogSeedEntry): Array<{
 
 // ─── Main seed function ───────────────────────────────────────────────────────
 
+async function seedCatalogs(): Promise<void> {
+  console.log("📋 Seeding onboarding catalogs...\n")
+
+  // Roles
+  for (const role of ROLE_CATALOG_LIST) {
+    await prisma.role.upsert({
+      where: { id: role.id },
+      create: {
+        id: role.id,
+        name: role.name,
+        category: role.category,
+        description: role.description,
+        narrativeStyle: role.narrativeStyle,
+        difficultyBase: role.difficultyBase,
+        typicalAttacks: role.typicalAttacks,
+        metrics: role.metrics,
+      },
+      update: {
+        name: role.name,
+        category: role.category,
+        description: role.description,
+        narrativeStyle: role.narrativeStyle,
+        difficultyBase: role.difficultyBase,
+        typicalAttacks: role.typicalAttacks,
+        metrics: role.metrics,
+      },
+    })
+    console.log(`  ✓ [role]    ${role.id}`)
+  }
+
+  // Contexts
+  for (const ctx of CONTEXT_CATALOG_LIST) {
+    await prisma.context.upsert({
+      where: { id: ctx.id },
+      create: { id: ctx.id, label: ctx.label, description: ctx.description },
+      update: { label: ctx.label, description: ctx.description },
+    })
+    console.log(`  ✓ [context] ${ctx.id}`)
+  }
+
+  // Stacks
+  for (const stack of STACK_CATALOG_LIST) {
+    await prisma.stack.upsert({
+      where: { id: stack.id },
+      create: { id: stack.id, label: stack.label, group: stack.group },
+      update: { label: stack.label, group: stack.group },
+    })
+    console.log(`  ✓ [stack]   ${stack.id}`)
+  }
+
+  console.log(`\n  Roles: ${ROLE_CATALOG_LIST.length} | Contexts: ${CONTEXT_CATALOG_LIST.length} | Stacks: ${STACK_CATALOG_LIST.length}\n`)
+}
+
 async function main(): Promise<void> {
+  await seedCatalogs()
+
   console.log("🌱 Seeding catalog challenges...\n")
 
   let created = 0

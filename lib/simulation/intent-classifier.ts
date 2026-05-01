@@ -159,10 +159,10 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 // ─── Classifier ───────────────────────────────────────────────────────────────
 
 export interface UserProfileContext {
-  role?: string | null
+  roleId?: string | null
   sector?: string | null
   defaultDifficulty?: string | null
-  experienceYears?: string | null
+  experienceLevel?: string | null
 }
 
 /**
@@ -187,10 +187,10 @@ export async function classifyAndGuide(
   // personalize REDIRECT suggestions and tune GENERATE output.
   const profileBlock = profile
     ? [
-        profile.role ? `Role: ${profile.role}` : null,
+        profile.roleId ? `Role: ${profile.roleId}` : null,
         profile.sector ? `Sector: ${profile.sector}` : null,
         profile.defaultDifficulty ? `Preferred difficulty: ${profile.defaultDifficulty}` : null,
-        profile.experienceYears ? `Experience: ${profile.experienceYears}` : null,
+        profile.experienceLevel ? `Experience: ${profile.experienceLevel}` : null,
       ]
         .filter(Boolean)
         .join("\n")

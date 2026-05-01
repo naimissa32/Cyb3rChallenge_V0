@@ -1,16 +1,21 @@
 /**
  * Zod validation schemas for the onboarding flow.
+ *
+ * Step 1: Role (micro-rol técnico)
+ * Step 2: Context (tipo de organización)
+ * Step 3: Stack (tecnologías, opcional)
+ * Step 4: Experience (seniority) + PreferredFormat
  */
 
 import { z } from "zod"
 
 export const userRoleSchema = z.enum([
-  "defender",
-  "attacker",
-  "builder",
-  "risk-manager",
+  "soc-analyst",
+  "security-engineer",
+  "devsecops",
+  "red-team",
+  "ciso",
   "learner",
-  "consultant",
 ])
 
 export const companyContextSchema = z.enum([
@@ -18,36 +23,66 @@ export const companyContextSchema = z.enum([
   "medium",
   "startup",
   "independent",
+  "gobierno",
+  "academia",
 ])
 
 export const techStackSchema = z.enum([
+  // Cloud
   "aws",
-  "gcp",
   "azure",
+  "gcp",
+  "oci",
+  // Infra / Containers
   "kubernetes",
   "docker",
+  "openshift",
+  // OS
   "linux",
   "windows-ad",
+  "macos",
+  // IaC
   "terraform",
+  "ansible",
+  "pulumi",
+  // CI/CD
   "github-gitlab",
+  "jenkins",
+  // SIEM
   "splunk-siem",
+  "elk-siem",
+  "sentinel-siem",
+  // EDR
   "crowdstrike-edr",
+  "carbonblack-edr",
+  // IAM
+  "okta-iam",
+  "azure-ad",
+  // Other
   "on-premise",
+  "serverless",
+  "iot-ot",
+  "databases",
+  "saas",
+  "networking",
 ])
 
 export const experienceLevelSchema = z.enum([
-  "less-than-1",
-  "1-to-3",
-  "3-to-5",
-  "more-than-5",
+  "junior",
+  "ssr",
+  "sr",
+  "expert",
 ])
 
+export const preferredFormatSchema = z.enum(["terminal", "panel"])
+
 export const onboardingProfileSchema = z.object({
-  role: userRoleSchema,
-  context: companyContextSchema,
+  roleId: userRoleSchema,
+  contextId: companyContextSchema,
   stack: z.array(techStackSchema).default([]),
-  experienceYears: experienceLevelSchema,
+  experienceLevel: experienceLevelSchema,
   defaultDifficulty: z.enum(["easy", "medium", "hard"]).default("medium"),
+  preferredFormat: preferredFormatSchema.optional().default("terminal"),
 })
 
 export type OnboardingProfileInput = z.infer<typeof onboardingProfileSchema>

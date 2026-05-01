@@ -68,7 +68,7 @@ const TEAM_MONTHLY_LIMIT_PER_SEAT = 30 // 30/seat/month
 
 const requestSchema = z.object({
   topic: z.string().min(3).max(500).trim(),
-  role: z.enum(["ciso", "security-engineer", "soc-analyst", "student"]).optional(),
+  role: z.enum(["soc-analyst", "security-engineer", "devsecops", "red-team", "ciso", "learner", "student"]).optional(),
   sector: z.string().max(100).trim().optional(),
   difficulty: z.enum(["easy", "medium", "hard"]).optional(),
   focus: z.array(z.string().max(100)).max(5).optional(),
@@ -233,7 +233,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }),
       prisma.userProfile.findUnique({
         where: { userId: user.id },
-        select: { sector: true, companySize: true, regulations: true, role: true, defaultDifficulty: true },
+        select: { sector: true, companySize: true, regulations: true, roleId: true, defaultDifficulty: true },
       }),
       fetchProgressCache(user.id),
     ])
@@ -256,7 +256,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const input: ScenarioGenerationInput = {
       topic: parsed.data.topic,
-      role: parsed.data.role ?? (userProfile?.role as ScenarioGenerationInput["role"] | undefined),
+      role: parsed.data.role ?? (userProfile?.roleId as ScenarioGenerationInput["role"] | undefined),
       sector: parsed.data.sector,
       difficulty: parsed.data.difficulty ?? (userProfile?.defaultDifficulty as ScenarioGenerationInput["difficulty"] | undefined),
       focus: parsed.data.focus,

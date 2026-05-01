@@ -1,30 +1,8 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import type { CompanyContext, ContextOption } from "@/types/onboarding"
-
-const CONTEXT_OPTIONS: ContextOption[] = [
-  {
-    id: "enterprise",
-    label: "Empresa grande — +500 empleados",
-    description: "Equipo dedicado, herramientas enterprise, procesos formales de IR",
-  },
-  {
-    id: "medium",
-    label: "Empresa mediana — 50 a 500 empleados",
-    description: "Equipo pequeño, múltiples responsabilidades, stack mixto",
-  },
-  {
-    id: "startup",
-    label: "Startup / empresa chica — menos de 50",
-    description: "Responsable único, velocidad sobre proceso, cloud-first",
-  },
-  {
-    id: "independent",
-    label: "Independiente / academia",
-    description: "Sin empresa asociada, aprendizaje personal o académico",
-  },
-]
+import { CONTEXT_CATALOG_LIST } from "@/lib/onboarding/context-catalog"
+import type { CompanyContext } from "@/types/onboarding"
 
 interface StepContextProps {
   selected: CompanyContext | undefined
@@ -47,13 +25,13 @@ export function StepContext({ selected, onSelect }: StepContextProps) {
       </div>
 
       <div className="flex flex-col gap-3">
-        {CONTEXT_OPTIONS.map((option) => {
+        {CONTEXT_CATALOG_LIST.map((option) => {
           const isSelected = selected === option.id
 
           return (
             <button
               key={option.id}
-              onClick={() => onSelect(option.id)}
+              onClick={() => onSelect(option.id as CompanyContext)}
               className={cn(
                 "flex items-start gap-3 rounded-lg border p-4 text-left transition-all duration-200",
                 "hover:border-green-500/40 hover:bg-green-500/5",

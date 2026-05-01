@@ -31,7 +31,7 @@ function scoreChallenge(
   score += stackOverlap * 3
 
   // Role match: +5 if user's role is in relevantRoles
-  if (challenge.relevantRoles.includes(profile.role)) {
+  if (challenge.relevantRoles.includes(profile.roleId)) {
     score += 5
   }
 

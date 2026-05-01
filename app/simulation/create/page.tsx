@@ -51,22 +51,25 @@ export default async function CreateSimulationPage({
     // Fetch user profile to personalize upgrade suggestions
     const profile = await prisma.userProfile.findUnique({
       where: { userId: user.id },
-      select: { stack: true },
+      select: { stacks: { select: { stackId: true } } },
     })
 
     return (
       <UpgradeGate
         topic={prompt}
-        stack={profile?.stack?.[0]}
+        stack={profile?.stacks?.[0]?.stackId}
       />
     )
   }
 
   // Fetch profile to pre-populate scenario context (no need to ask again)
-  const userProfile = await prisma.userProfile.findUnique({
+  const userProfileData = await prisma.userProfile.findUnique({
     where: { userId: user.id },
-    select: { role: true, defaultDifficulty: true, sector: true },
+    select: { roleId: true, defaultDifficulty: true, sector: true },
   })
+  const userProfile = userProfileData
+    ? { role: userProfileData.roleId, defaultDifficulty: userProfileData.defaultDifficulty, sector: userProfileData.sector }
+    : null
 
   return (
     <div className="min-h-screen bg-background">

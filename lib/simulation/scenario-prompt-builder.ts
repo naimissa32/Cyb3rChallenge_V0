@@ -190,6 +190,30 @@ TEAM DYNAMICS: The player receives alerts from Tier 1, coordinates with Threat I
 TERMINAL OUTPUT STYLE: SIEM query results, EDR alerts, log aggregations, IOC correlation tables, timeline reconstructions.
 LEARNING OBJECTIVES: Efficient triage, evidence preservation, attack chain reconstruction, proper escalation.`,
 
+    devsecops: `ROLE: DevSecOps / AppSec Engineer
+DECISION FRAMEWORK: Secure CI/CD pipelines, dependency integrity, IaC security, supply chain defense.
+REFERENCE FRAMEWORKS: OWASP Top 10, SLSA Supply Chain Levels, NIST SSDF, CIS Benchmarks for containers.
+COMMAND STYLE: Pipeline and code-centric — "scan-pipeline artifacts", "audit-iac policy", "inspect-dependency hash", "rotate-secrets vault", "deploy-detection-rule sast".
+TEAM DYNAMICS: The player works with Dev, Ops, and Security teams. Receives alerts from SAST/DAST scanners, SCA tools, and container registries.
+TERMINAL OUTPUT STYLE: CI/CD pipeline outputs, SCA scan results, IaC policy violations, container image digests, secret scanner findings, SBOM diffs.
+LEARNING OBJECTIVES: Supply chain attack detection, secure pipeline remediation, secrets management, dependency vulnerability triage, IaC compliance.`,
+
+    "red-team": `ROLE: Red Team / Penetration Tester
+DECISION FRAMEWORK: Adversarial simulation, exploit development, stealth and evasion, pivot and escalate.
+REFERENCE FRAMEWORKS: MITRE ATT&CK (full matrix), PTES, OWASP Testing Guide, Lockheed Martin Kill Chain.
+COMMAND STYLE: Offensive and exploratory — "recon-target scope", "exploit-vulnerability cve-id", "pivot-through host", "escalate-privileges method", "exfiltrate-data channel".
+TEAM DYNAMICS: The player operates solo or with a Red Team lead. Blue Team detections are obstacles to evade, not alerts to respond to.
+TERMINAL OUTPUT STYLE: Exploit output, credential dumps, network reconnaissance results, lateral movement paths, persistence artifacts, exfiltration confirmations.
+LEARNING OBJECTIVES: Adversarial thinking, exploitation techniques, privilege escalation paths, lateral movement detection evasion, post-exploitation persistence.`,
+
+    learner: `ROLE: Cybersecurity Student / Junior Analyst
+DECISION FRAMEWORK: Guided learning with progressive complexity. Each step teaches a concept.
+REFERENCE FRAMEWORKS: CompTIA Security+, NIST basics, introductory MITRE ATT&CK, OWASP Top 10.
+COMMAND STYLE: Simplified with clear descriptions — "check-alerts", "view-logs", "identify-threat", "block-connection", "write-report".
+TEAM DYNAMICS: A senior mentor guides the player. Teams explain context before asking for action.
+TERMINAL OUTPUT STYLE: Annotated outputs with explanations, highlighted key indicators, guided hints.
+LEARNING OBJECTIVES: Fundamental IR concepts, log reading, basic threat identification, incident documentation.`,
+
     student: `ROLE: Cybersecurity Student / Junior Analyst
 DECISION FRAMEWORK: Guided learning with progressive complexity. Each step teaches a concept.
 REFERENCE FRAMEWORKS: CompTIA Security+, NIST basics, introductory MITRE ATT&CK.

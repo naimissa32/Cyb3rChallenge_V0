@@ -96,13 +96,14 @@ export async function buildUserContext(userId: string): Promise<string> {
     prisma.userProfile.findUnique({
       where: { userId },
       select: {
-        role: true,
+        roleId: true,
+        role: { select: { name: true } },
         sector: true,
-        context: true,
-        experienceYears: true,
+        contextId: true,
+        experienceLevel: true,
         defaultDifficulty: true,
         regulations: true,
-        stack: true,
+        stacks: { select: { stackId: true } },
       },
     }),
     prisma.simulationSession.findMany({
@@ -132,19 +133,19 @@ export async function buildUserContext(userId: string): Promise<string> {
 
   // ── Identity block ──────────────────────────────────────────────────────────
   if (profile) {
-    const role = sanitizeField(profile.role)
+    const roleName = sanitizeField(profile.role?.name ?? profile.roleId)
     const sector = profile.sector ? sanitizeField(profile.sector) : null
     const regulations = profile.regulations
       .map((r) => sanitizeField(r))
       .filter(Boolean)
       .join(", ")
 
-    lines.push(`Role: ${role}`)
+    lines.push(`Role: ${roleName}`)
     if (sector) lines.push(`Sector: ${sector}`)
     if (regulations) lines.push(`Regulations: ${regulations}`)
     lines.push(`Preferred difficulty: ${sanitizeField(profile.defaultDifficulty)}`)
-    if (profile.stack.length > 0) {
-      lines.push(`Tech stack: ${profile.stack.map((s) => sanitizeField(s)).join(", ")}`)
+    if (profile.stacks.length > 0) {
+      lines.push(`Tech stack: ${profile.stacks.map((s) => sanitizeField(s.stackId)).join(", ")}`)
     }
   }
 

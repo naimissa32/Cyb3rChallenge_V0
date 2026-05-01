@@ -151,26 +151,80 @@ model ConversationSession {
   @@map("conversation_sessions")
 }
 
+// ─── Onboarding Catalogs ─────────────────────────────────────────────────────
+
+model Role {
+  id             String   @id                  // "soc-analyst"
+  name           String                        // "SOC Analyst"
+  category       String                        // "defender" | "builder" | "attacker" | "risk-manager" | "learner"
+  description    String
+  narrativeStyle String   @map("narrative_style")
+  difficultyBase String   @map("difficulty_base") // "easy" | "medium" | "hard"
+  typicalAttacks String[] @default([])         @map("typical_attacks")
+  metrics        String[] @default([])
+
+  users UserProfile[]
+
+  @@map("roles")
+}
+
+model Context {
+  id          String @id                       // "enterprise"
+  label       String                           // "Empresa grande"
+  description String
+
+  users UserProfile[]
+
+  @@map("contexts")
+}
+
+model Stack {
+  id    String @id                             // "aws"
+  label String                                 // "AWS"
+  group String                                 // "cloud" | "infra" | "os" | "iac" | "cicd" | "siem" | "edr" | "iam" | "other"
+
+  users UserStack[]
+
+  @@map("stacks")
+}
+
+model UserStack {
+  userId  String
+  stackId String
+
+  user  UserProfile @relation(fields: [userId], references: [userId])
+  stack Stack       @relation(fields: [stackId], references: [id])
+
+  @@id([userId, stackId])
+  @@index([userId])
+  @@index([stackId])
+  @@map("user_stacks")
+}
+
 // ─── User Profile (Onboarding) ───────────────────────────────────────────────
 
 model UserProfile {
-  id             String   @id @default(cuid())
-  userId         String   @unique // Supabase Auth user ID
-  role           String   // defender | attacker | builder | risk-manager | learner | consultant
-  context        String   // enterprise | medium | startup | independent
-  stack          String[] // aws, gcp, azure, kubernetes, docker, linux, windows-ad, terraform, github-gitlab, splunk-siem, crowdstrike-edr, on-premise
-  experienceYears String  // less-than-1 | 1-to-3 | 3-to-5 | more-than-5
-  defaultDifficulty String @default("medium") // easy | medium | hard (derived from experience)
-  completedOnboarding Boolean @default(true)
-  // Step 5 — sector context (for framework derivation)
-  sector          String?  // startup-saas | enterprise | healthcare | finance | government | education
-  companySize     String?  @map("company_size") // 1-50 | 51-500 | 501-5000 | 5000+
-  regulations     String[] @default([]) // hipaa | pci-dss | sox | gdpr | none
-  availableTools  String[] @default([]) @map("available_tools") // EDR, SIEM, etc.
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  userId              String   @unique          // Supabase Auth user ID
+  roleId              String   @map("role_id")  // FK → roles.id (e.g. "soc-analyst")
+  contextId           String   @map("context_id") // FK → contexts.id (e.g. "enterprise")
+  experienceLevel     String   @map("experience_level") // junior | ssr | sr | expert
+  preferredFormat     String?  @map("preferred_format") // terminal | panel
+  defaultDifficulty   String   @default("medium") // easy | medium | hard — column exists as "defaultDifficulty" in DB
+  completedOnboarding Boolean  @default(true)
+  sector              String?
+  companySize         String?  @map("company_size")
+  regulations         String[] @default([])
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  role    Role      @relation(fields: [roleId], references: [id])
+  context Context   @relation(fields: [contextId], references: [id])
+  stacks  UserStack[]
 
   @@index([userId])
+  @@index([roleId])
+  @@index([contextId])
   @@map("user_profiles")
 }
 
@@ -271,6 +325,8 @@ model SimulationSession {
   // Percentile (computed async after enough data)
   scorePctl   Float?   // Score percentile within same scenario+difficulty
   // ─── Personalization tracking ─────────────────────────────────────────────
+  // Active role at play time — enables per-role history segmentation
+  roleId           String?  @map("role_id")
   // Denormalized from SimulationScenario.category — avoids JOIN when computing UserProgressCache
   scenarioCategory String   @default("unknown") @map("scenario_category")
   // Number of hints used during the session (hintAction calls from the UI)
@@ -286,6 +342,7 @@ model SimulationSession {
   @@index([scenarioId])
   @@index([userId, createdAt])
   @@index([scenarioId, difficulty])
+  @@index([roleId])
   @@map("simulation_sessions")
 }
 

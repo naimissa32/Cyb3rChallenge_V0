@@ -320,7 +320,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const [profile, cache] = await Promise.all([
         prisma.userProfile.findUnique({
           where: { userId },
-          select: { role: true, sector: true, defaultDifficulty: true, experienceYears: true },
+          select: { roleId: true, sector: true, defaultDifficulty: true, experienceLevel: true },
         }),
         fetchProgressCache(userId),
       ])
@@ -471,10 +471,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // ── Build Haiku system prompt ─────────────────────────────────────────────
   const profileLines = profileData
     ? [
-        profileData.role ? `Role: ${profileData.role}` : null,
+        profileData.roleId ? `Role: ${profileData.roleId}` : null,
         profileData.sector ? `Sector: ${profileData.sector}` : null,
         profileData.defaultDifficulty ? `Preferred difficulty: ${profileData.defaultDifficulty}` : null,
-        profileData.experienceYears ? `Experience: ${profileData.experienceYears}` : null,
+        profileData.experienceLevel ? `Experience: ${profileData.experienceLevel}` : null,
         // Inject historical progress inline — most informative part for personalization
         progressBlock,
       ]

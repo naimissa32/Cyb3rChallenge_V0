@@ -1,22 +1,11 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import type { TechStack, StackOption } from "@/types/onboarding"
+import { STACK_BY_GROUP, STACK_GROUP_LABELS } from "@/lib/onboarding/stack-catalog"
+import type { TechStack } from "@/types/onboarding"
+import type { StackGroup } from "@/lib/onboarding/stack-catalog"
 
-const STACK_OPTIONS: StackOption[] = [
-  { id: "aws", label: "AWS" },
-  { id: "gcp", label: "GCP" },
-  { id: "azure", label: "Azure" },
-  { id: "kubernetes", label: "Kubernetes" },
-  { id: "docker", label: "Docker" },
-  { id: "linux", label: "Linux" },
-  { id: "windows-ad", label: "Windows / AD" },
-  { id: "terraform", label: "Terraform / IaC" },
-  { id: "github-gitlab", label: "GitHub / GitLab" },
-  { id: "splunk-siem", label: "Splunk / SIEM" },
-  { id: "crowdstrike-edr", label: "CrowdStrike / EDR" },
-  { id: "on-premise", label: "On-premise" },
-]
+const GROUP_ORDER: StackGroup[] = ["cloud", "infra", "os", "iac", "cicd", "siem", "edr", "iam", "other"]
 
 interface StepStackProps {
   selected: TechStack[]
@@ -34,28 +23,42 @@ export function StepStack({ selected, onToggle }: StepStackProps) {
           ¿Qué tecnologías usa tu organización?
         </h2>
         <p className="mt-1 text-sm text-zinc-500">
-          Seleccioná todas las que apliquen. Prioriza noticias y challenges relevantes para vos.
+          Seleccioná todas las que apliquen. Prioriza challenges relevantes para tu entorno.
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {STACK_OPTIONS.map((option) => {
-          const isSelected = selected.includes(option.id)
+      <div className="space-y-5 max-h-[380px] overflow-y-auto pr-1">
+        {GROUP_ORDER.map((group) => {
+          const stacks = STACK_BY_GROUP[group]
+          if (!stacks || stacks.length === 0) return null
 
           return (
-            <button
-              key={option.id}
-              onClick={() => onToggle(option.id)}
-              className={cn(
-                "rounded-md border px-3 py-1.5 text-sm transition-all duration-200",
-                "hover:border-green-500/40 hover:bg-green-500/5",
-                isSelected
-                  ? "border-green-500 bg-green-500/10 text-green-400"
-                  : "border-white/10 bg-white/[0.02] text-zinc-500"
-              )}
-            >
-              {option.label}
-            </button>
+            <div key={group}>
+              <p className="mb-2 text-[10px] font-mono uppercase tracking-widest text-zinc-600">
+                {STACK_GROUP_LABELS[group]}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {stacks.map((stack) => {
+                  const isSelected = selected.includes(stack.id as TechStack)
+
+                  return (
+                    <button
+                      key={stack.id}
+                      onClick={() => onToggle(stack.id as TechStack)}
+                      className={cn(
+                        "rounded-md border px-3 py-1.5 text-sm transition-all duration-200",
+                        "hover:border-green-500/40 hover:bg-green-500/5",
+                        isSelected
+                          ? "border-green-500 bg-green-500/10 text-green-400"
+                          : "border-white/10 bg-white/[0.02] text-zinc-400"
+                      )}
+                    >
+                      {stack.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           )
         })}
       </div>

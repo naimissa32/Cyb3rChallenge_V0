@@ -53,11 +53,17 @@ const DIFFICULTY_CONFIG = {
 } as const
 
 const ROLE_LABELS: Record<string, string> = {
-  defender: "Blue Team",
-  attacker: "Red Team",
-  builder: "DevSecOps",
-  "risk-manager": "Risk Manager",
-  learner: "Estudiante",
+  "soc-analyst":       "SOC Analyst",
+  "security-engineer": "Security Engineer",
+  devsecops:           "DevSecOps / AppSec",
+  "red-team":          "Red Team",
+  ciso:                "CISO / Risk Manager",
+  learner:             "Learner",
+  // Legacy values (pre-migration)
+  defender:            "Blue Team",
+  attacker:            "Red Team",
+  builder:             "DevSecOps",
+  "risk-manager":      "Risk Manager",
   consultant: "Consultor",
 }
 
@@ -241,8 +247,8 @@ export default function SimulationDashboardPage(): React.ReactElement {
     if (onboardingProfile.stack.length > 0) {
       params.set("stack", onboardingProfile.stack[0])
     }
-    if (onboardingProfile.role) {
-      params.set("role", onboardingProfile.role)
+    if (onboardingProfile.roleId) {
+      params.set("role", onboardingProfile.roleId)
     }
 
     fetch(`/api/catalog?${params.toString()}`)
@@ -262,7 +268,7 @@ export default function SimulationDashboardPage(): React.ReactElement {
   // Build profile label for recommendations
   const profileLabel = onboardingProfile
     ? [
-        ROLE_LABELS[onboardingProfile.role] ?? onboardingProfile.role,
+        ROLE_LABELS[onboardingProfile.roleId] ?? onboardingProfile.roleId,
         onboardingProfile.stack.length > 0
           ? onboardingProfile.stack.slice(0, 3).join(", ").toUpperCase()
           : null,
@@ -297,7 +303,7 @@ export default function SimulationDashboardPage(): React.ReactElement {
                       )}
                       {onboardingProfile && (
                         <span className="font-mono text-[11px] text-zinc-600">
-                          {ROLE_LABELS[onboardingProfile.role] ?? onboardingProfile.role}
+                          {ROLE_LABELS[onboardingProfile.roleId] ?? onboardingProfile.roleId}
                         </span>
                       )}
                     </div>
@@ -319,7 +325,7 @@ export default function SimulationDashboardPage(): React.ReactElement {
                     <h1 className="font-mono text-2xl text-white leading-tight">{displayName}</h1>
                     {onboardingProfile ? (
                       <p className="text-sm text-zinc-500">
-                        {ROLE_LABELS[onboardingProfile.role] ?? onboardingProfile.role} · {onboardingProfile.defaultDifficulty}
+                        {ROLE_LABELS[onboardingProfile.roleId] ?? onboardingProfile.roleId} · {onboardingProfile.defaultDifficulty}
                       </p>
                     ) : (
                       <p className="text-sm text-zinc-500">
