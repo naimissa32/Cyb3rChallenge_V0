@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { useOnboarding } from "@/hooks/use-onboarding"
 import { StepRole } from "@/components/onboarding/step-role"
 import { StepExperience } from "@/components/onboarding/step-experience"
+import { StepContext } from "@/components/onboarding/step-context"
 import { StepStack } from "@/components/onboarding/step-stack"
 import { StepObjective } from "@/components/onboarding/step-objective"
 import { ROLE_CATALOG } from "@/lib/onboarding/role-catalog"
@@ -23,8 +24,9 @@ import { ROLE_CATALOG } from "@/lib/onboarding/role-catalog"
 const STEP_SYSTEM_MSG: Record<number, string> = {
   1: "IDENTIFICANDO ROL OPERATIVO",
   2: "CALIBRANDO NIVEL DE AMENAZA",
-  3: "MAPEANDO SUPERFICIE DE ATAQUE",
-  4: "ASIGNANDO PRIMERA MISIÓN",
+  3: "VERIFICANDO CONTEXTO ORGANIZACIONAL",
+  4: "MAPEANDO SUPERFICIE DE ATAQUE",
+  5: "ASIGNANDO PRIMERA MISIÓN",
 }
 
 const SENIORITY_LABEL: Record<string, string> = {
@@ -183,6 +185,7 @@ export default function OnboardingPage() {
     firstTopic,
     isSaving,
     setRole,
+    setContext,
     toggleStack,
     setExperience,
     setPreferredFormat,
@@ -222,7 +225,7 @@ export default function OnboardingPage() {
     )
   }
 
-  const isLastStep = step === 4
+  const isLastStep = step === 5
 
   return (
     <div
@@ -251,10 +254,10 @@ export default function OnboardingPage() {
             </p>
           </div>
 
-          {/* Progress segments */}
+          {/* Progress segments — 5 pasos */}
           <div className="space-y-2">
             <div className="flex gap-1">
-              {([1, 2, 3, 4] as const).map((s) => (
+              {([1, 2, 3, 4, 5] as const).map((s) => (
                 <div
                   key={s}
                   className={cn(
@@ -271,7 +274,7 @@ export default function OnboardingPage() {
                 {">"} {STEP_SYSTEM_MSG[step]}
               </span>
               <span className="font-mono text-[10px] text-zinc-700">
-                {String(step).padStart(2, "0")}/04
+                {String(step).padStart(2, "0")}/05
               </span>
             </div>
           </div>
@@ -290,9 +293,12 @@ export default function OnboardingPage() {
               />
             )}
             {step === 3 && (
-              <StepStack selected={profile.stack ?? []} onToggle={toggleStack} />
+              <StepContext selected={profile.contextId} onSelect={setContext} />
             )}
             {step === 4 && (
+              <StepStack selected={profile.stack ?? []} onToggle={toggleStack} />
+            )}
+            {step === 5 && (
               <StepObjective selected={firstTopic} onSelect={setFirstTopic} />
             )}
           </div>
@@ -312,7 +318,7 @@ export default function OnboardingPage() {
             </div>
 
             <div className="flex items-center gap-5">
-              {step === 3 && (
+              {step === 4 && (
                 <button
                   type="button"
                   onClick={nextStep}

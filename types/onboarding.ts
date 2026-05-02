@@ -1,10 +1,11 @@
 /**
- * Types for the 4-step onboarding flow.
+ * Types for the 5-step onboarding flow.
  *
- * Step 1: Role (micro-rol técnico con catálogo normalizado)
- * Step 2: Context (tipo de organización)
- * Step 3: Stack (tecnologías, opcional)
- * Step 4: Experience (seniority) + PreferredFormat
+ * Step 1: Role      (micro-rol técnico con catálogo normalizado)
+ * Step 2: Seniority (experienceLevel) + PreferredFormat
+ * Step 3: Context   (tipo de organización y escala)
+ * Step 4: Stack     (tecnologías, opcional)
+ * Step 5: Objetivo  (primer tema a practicar)
  */
 
 import type { RoleDefinition } from "@/lib/onboarding/role-catalog"
@@ -98,7 +99,7 @@ export interface OnboardingProfile {
 
 // ─── Onboarding Step State ───────────────────────────────────────────────────
 
-export type OnboardingStep = 1 | 2 | 3 | 4
+export type OnboardingStep = 1 | 2 | 3 | 4 | 5
 
 export interface OnboardingState {
   currentStep: OnboardingStep

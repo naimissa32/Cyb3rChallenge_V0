@@ -1,14 +1,13 @@
 "use client"
 
 /**
- * Hook for managing the 4-step onboarding flow state.
+ * Hook for managing the 5-step onboarding flow state.
  *
  * Step 1: Role      (micro-rol técnico)
  * Step 2: Seniority (experienceLevel) + PreferredFormat
- * Step 3: Stack     (tecnologías, opcional)
- * Step 4: Objetivo  (primer tema a practicar — determina redirect inicial)
- *
- * contextId defaults to "enterprise" — not asked in UI, set automatically.
+ * Step 3: Context   (tipo y tamaño de organización)
+ * Step 4: Stack     (tecnologías, opcional)
+ * Step 5: Objetivo  (primer tema a practicar — determina redirect inicial)
  */
 
 import { useState, useCallback } from "react"
@@ -16,6 +15,7 @@ import type {
   OnboardingStep,
   OnboardingProfile,
   UserRole,
+  CompanyContext,
   TechStack,
   ExperienceLevel,
   PreferredFormat,
@@ -35,6 +35,7 @@ interface UseOnboardingReturn {
   isComplete: boolean
   isSaving: boolean
   setRole: (role: UserRole) => void
+  setContext: (context: CompanyContext) => void
   toggleStack: (stack: TechStack) => void
   setExperience: (exp: ExperienceLevel) => void
   setPreferredFormat: (format: PreferredFormat) => void
@@ -54,6 +55,10 @@ export function useOnboarding(): UseOnboardingReturn {
 
   const setRole = useCallback((role: UserRole) => {
     setProfile((prev) => ({ ...prev, roleId: role }))
+  }, [])
+
+  const setContext = useCallback((context: CompanyContext) => {
+    setProfile((prev) => ({ ...prev, contextId: context }))
   }, [])
 
   const toggleStack = useCallback((stack: TechStack) => {
@@ -83,15 +88,15 @@ export function useOnboarding(): UseOnboardingReturn {
     setFirstTopicState(topic)
   }, [])
 
-  // Step 2 → seniority, Step 4 → firstTopic (no contextId required from user)
   const canProceed =
     (step === 1 && !!profile.roleId) ||
     (step === 2 && !!profile.experienceLevel) ||
-    step === 3 || // Stack is optional — always allowed to proceed
-    (step === 4 && !!firstTopic)
+    (step === 3 && !!profile.contextId) ||
+    step === 4 ||  // Stack es opcional — siempre se puede avanzar
+    (step === 5 && !!firstTopic)
 
   const nextStep = useCallback(() => {
-    if (step < 4) setStep((s) => (s + 1) as OnboardingStep)
+    if (step < 5) setStep((s) => (s + 1) as OnboardingStep)
   }, [step])
 
   const prevStep = useCallback(() => {
@@ -102,8 +107,12 @@ export function useOnboarding(): UseOnboardingReturn {
     setStep(s)
   }, [])
 
-  // contextId defaults to "enterprise" — not collected in UI
-  const isComplete = !!(profile.roleId && profile.experienceLevel && firstTopic)
+  const isComplete = !!(
+    profile.roleId &&
+    profile.experienceLevel &&
+    profile.contextId &&
+    firstTopic
+  )
 
   const save = useCallback(async (): Promise<boolean> => {
     if (!isComplete) return false
@@ -114,12 +123,12 @@ export function useOnboarding(): UseOnboardingReturn {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          roleId:           profile.roleId,
-          contextId:        "enterprise",  // default — not asked in UI
-          stack:            profile.stack ?? [],
-          experienceLevel:  profile.experienceLevel,
+          roleId:            profile.roleId,
+          contextId:         profile.contextId,
+          stack:             profile.stack ?? [],
+          experienceLevel:   profile.experienceLevel,
           defaultDifficulty: profile.defaultDifficulty,
-          preferredFormat:  profile.preferredFormat ?? "terminal",
+          preferredFormat:   profile.preferredFormat ?? "terminal",
         }),
       })
 
@@ -138,6 +147,7 @@ export function useOnboarding(): UseOnboardingReturn {
     isComplete,
     isSaving,
     setRole,
+    setContext,
     toggleStack,
     setExperience,
     setPreferredFormat,
