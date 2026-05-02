@@ -335,8 +335,9 @@ model SimulationSession {
   isReplay         Boolean  @default(false)       @map("is_replay")
   createdAt   DateTime @default(now())
 
-  scenario SimulationScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
-  audit    EvaluationAudit?
+  scenario        SimulationScenario   @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  audit           EvaluationAudit?
+  decisionPoints  SessionDecisionPoint[]
 
   @@index([userId])
   @@index([scenarioId])
@@ -592,6 +593,55 @@ model UserProgressCache {
 
   @@index([userId])
   @@map("user_progress_cache")
+}
+
+// ─── Session Decision Points (psychometric telemetry, one row per IR action) ──
+// Powers IRT analysis in V2 once ≥200 sessions are available.
+// Written async after session completion — never blocks the session save.
+
+model SessionDecisionPoint {
+  id        String   @id @default(cuid())
+  sessionId String   @map("session_id")
+  userId    String   @map("user_id")         // Denormalized for fast per-user aggregation
+
+  // ─── Position ───────────────────────────────────────────────────────────────
+  stepIndex Int      @map("step_index")       // 0-based position in the actual execution sequence
+  actionId  String   @map("action_id")        // ActionId executed at this step
+  stageId   String   @map("stage_id")         // StageId active when this action was executed
+
+  // ─── Timing ─────────────────────────────────────────────────────────────────
+  executedAtSeconds Int   @map("executed_at_seconds") // Elapsed seconds since session start
+  decisionTimeMs    Int   @map("decision_time_ms")    // Time since action was unlocked (key IRT input)
+
+  // ─── Decision quality ────────────────────────────────────────────────────────
+  isOptimal   Boolean  @default(false) @map("is_optimal")   // Matches optimalSequence at this position
+  isPremature Boolean  @default(false) @map("is_premature")  // Executed without prerequisites
+  hintUsed    Boolean  @default(false) @map("hint_used")     // User requested hint before this action
+
+  // ─── Trap telemetry (null if this action is not a trap) ─────────────────────
+  trapArchetype String?  @map("trap_archetype")   // T1-T6 or null
+  isTrap        Boolean  @default(false) @map("is_trap")
+
+  // ─── Context at decision time ────────────────────────────────────────────────
+  alternativesAvailable String[] @map("alternatives_available") // Other ActionIds available at this moment
+  scoreDelta            Int      @default(0) @map("score_delta") // Score change from this action (+100 optimal, -50 premature)
+  scoreSnapshot         Int      @map("score_snapshot")          // Cumulative score after this action
+
+  // ─── Scenario difficulty context (for IRT item calibration) ─────────────────
+  scenarioDifficulty String  @map("scenario_difficulty") // easy | medium | hard
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  session SimulationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  // IRT query patterns: per-user history, per-action difficulty, per-trap analysis
+  @@index([sessionId])
+  @@index([userId])
+  @@index([actionId])
+  @@index([trapArchetype])
+  @@index([userId, actionId])          // Per-user performance on specific actions
+  @@index([actionId, isPremature])     // Item difficulty analysis (% of users who fell for each trap)
+  @@map("session_decision_points")
 }
 
 // ─── Dispute Request (CISO can flag incorrect evaluations) ───────────────────

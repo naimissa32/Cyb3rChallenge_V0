@@ -17,6 +17,14 @@ export interface PromptBuildOptions {
   userProfiles?: SkillProfile[]
   /** Evaluation framework derived from user/team profile — shapes scenario design constraints */
   framework?: EvaluationFramework
+  /**
+   * User's experience level — controls narrative explicitness and guidance density.
+   * junior → Full Context (annotated output, explicit significance, recommend-action)
+   * ssr    → Standard (raw data + 1 relevance hint, no recommendations)
+   * sr     → Minimal (raw data only, no guidance, Lead silent)
+   * expert → Signal/Noise (raw data + red herrings, 4-way decisions)
+   */
+  seniority?: "junior" | "ssr" | "sr" | "expert"
 }
 
 // ─── Framework Scenario Design ────────────────────────────────────────────────
@@ -104,7 +112,6 @@ export function buildScenarioPrompt(
   research: ValidatedInformation,
   options?: PromptBuildOptions
 ): string {
-  // Improvement #5: warn when difficulty is not set (defaults to "medium" silently)
   if (!input.difficulty) {
     console.warn(
       "[buildScenarioPrompt] input.difficulty is not set — defaulting to 'medium'. " +
@@ -112,17 +119,20 @@ export function buildScenarioPrompt(
     )
   }
 
-  // Improvement #3: Dynamic token budget for research section.
-  // Build all non-research sections first to measure their size, then allocate
-  // the remaining chars to research to stay under ~9K input tokens.
+  const seniority = options?.seniority ?? input.seniority ?? "ssr"
+
+  // Dynamic token budget: build fixed sections first, allocate remainder to research
   const TARGET_CHARS = 36_000 // ~9 000 tokens at ~4 chars/token
-  const roleSection = buildRoleSystemSection(input)
-  const narrativeSection = buildNarrativeVoiceSection()
-  const actionSection = buildActionGenerationSection()
-  const difficultySection = buildDifficultySection(input.difficulty ?? "medium")
-  const frameworkDesignSection = buildFrameworkDesignSection(options?.framework)
-  const userRequestSection = buildUserRequestSection(input)
-  const schemaSection = buildSchemaSection()
+  const roleSection             = buildRoleSystemSection(input)
+  const narrativeSection        = buildNarrativeVoiceSection()
+  const actionSection           = buildActionGenerationSection()
+  const difficultySection       = buildDifficultySection(input.difficulty ?? "medium")
+  const frameworkDesignSection  = buildFrameworkDesignSection(options?.framework)
+  const senioritySection        = buildSenioritySection(seniority)
+  const narrativeUniqSection    = buildNarrativeUniquenessSection(seniority)
+  const syncSection             = buildSynchronizationSection()
+  const userRequestSection      = buildUserRequestSection(input)
+  const schemaSection           = buildSchemaSection()
 
   const fixedChars =
     roleSection.length +
@@ -130,11 +140,14 @@ export function buildScenarioPrompt(
     actionSection.length +
     difficultySection.length +
     frameworkDesignSection.length +
+    senioritySection.length +
+    narrativeUniqSection.length +
+    syncSection.length +
     userRequestSection.length +
     schemaSection.length +
-    14 // separator newlines
+    20 // separator newlines
 
-  const researchBudget = Math.max(2_000, TARGET_CHARS - fixedChars)
+  const researchBudget  = Math.max(2_000, TARGET_CHARS - fixedChars)
   const researchSection = buildResearchSection(research, researchBudget)
 
   const sections = [
@@ -143,17 +156,20 @@ export function buildScenarioPrompt(
     actionSection,
     difficultySection,
     frameworkDesignSection,
+    senioritySection,
+    narrativeUniqSection,
+    syncSection,
     researchSection,
     userRequestSection,
     schemaSection,
   ]
 
-  // Inject adaptive difficulty section if user has enough history
+  // Inject adaptive difficulty hints if user has enough session history
   if (options?.userProfiles && options.userProfiles.length > 0) {
     const hints = computeAdaptiveHints(options.userProfiles)
     if (hints.hasEnoughData && hints.promptSection) {
-      // Insert adaptive section after research section (index 5 → position 6)
-      sections.splice(6, 0, hints.promptSection)
+      // Insert after research section (index 8 → position 9)
+      sections.splice(9, 0, hints.promptSection)
     }
   }
 
@@ -446,6 +462,186 @@ function buildUserRequestSection(input: ScenarioGenerationInput): string {
   return lines.join("\n")
 }
 
+// ─── Seniority calibration ────────────────────────────────────────────────────
+
+/**
+ * Controls the explicitness density of every generated element:
+ * terminal output labels, Security Lead verbosity, and action guidance.
+ *
+ * Same attack story, different resolutions — junior gets annotated output,
+ * expert gets raw data mixed with noise (red herrings).
+ */
+function buildSenioritySection(seniority: "junior" | "ssr" | "sr" | "expert"): string {
+  const modes: Record<string, string> = {
+    junior: `## SENIORITY MODE: FULL CONTEXT (Junior Analyst)
+The player is learning IR fundamentals. Every element must be explicitly labeled.
+
+TERMINAL OUTPUT RULES:
+- Always 4 lines per action
+- Line 1: what was executed ("Analizando logs de autenticación en svc-api-prod...")
+- Line 2 (highlight): FINDING prefix + the key discovery ("→ FINDING: Token 'svc-deploy' realizó 847 llamadas en 90s")
+- Line 3 (warn): SIGNIFICANCE prefix + why it matters ("⚠ SIGNIFICANCE: Tasa normal es <50/hora — indica enumeración")
+- Line 4 (output): evidence preserved confirmation
+
+SECURITY LEAD VOICE: Interprets findings AND explains implications. 2-3 sentences max.
+Example: "El token del servicio hizo 847 llamadas en 90 segundos. Es un escáner automatizado. Necesitamos saber qué accedió."
+
+ACTION GUIDANCE: Include "recommend-action" effects on ALL correct next steps. Use ★ symbol.
+
+GRAPH LABELS: Full descriptive labels on all nodes from first reveal.`,
+
+    ssr: `## SENIORITY MODE: STANDARD (Semi-Senior Analyst)
+The player knows IR basics but needs to read context carefully.
+
+TERMINAL OUTPUT RULES:
+- 3 lines per action
+- Raw data + 1 relevance indicator (no explicit "FINDING" prefix)
+- Example: "svc-deploy: 847 req/90s [last: 03:41 UTC]" / "⚠ threshold exceeded: advisory" / "Evidence: /tmp/auth.log [hash]"
+
+SECURITY LEAD VOICE: Confirms findings. Does NOT explain implications. 1-2 sentences.
+Example: "Log recolectado. El patrón de acceso es inusual."
+
+ACTION GUIDANCE: No "recommend-action" effects. Player decides without guidance.
+
+GRAPH LABELS: Short functional labels (e.g. "svc-deploy-token", not full descriptions).`,
+
+    sr: `## SENIORITY MODE: MINIMAL (Senior Analyst)
+The player operates independently. Minimal noise, raw signal only.
+
+TERMINAL OUTPUT RULES:
+- 2-3 lines per action, raw format, no relevance hints
+- Example: "svc-deploy: 847/90s. threshold:advisory" / "/tmp/auth.log [a3f4c2]"
+
+SECURITY LEAD VOICE: Single sentence acknowledgment only. Never interprets.
+Example: "Hecho." or "Log disponible."
+
+ACTION GUIDANCE: No guidance of any kind. 3+ options compete silently.
+
+GRAPH LABELS: IDs only (no descriptions). User must infer node roles from context.`,
+
+    expert: `## SENIORITY MODE: SIGNAL/NOISE (Expert Analyst)
+The player is an expert who must filter signal from noise under ambiguity.
+
+TERMINAL OUTPUT RULES:
+- 3 lines per action — raw data MIXED WITH one plausible-but-irrelevant detail (red herring)
+- Include statistical context that requires interpretation (z-scores, baselines)
+- Example: "svc-deploy: 847/90s [baseline: σ=12.3, z=68.7]" / "3 anomalous tokens. Primary: svc-deploy. Secondaries: redacted." / "⚠ advisory: possible enumeration OR legitimate batch job (verify cron)"
+
+SECURITY LEAD VOICE: Silent for most beats. Speaks ONLY when player makes a critical error.
+
+ACTION GUIDANCE: Maximum branching — 4 options available simultaneously. Include at least 1 red-herring action that looks correct but is irrelevant.
+
+GRAPH LABELS: No labels initially. Node labels appear only after investigation actions.
+MISDIRECTION: The first suspicious node may NOT be the actual entry point — reveal the real entry point during map-attack.`,
+  }
+
+  return modes[seniority] ?? modes["ssr"]!
+}
+
+// ─── Narrative uniqueness ─────────────────────────────────────────────────────
+
+/**
+ * Forces narrative variety across challenges.
+ * Each challenge must have a unique fictional company, stakes, and arrival frame.
+ * The hiloConductor is the single-sentence attack story — all content must trace back to it.
+ */
+function buildNarrativeUniquenessSection(seniority: "junior" | "ssr" | "sr" | "expert"): string {
+  // Frame selection by seniority: simpler frames for juniors, complex for experts
+  const framesByLevel: Record<string, string> = {
+    junior: `NARRATIVE FRAME: Use Frame A (First Responder) or Frame D (Drill Gone Real).
+Frame A: The player is the first online. Off-hours, solo, no team context established yet.
+Frame D: Starts as a drill. Mid-challenge (after Stage 2), the Security Lead reveals it's real.`,
+
+    ssr: `NARRATIVE FRAME: Use Frame A, B, or D (pick one that fits the attack scenario).
+Frame A: First responder — solo, off-hours, no team context yet.
+Frame B: Called in — incident already started 40 min ago, first responder couldn't contain it.
+Frame D: Drill gone real — starts as exercise, Stage 2 lead reveals it's a live incident.`,
+
+    sr: `NARRATIVE FRAME: Use Frame A, B, or C (pick the one that creates most tension).
+Frame A: First responder — solo, off-hours.
+Frame B: Called in — incomplete context, prior decisions already made (some possibly wrong).
+Frame C: Lead reporting — player directs the team, each action is an authorization, board is watching.`,
+
+    expert: `NARRATIVE FRAME: Use any frame (A-F). Prefer B, C, or E for maximum complexity.
+Frame B: Called in — prior decisions made, some context contaminated.
+Frame C: Lead reporting — executive pressure, business impact framing for every decision.
+Frame E: Outsourced — player must request access mid-challenge (not all artifacts unlocked at start).`,
+  }
+
+  return `## NARRATIVE UNIQUENESS — MANDATORY
+
+Every challenge must feel like a distinct real-world case. Generate these elements FIRST, then use them to constrain all subsequent content.
+
+### Step 1: Write the Hilo Conductor
+One sentence that describes the complete attack story.
+Format: "[Actor] compromised [entry point] via [technique], [lateral movement], targeting [objective]."
+Example: "Un atacante comprometió el pipeline de CI/CD de Veritás Health via un paquete npm malicioso, obtuvo credenciales AWS IAM, y está exfiltrando registros de pacientes desde S3."
+→ Store this as challengeDesign.hiloConductor
+→ Every terminal output, chat message, node, and artifact MUST be traceable to this sentence.
+
+### Step 2: Create the Fictional Context
+Generate a unique company with specific, consequential stakes:
+- companyName: A realistic Latin American company name
+- companySector: Industry + size + city (e.g. "HealthTech SaaS, 800 empleados, Montevideo")
+- caseNumber: Format "INC-YYYY-NNNN" (e.g. "INC-2026-0847")
+- stakes: A specific upcoming event that makes the incident urgent (audits, launches, earnings, elections)
+- timeContext: Day and time (e.g. "03:47 UTC, martes")
+→ The stakes MUST make every decision feel consequential. "El regulador ANMAT audita mañana" changes how document-findings feels.
+
+### Step 3: Select and Declare Traps
+For this scenario, identify 3-4 actions that are traps, distributed across stages.
+For each trap, specify: archetype (T1-T6), deliveryMode (A/B/C), stageId, socialTrigger (if mode B).
+→ Store in challengeDesign.trapMap
+→ At least 2 different archetypes must appear (no all-T1 challenges)
+→ If deliveryMode B: the socialTrigger chat message must be sent BEFORE the trap action becomes available
+
+${framesByLevel[seniority] ?? framesByLevel["ssr"]}`
+}
+
+// ─── Synchronization rules ────────────────────────────────────────────────────
+
+/**
+ * The 5 synchronization rules enforce consistency across all 5 tracks.
+ * Without these, Haiku generates terminal, graph, chat, and artifacts independently
+ * — they can tell contradictory stories.
+ */
+function buildSynchronizationSection(): string {
+  return `## SYNCHRONIZATION RULES — MANDATORY (violation = broken challenge)
+
+The challenge has 5 tracks: Terminal · Graph · Chat · Artifacts · Actions.
+ALL 5 tracks must tell the same story at the same moment. Never contradict each other.
+
+RULE 1 — INFORMATION PRIMACY (the most important rule)
+Information follows this exact sequence:
+  FIRST:  terminal output of an action REVEALS it (the discovery)
+  THEN:   graph reflects it (node/edge state changes match what terminal said)
+  THEN:   chat interprets it (Security Lead reacts — NEVER reveals new information)
+  THEN:   artifact documents it (content must match what terminal already showed)
+VIOLATION: graph shows node as "compromised" but terminal never mentioned that node.
+VIOLATION: Security Lead references the C2 server before map-attack revealed it.
+
+RULE 2 — NODE REVEAL CONSTRAINT
+A node may only change state (hidden → suspicious/compromised) if the terminal output
+of THAT SAME ACTION explicitly names or identifies that node's system or identifier.
+  ✓ Terminal: "Found malicious activity on prod-db-01" → node prod-db-01: hidden → suspicious
+  ✗ Terminal: says nothing about prod-db-01 → node prod-db-01 CANNOT change state
+
+RULE 3 — CHARACTER KNOWLEDGE FENCE
+The Security Lead and team roles can only reference information already in previous terminal outputs.
+The Lead NEVER has information the player hasn't discovered yet.
+  ✓ After map-attack reveals "c2-beacon" → Lead can reference the beacon
+  ✗ Before map-attack → Lead cannot mention C2, lateral movement, or any undiscovered node
+
+RULE 4 — EDGE PREREQUISITE
+An edge between nodes A and B can only become visible if BOTH A and B are already visible.
+No edges to hidden nodes. No edges revealing topology before investigation actions.
+
+RULE 5 — STATE PROGRESSION IS UNIDIRECTIONAL
+Nodes follow this path only: hidden → unknown → suspicious → compromised → analyzing → contained → safe
+Never skip states. Never regress (except: contained → compromised ONLY if an attackerEvent fires after containment).
+The criticalNodeId is the last node to be contained — it must be visible throughout and create sustained tension.`
+}
+
 function buildSchemaSection(): string {
   return `## Output Instructions
 
@@ -583,6 +779,34 @@ JSON Schema:
   "actionFeedback": {  // Educational feedback per action (optional, improves debrief)
     "assess-alert": { "correctFeedback": "string (1 sentence why this was right)", "prematureFeedback": "string (1 sentence why skipping this is bad)", "skillTested": "string (e.g. Metodología, Evaluación de Riesgo)" },
     // ... one entry per ActionId (except status)
+  },
+  "prematureActionPenalties": {
+    // Only for actions that have real prerequisites in THIS scenario
+    // Format: "actionId": { "requiredFirst": [ActionId, ...], "penalty": number, "warningMessage": "string under 15 words" }
+    // ⚠ penalty MUST be NEGATIVE (e.g. -50) — it is applied directly as a score delta
+    "contain-primary":   { "requiredFirst": ["assess-impact"], "penalty": -50, "warningMessage": "string" },
+    "eradicate-root":    { "requiredFirst": ["contain-primary", "contain-secondary"], "penalty": -50, "warningMessage": "string" },
+    "verify-recover":    { "requiredFirst": ["eradicate-root"], "penalty": -50, "warningMessage": "string" }
+  },
+  "challengeDesign": {
+    "hiloConductor": "string — ONE sentence: complete attack story. Format: '[Actor] comprometió [entry] via [técnica], [movimiento lateral], apuntando a [objetivo].'",
+    "narrativeFrame": "A" | "B" | "C" | "D" | "E" | "F",
+    "fictionalContext": {
+      "companyName":    "string (nombre de empresa ficticia latinoamericana)",
+      "companySector":  "string (industria + tamaño + ciudad, ej: 'HealthTech SaaS, 800 empleados, Montevideo')",
+      "caseNumber":     "string (ej: 'INC-2026-0847')",
+      "stakes":         "string (qué ocurre si el incidente no se contiene, ej: 'ANMAT audita mañana 09:00')",
+      "timeContext":    "string (ej: '03:47 UTC, martes')"
+    },
+    "trapMap": {
+      // ONLY include ActionIds that are traps in this specific scenario
+      // Each key MUST be an ActionId from the actions array
+      // T1=UrgencyOverride T2=ScopeBlindspot T3=EvidenceDestroyer T4=FalseRecovery T5=AnalysisParalysis T6=PartialClosure
+      // DeliveryMode: A=silent B=character_pressure(chat) C=event_pressure(attackerEvent)
+      // socialTrigger: ONLY for mode B — the chat message sent BEFORE the trap action becomes available
+      // Example: "contain-primary": { "archetype": "T1", "deliveryMode": "B", "stageId": "investigation", "socialTrigger": "¡Aislá el servidor ya o perdemos todo!" }
+      // Include 1-2 traps for easy, 2-3 for medium, 3-4 for hard
+    }
   }
 }
 
@@ -634,6 +858,10 @@ Replace all placeholder IDs with ACTUAL ids from your nodes/edges arrays.
 □ All nodes start as "hidden" except exactly one entry point with state "unknown"?
 □ Every locked action is reachable via at least one "unlock-action" effect in another action?
 □ No nodeId or edgeId referenced in effects that isn't defined in the nodes/edges arrays?
+□ challengeDesign.hiloConductor is a single sentence tracing the complete attack story?
+□ challengeDesign.trapMap has at least 2 different archetypes (no all-T1/T2 challenges)?
+□ Every trap in trapMap has a matching ActionId in the actions array?
+□ Mode B traps: socialTrigger message exists AND is sent before the trap action is unlocked?
 If any check fails, correct it before outputting JSON.
 
 ## ⚠ OUTPUT SIZE CONSTRAINT — MANDATORY

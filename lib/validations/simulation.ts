@@ -30,6 +30,12 @@ const actionIdSchema = z.enum([
 
 const decisionQualitySchema = z.enum(["optimal", "acceptable", "premature"])
 
+const trapArchetypeSchema = z.enum(["T1", "T2", "T3", "T4", "T5", "T6"]).nullable()
+
+const decisionTimeCategorySchema = z.enum(["immediate", "deliberate", "hesitant"])
+
+const stageIdSchema = z.enum(["alert", "investigation", "discovery", "containment", "debrief"])
+
 const actionExecutionLogSchema = z.object({
   actionId: actionIdSchema,
   executedAtSeconds: z.number().min(0),
@@ -39,6 +45,12 @@ const actionExecutionLogSchema = z.object({
   penaltyApplied: z.number(),
   availableAlternatives: z.array(actionIdSchema),
   executedViaTerminal: z.boolean().default(false),
+  // Telemetry enrichment fields (optional — populated from challengeDesign.trapMap)
+  trapArchetype: trapArchetypeSchema.default(null),
+  isOptimal: z.boolean().default(false),
+  scoreSnapshot: z.number().default(0),
+  stageId: stageIdSchema.default("investigation"),
+  decisionTimeCategory: decisionTimeCategorySchema.default("deliberate"),
 })
 
 const terminalCommandTypeSchema = z.enum(["action", "status", "help", "exploratory"])
@@ -61,6 +73,9 @@ export const saveSessionSchema = z.object({
   terminalCommandLog: z.array(terminalCommandLogSchema).default([]),
   actualSequence: z.array(actionIdSchema),
   optimalSequence: z.array(actionIdSchema),
+  // Scorer inputs (used by server-side computeSkillProfile — more reliable than client-computed)
+  artifactsViewedIds: z.array(z.string()).default([]),
+  totalArtifactCount: z.number().int().min(0).default(0),
   // Personalization tracking
   hintCount: z.number().int().min(0).default(0),
   // Optional scenario data for auto-persist

@@ -13,6 +13,8 @@ import { createSuccessResponse, createErrorResponse, ApiErrorCode } from "@/type
 import { recomputePercentiles } from "@/lib/simulation/percentile-calculator"
 import { upsertProgressCache } from "@/lib/simulation/progress-cache"
 import { saveSessionSchema, sessionHistoryQuerySchema } from "@/lib/validations/simulation"
+import { computeSkillProfile } from "@/lib/simulation/skill-profile-scorer"
+import type { SaveSessionInput } from "@/lib/validations/simulation"
 import type { SessionSummary } from "@/types/simulation-api"
 
 // ─── POST: Save session ──────────────────────────────────────────────────────
@@ -79,6 +81,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     ])
     const isReplay = priorPlays > 0
 
+    // ── Server-side skill profile computation ────────────────────────────────
+    // Recompute from raw telemetry — prevents client-side score manipulation.
+    const scorerResult = computeSkillProfile({
+      actionLog:          input.actionLog,
+      actualSequence:     input.actualSequence,
+      optimalSequence:    input.optimalSequence,
+      rubric:             null,   // rubric enrichment handled separately by rubric-engine
+      artifactsViewedIds: input.artifactsViewedIds,
+      totalArtifactCount: input.totalArtifactCount,
+      hintCount:          input.hintCount,
+    })
+    const { profile: computedProfile } = scorerResult
+
     // Create session
     const session = await prisma.simulationSession.create({
       data: {
@@ -89,11 +104,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         timeSec: input.timeSec,
         difficulty: input.difficulty,
         outcome: input.outcome,
-        speed: input.skillProfile.speed,
-        methodology: input.skillProfile.methodology,
-        riskAssess: input.skillProfile.riskAssessment,
-        techDepth: input.skillProfile.technicalDepth,
-        communication: input.skillProfile.communication,
+        speed:         computedProfile.speed,
+        methodology:   computedProfile.methodology,
+        riskAssess:    computedProfile.riskAssess,
+        techDepth:     computedProfile.techDepth,
+        communication: computedProfile.communication,
         actionLog: stringifyJsonField(input.actionLog) ?? "[]",
         actualSeq: stringifyJsonField(input.actualSequence) ?? "[]",
         optimalSeq: stringifyJsonField(input.optimalSequence) ?? "[]",
@@ -136,12 +151,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       maxScore: input.maxScore,
       timeSec: input.timeSec,
       outcome: input.outcome,
-      speed: input.skillProfile.speed,
-      methodology: input.skillProfile.methodology,
-      riskAssess: input.skillProfile.riskAssessment,
-      techDepth: input.skillProfile.technicalDepth,
-      communication: input.skillProfile.communication,
+      speed:         computedProfile.speed,
+      methodology:   computedProfile.methodology,
+      riskAssess:    computedProfile.riskAssess,
+      techDepth:     computedProfile.techDepth,
+      communication: computedProfile.communication,
     }).catch(() => { /* errors logged inside upsertProgressCache */ })
+
+    // Write decision points for psychometric telemetry (non-blocking, async)
+    // Each row = one IR action decision — powers IRT analysis in V2.
+    saveDecisionPointsAsync(session.id, user.id, input.difficulty, input.actionLog).catch((err) => {
+      console.error("[POST /api/simulation/sessions] decision_points write failed", err)
+    })
 
     return NextResponse.json(
       createSuccessResponse({ sessionId: session.id }),
@@ -154,6 +175,45 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { status: 500 }
     )
   }
+}
+
+// ─── Decision Point Writer ────────────────────────────────────────────────────
+
+/**
+ * Persist one SessionDecisionPoint row per action in the actionLog.
+ * Called async after the session is saved — never blocks the response.
+ *
+ * Uses createMany with skipDuplicates to be idempotent on retry.
+ */
+async function saveDecisionPointsAsync(
+  sessionId: string,
+  userId: string,
+  difficulty: string,
+  actionLog: SaveSessionInput["actionLog"],
+): Promise<void> {
+  if (actionLog.length === 0) return
+
+  await prisma.sessionDecisionPoint.createMany({
+    data: actionLog.map((action, index) => ({
+      sessionId,
+      userId,
+      stepIndex:             index,
+      actionId:              action.actionId,
+      stageId:               action.stageId,
+      executedAtSeconds:     Math.round(action.executedAtSeconds),
+      decisionTimeMs:        Math.round(action.responseTimeMs),
+      isOptimal:             action.isOptimal,
+      isPremature:           action.wasPremature,
+      hintUsed:              false,   // hint tracking at action level added in V2
+      trapArchetype:         action.trapArchetype ?? null,
+      isTrap:                action.trapArchetype !== null,
+      alternativesAvailable: action.availableAlternatives,
+      scoreDelta:            action.wasPremature ? action.penaltyApplied : 100,
+      scoreSnapshot:         Math.round(action.scoreSnapshot),
+      scenarioDifficulty:    difficulty,
+    })),
+    skipDuplicates: true,
+  })
 }
 
 // ─── GET: Session history ────────────────────────────────────────────────────

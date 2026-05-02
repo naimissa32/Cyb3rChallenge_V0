@@ -331,6 +331,20 @@ export const useSimulationStore = create<State>()(
         responseTimeMs < 30_000 ? "deliberate" :
         "hesitant"
 
+      // Resolve telemetry fields from challengeDesign.trapMap (if present)
+      const trapDef = state.scenario?.challengeDesign?.trapMap?.[actionId] ?? null
+      const trapArchetype = trapDef?.archetype ?? null
+      const currentStageId = state.scenario?.stages[state.currentStageIndex]?.id ?? "investigation"
+      const isOptimal =
+        !wasPremature &&
+        !!state.scenario?.optimalSequence &&
+        state.actionLog.length < state.scenario.optimalSequence.length &&
+        state.scenario.optimalSequence[state.actionLog.length] === actionId
+
+      // Score snapshot: current score after this action (approximated pre-effects).
+      // penaltyApplied is stored as a NEGATIVE number (e.g., -50) matching the effect delta.
+      const scoreSnapshot = state.score + (wasPremature ? penaltyApplied : 100)
+
       const logEntry: ActionExecutionLog = {
         actionId,
         executedAtSeconds: state.elapsedSeconds,
@@ -341,6 +355,11 @@ export const useSimulationStore = create<State>()(
         availableAlternatives,
         decisionTimeCategory,
         executedViaTerminal,
+        // Telemetry enrichment
+        trapArchetype,
+        isOptimal,
+        scoreSnapshot,
+        stageId: currentStageId,
       }
 
       // Mark action as executed + record log + clear terminal flag
