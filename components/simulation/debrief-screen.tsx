@@ -16,7 +16,7 @@ import { useSaveSession } from "@/hooks/use-save-session"
 import { useSubscription } from "@/hooks/use-subscription"
 import { shareCertificate } from "@/lib/simulation/certificate-renderer"
 import type { CertificateData } from "@/lib/simulation/certificate-renderer"
-import type { ActionId, ActionExecutionLog, DecisionQuality, SkillProfile } from "@/types/simulation"
+import type { ActionId, ActionExecutionLog, DecisionQuality, SkillProfile, TrapArchetype } from "@/types/simulation"
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -104,6 +104,51 @@ function FeedbackItem({ entry, actionLabel, feedback }: FeedbackItemProps): Reac
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+// ─── Trap Archetype labels ────────────────────────────────────────────────────
+
+const TRAP_LABELS: Record<TrapArchetype, { name: string; color: string }> = {
+  T1: { name: "Urgency Override",   color: "text-orange-400" },
+  T2: { name: "Scope Blindspot",    color: "text-red-400" },
+  T3: { name: "Evidence Destroyer", color: "text-red-500" },
+  T4: { name: "Authority Bias",     color: "text-amber-400" },
+  T5: { name: "Confirmation Bias",  color: "text-yellow-400" },
+  T6: { name: "Analysis Paralysis", color: "text-zinc-400" },
+}
+
+// ─── Counterfactual item ──────────────────────────────────────────────────────
+
+interface CounterfactualItemProps {
+  entry: ActionExecutionLog
+  actionLabel: string
+}
+
+function CounterfactualItem({ entry, actionLabel }: CounterfactualItemProps): React.ReactElement | null {
+  if (!entry.trapArchetype) return null
+  const trap = TRAP_LABELS[entry.trapArchetype]
+  const penalty = entry.penaltyApplied  // already negative
+
+  return (
+    <div className="border border-red-500/10 rounded-sm bg-red-500/[0.03] px-4 py-3 flex flex-col gap-1.5">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-red-500/10 text-red-400">
+            {entry.trapArchetype}
+          </span>
+          <span className={cn("font-mono text-[10px]", trap.color)}>{trap.name}</span>
+          <span className="font-mono text-xs text-zinc-300 truncate">{actionLabel}</span>
+        </div>
+        <span className="font-mono text-[10px] text-red-400 flex-shrink-0">
+          {penalty} pts
+        </span>
+      </div>
+      <p className="font-sans text-xs text-zinc-500 leading-relaxed">
+        Si hubieras esperado el contexto correcto antes de ejecutar esta acción, habrías conservado{" "}
+        <span className="text-zinc-400">{Math.abs(penalty)} puntos</span> y mantenido la integridad forense del caso.
+      </p>
     </div>
   )
 }
@@ -379,7 +424,31 @@ export function DebriefScreen(): React.ReactElement {
           </DebriefSection>
         )}
 
-        {/* 5. Skill Certificate */}
+        {/* 5. Counterfactuals — Pro only */}
+        {debriefData && debriefData.actionLog.some((e) => e.wasPremature && e.trapArchetype) && (
+          <DebriefSection title="Análisis Contrafactual" id="counterfactual-heading">
+            {!tierLoading && hasProAccess ? (
+              <div className="flex flex-col gap-2">
+                <p className="font-sans text-xs text-zinc-600">
+                  Decisiones prematuras detectadas. Esto muestra cuánto costaría cada error y por qué ocurrió.
+                </p>
+                {debriefData.actionLog
+                  .filter((e) => e.wasPremature && e.trapArchetype)
+                  .map((entry) => (
+                    <CounterfactualItem
+                      key={entry.actionId}
+                      entry={entry}
+                      actionLabel={actionLabelMap[entry.actionId] ?? entry.actionId}
+                    />
+                  ))}
+              </div>
+            ) : !tierLoading ? (
+              <ProGate featureName="Análisis Contrafactual" />
+            ) : null}
+          </DebriefSection>
+        )}
+
+        {/* 6. Skill Certificate */}
         <DebriefSection title="Certificación" id="cert-heading">
           <SkillCertificate
             level={badge.label}

@@ -177,6 +177,7 @@ const initialState = {
   terminalCommandLog: [] as TerminalCommandLog[],
   pendingTerminalAction: null as ActionId | null,
   artifactsViewedIds: [] as string[],
+  hintCount: 0,
   criticalSinceSeconds: null as number | null,
   idleWarningFired: false,
 }
@@ -243,6 +244,7 @@ export const useSimulationStore = create<State>()(
         state.terminalCommandLog = []
         state.pendingTerminalAction = null
         state.artifactsViewedIds = []
+        state.hintCount = 0
         state.criticalSinceSeconds = null
         state.idleWarningFired = false
         // Track when initially available actions were unlocked (t=0)
@@ -531,6 +533,7 @@ export const useSimulationStore = create<State>()(
         s.terminalHistory.push({ kind: "highlight", text: `   ${command}` })
         s.terminalHistory.push({ kind: "blank", text: "" })
         s.terminalFocusTick += 1
+        s.hintCount += 1
       })
     },
 

@@ -18,6 +18,7 @@ export function useSaveSession(): { saved: boolean; error: string | null } {
   const isGameOver = useSimulationStore((s) => s.isGameOver)
   const gameOverReason = useSimulationStore((s) => s.gameOverReason)
   const artifactsViewedIds = useSimulationStore((s) => s.artifactsViewedIds)
+  const hintCount = useSimulationStore((s) => s.hintCount)
 
   const savedRef = useRef(false)
   const errorRef = useRef<string | null>(null)
@@ -52,7 +53,7 @@ export function useSaveSession(): { saved: boolean; error: string | null } {
       // Scorer inputs — server recomputes the profile from these
       artifactsViewedIds,
       totalArtifactCount: scenario.artifacts?.length ?? 0,
-      hintCount: 0, // TODO: track via store when hintAction counting is implemented
+      hintCount,
       // Include scenario data for auto-persist
       scenarioData: JSON.stringify(scenario),
       scenarioTitle: scenario.title,
@@ -78,7 +79,7 @@ export function useSaveSession(): { saved: boolean; error: string | null } {
         errorRef.current = err instanceof Error ? err.message : "Network error"
         console.error("[useSaveSession] Network error:", errorRef.current)
       })
-  }, [screen, debriefData, scenario, score, scoreLog, isGameOver, gameOverReason, artifactsViewedIds])
+  }, [screen, debriefData, scenario, score, scoreLog, isGameOver, gameOverReason, artifactsViewedIds, hintCount])
 
   return { saved: savedRef.current, error: errorRef.current }
 }

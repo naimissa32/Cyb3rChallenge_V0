@@ -15,6 +15,7 @@ import { upsertProgressCache } from "@/lib/simulation/progress-cache"
 import { saveSessionSchema, sessionHistoryQuerySchema } from "@/lib/validations/simulation"
 import { computeSkillProfile } from "@/lib/simulation/skill-profile-scorer"
 import type { SaveSessionInput } from "@/lib/validations/simulation"
+import type { ScenarioRubric } from "@/types/simulation"
 import type { SessionSummary } from "@/types/simulation-api"
 
 // ─── POST: Save session ──────────────────────────────────────────────────────
@@ -69,8 +70,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       )
     }
 
-    // Detect replay + fetch active role in parallel
-    const [priorPlays, userProfile] = await Promise.all([
+    // Detect replay + fetch active role + fetch rubric in parallel
+    const [priorPlays, userProfile, dbRubric] = await Promise.all([
       prisma.simulationSession.count({
         where: { userId: user.id, scenarioId: scenario.id },
       }),
@@ -78,16 +79,30 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         where: { userId: user.id },
         select: { roleId: true },
       }),
+      prisma.scenarioRubric.findUnique({
+        where: { scenarioId: scenario.id },
+        select: { rubricData: true },
+      }),
     ])
     const isReplay = priorPlays > 0
 
     // ── Server-side skill profile computation ────────────────────────────────
     // Recompute from raw telemetry — prevents client-side score manipulation.
+    // Parse rubric from DB — safe parse so a malformed JSON never breaks session save
+    let parsedRubric: ScenarioRubric | null = null
+    if (dbRubric?.rubricData) {
+      try {
+        parsedRubric = JSON.parse(dbRubric.rubricData) as ScenarioRubric
+      } catch {
+        // Rubric JSON corrupt — continue without it; scorer falls back to heuristics
+      }
+    }
+
     const scorerResult = computeSkillProfile({
       actionLog:          input.actionLog,
       actualSequence:     input.actualSequence,
       optimalSequence:    input.optimalSequence,
-      rubric:             null,   // rubric enrichment handled separately by rubric-engine
+      rubric:             parsedRubric,
       artifactsViewedIds: input.artifactsViewedIds,
       totalArtifactCount: input.totalArtifactCount,
       hintCount:          input.hintCount,

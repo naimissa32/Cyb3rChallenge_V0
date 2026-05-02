@@ -51,6 +51,8 @@ export interface GenerateScenarioOptions {
   regulations?: string[]
   /** Team profile ID for scenario versioning (deterministic hash) */
   teamProfileId?: string
+  /** User's seniority level — controls information density in the prompt */
+  seniority?: "junior" | "ssr" | "sr" | "expert"
 }
 
 /**
@@ -66,7 +68,7 @@ export async function generateScenario(
   research: CompleteResearchResult,
   options: GenerateScenarioOptions = {}
 ): Promise<ScenarioGenerationResult> {
-  const { preferredProvider = "auto", userProfiles, framework: frameworkOverride, sector, companySize, regulations, teamProfileId } = options
+  const { preferredProvider = "auto", userProfiles, framework: frameworkOverride, sector, companySize, regulations, teamProfileId, seniority } = options
   const startTime = Date.now()
 
   // Derive framework from context (or use override)
@@ -114,7 +116,7 @@ export async function generateScenario(
       }
     }
 
-    const prompt = buildScenarioPrompt(input, validated, { userProfiles, framework })
+    const prompt = buildScenarioPrompt(input, validated, { userProfiles, framework, seniority })
 
     logger.info(LogCategory.LLM, "build_scenario_prompt", "Scenario prompt built", {
       data: { promptLength: prompt.length },

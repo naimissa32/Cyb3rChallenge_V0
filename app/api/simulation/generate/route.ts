@@ -233,7 +233,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }),
       prisma.userProfile.findUnique({
         where: { userId: user.id },
-        select: { sector: true, companySize: true, regulations: true, roleId: true, defaultDifficulty: true },
+        select: { sector: true, companySize: true, regulations: true, roleId: true, defaultDifficulty: true, experienceLevel: true },
       }),
       fetchProgressCache(user.id),
     ])
@@ -261,6 +261,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       difficulty: parsed.data.difficulty ?? (userProfile?.defaultDifficulty as ScenarioGenerationInput["difficulty"] | undefined),
       focus: parsed.data.focus,
       context: parsed.data.context ?? personalizationContext,
+      seniority: userProfile?.experienceLevel as ScenarioGenerationInput["seniority"] | undefined,
     }
 
     if (!research.validated) {
@@ -297,6 +298,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           sector: userProfile?.sector ?? input.sector,
           companySize: userProfile?.companySize,
           regulations: userProfile?.regulations ?? [],
+          seniority: input.seniority,
         }),
         timeoutMs
       )

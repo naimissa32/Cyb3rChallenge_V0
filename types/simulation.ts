@@ -416,6 +416,7 @@ export interface SimulationState {
   terminalCommandLog: TerminalCommandLog[]
   pendingTerminalAction: ActionId | null  // set when action triggered via terminal, consumed by executeAction
   artifactsViewedIds: string[]
+  hintCount: number
   criticalSinceSeconds: number | null
   idleWarningFired: boolean
 
