@@ -189,8 +189,8 @@ model Stack {
 }
 
 model UserStack {
-  userId  String
-  stackId String
+  userId  String @map("user_id")
+  stackId String @map("stack_id")
 
   user  UserProfile @relation(fields: [userId], references: [userId])
   stack Stack       @relation(fields: [stackId], references: [id])
