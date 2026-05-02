@@ -503,7 +503,7 @@ JSON Schema:
   "subtitle": "string (max 80 chars, technique description)",
   "narrative": "string (3-4 short paragraphs, second person, time-stamped opening)",
   "difficulty": "easy" | "medium" | "hard",
-  "category": "string (e.g. IAM · Cloud, Ransomware · Endpoint, Phishing · Email)",
+  "category": "string — MUST be exactly one of: cloud | identity | appsec | network | supply-chain | social-eng | ransomware | crypto | ai-security | ot-ics | soc-ops",
   "estimatedMinutes": "string (e.g. 15–20)",
   "scope": "string (e.g. AWS us-east-1, Azure East US, Corporate Network)",
   "criticalNodeId": "string (node that triggers accelerated game-over if compromised)",

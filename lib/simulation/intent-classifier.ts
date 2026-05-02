@@ -10,7 +10,8 @@
  *
  * Responsibilities:
  *   1. Translate intent: map profanity/aggression to INSANE difficulty (not block).
- *   2. Detect domain: CLOUD, APPSEC, INFRA, SOC, CRYPTO, SOCIAL_ENG, UNKNOWN.
+ *   2. Detect domain: CLOUD, APPSEC, INFRA, IDENTITY, SOC, CRYPTO, SOCIAL_ENG,
+ *                    SUPPLY_CHAIN, AI_SECURITY, OT_ICS, UNKNOWN.
  *   3. REFINE: technical questions about the current topic → mentor mode in Haiku.
  *   4. If vague → CLARIFY with 2-3 concrete options.
  *   5. If specific → GENERATE with purely technical enriched_prompt for Haiku.
@@ -27,12 +28,55 @@ export type ClassifierDomain =
   | "CLOUD"
   | "APPSEC"
   | "INFRA"
+  | "IDENTITY"
   | "SOC"
   | "CRYPTO"
   | "SOCIAL_ENG"
+  | "SUPPLY_CHAIN"
+  | "AI_SECURITY"
+  | "OT_ICS"
   | "UNKNOWN"
 
 export type ClassifierDifficulty = "BEGINNER" | "MEDIUM" | "ADVANCED" | "INSANE"
+
+/**
+ * Unified scenario category taxonomy — 11 canonical values.
+ * Maps 1:1 to UserProgressCache.categoryStats keys and SimulationScenario.category.
+ * Cross-cutting techniques (lateral movement, privilege escalation, etc.) are tracked
+ * separately via scenario tags — not encoded in the category.
+ */
+export type ClassifierCategory =
+  | "cloud"
+  | "identity"
+  | "appsec"
+  | "network"
+  | "supply-chain"
+  | "social-eng"
+  | "ransomware"
+  | "crypto"
+  | "ai-security"
+  | "ot-ics"
+  | "soc-ops"
+
+/**
+ * Canonical domain → category mapping.
+ * Used by route handlers to seed scenario.category when classifier output is available.
+ * CRYPTO is the only domain with a conditional mapping — the classifier system prompt
+ * disambiguates: ransomware signals → "ransomware", pure crypto signals → "crypto".
+ */
+export const DOMAIN_TO_CATEGORY: Record<ClassifierDomain, ClassifierCategory> = {
+  CLOUD:        "cloud",
+  APPSEC:       "appsec",
+  INFRA:        "network",
+  IDENTITY:     "identity",
+  SOC:          "soc-ops",
+  CRYPTO:       "crypto",        // default; classifier overrides to "ransomware" when signals present
+  SOCIAL_ENG:   "social-eng",
+  SUPPLY_CHAIN: "supply-chain",
+  AI_SECURITY:  "ai-security",
+  OT_ICS:       "ot-ics",
+  UNKNOWN:      "network",       // generic fallback — closest to post-exploitation/lateral movement
+}
 
 export interface ClassifierResult {
   action: ClassifierAction
@@ -47,6 +91,12 @@ export interface ClassifierResult {
   enriched_prompt?: string
   /** Technical domain detected from the prompt */
   domain?: ClassifierDomain
+  /**
+   * Canonical scenario category — present when action is GENERATE or REFINE.
+   * Directly seeds SimulationScenario.category and UserProgressCache.categoryStats keys.
+   * For CRYPTO domain: "ransomware" if extortion/file-encryption signals, "crypto" otherwise.
+   */
+  suggested_category?: ClassifierCategory
   /** Intensity level inferred from topic complexity and user tone */
   suggested_difficulty?: ClassifierDifficulty
 }
@@ -122,13 +172,54 @@ NEVER sound like an error message. Always end with an invitation to continue.
 ════════════════════════════════════════════════
 DOMAIN DETECTION (include when action is GENERATE or REFINE)
 ════════════════════════════════════════════════
-- CLOUD: AWS, GCP, Azure, S3, EC2, Lambda, IAM, cloud-native, container registry, serverless
-- APPSEC: XSS, SQLi, SSRF, RCE, deserialization, API security, JWT, OAuth, web vulns, mobile
-- INFRA: Active Directory, LDAP, Kerberos, lateral movement, C2, network attacks, MITM, DNS
-- SOC: SIEM, EDR, XDR, threat hunting, forensics, incident response, log analysis, malware triage
-- CRYPTO: ransomware, encryption, key management, certificate attacks, cryptographic weaknesses
-- SOCIAL_ENG: phishing, vishing, BEC, pretexting, supply chain, insider threat
-- UNKNOWN: hardware attacks, IoT, OT/ICS, firmware, or anything outside the above categories
+PRIORITY: when a prompt fits multiple domains, pick the most specific one.
+
+- CLOUD: cloud infrastructure attacks — AWS/GCP/Azure misconfiguration, S3 exposure, Lambda abuse, over-permissive IAM roles, serverless exploitation, cloud-native container registry poisoning, container escapes in cloud environments. Focus: infrastructure configuration and cloud-layer attacks. NOT credential attacks (→ IDENTITY).
+
+- APPSEC: application-layer vulnerabilities — XSS, SQLi, SSRF, RCE, deserialization, API security, JWT/OAuth implementation flaws, web vulns, mobile app attacks, business logic flaws, GraphQL abuse. Focus: code and API attack surface.
+
+- INFRA: network and post-exploitation movement — lateral movement techniques, C2 frameworks, MITM, DNS attacks, network protocol exploitation (SMB, RDP, WinRM), firewall/VPN evasion, proxy abuse, network segmentation bypass. Focus: network-layer attacks and post-breach movement. NOT identity/credential attacks (→ IDENTITY).
+
+- IDENTITY: credential and authentication plane attacks — Active Directory attacks (Kerberoasting, DCSync, Pass-the-Hash, NTLM relay, Golden/Silver ticket, AS-REP Roasting), MFA bypass, session hijacking, cookie theft, SAML injection, PAM bypass, SSO exploitation, Zero Trust evasion, LDAP attacks, federated identity abuse. Covers both on-prem AD and cloud identity providers.
+
+- SOC: detection and response operations — SIEM/EDR/XDR investigation, threat hunting, digital forensics, log analysis, malware triage, incident response procedures, alert investigation, IOC correlation, threat intelligence application.
+
+- CRYPTO: cryptographic attacks — TWO sub-categories, choose based on signals:
+  * RANSOMWARE signals (file encryption, ransom demand, decryptor, extortion, double extortion, data leak site, negotiation, recovery): suggested_category = "ransomware"
+  * PURE CRYPTO signals (PKI attacks, certificate forgery, hash cracking, weak cipher, cryptographic implementation flaw, encrypted C2 channel abuse, SSL/TLS attack): suggested_category = "crypto"
+  When in doubt (no strong signal either way): suggested_category = "crypto"
+
+- SOCIAL_ENG: human factor attacks — phishing, spear-phishing, vishing, smishing, BEC (Business Email Compromise), pretexting, insider threat, deepfake-aided fraud, credential harvesting via deception. Focus: human layer, NOT software supply chain (→ SUPPLY_CHAIN).
+
+- SUPPLY_CHAIN: software and build pipeline attacks — malicious open-source packages (npm, PyPI, RubyGems, Maven, Go modules), dependency confusion, typosquatting, CI/CD pipeline compromise (GitHub Actions, Jenkins, GitLab CI, CircleCI), IaC misconfiguration (Terraform, Ansible, Pulumi), container image tampering, registry poisoning, SBOM manipulation, build system compromise (SolarWinds/XZ Utils-style), compromised update mechanisms.
+
+- AI_SECURITY: AI and LLM-specific attacks — direct prompt injection (malicious user input), indirect prompt injection (via RAG, documents, web retrieval, tool outputs), jailbreaking, safety filter bypass, model inversion, training data poisoning, adversarial examples, AI agent hijacking, system prompt exfiltration, LLM-powered application exploitation, model extraction attacks.
+
+- OT_ICS: operational technology attacks — SCADA systems, industrial control systems (ICS/DCS), Modbus/DNP3/EtherNet/IP/Profinet protocol attacks, HMI compromise, PLC programming manipulation, Purdue model zone crossing, air-gap bridging techniques, industrial ransomware targeting OT, IT/OT convergence attacks, safety system override.
+
+- UNKNOWN: exotic or highly niche attacks not covered above — hardware implants, firmware attacks, RF/wireless (Bluetooth, ZigBee, LoRa), satellite systems, hardware supply chain tampering.
+
+════════════════════════════════════════════════
+CATEGORY ASSIGNMENT (include when action is GENERATE or REFINE)
+════════════════════════════════════════════════
+Always include "suggested_category" — use the canonical value from this table:
+
+domain CLOUD        → suggested_category "cloud"
+domain APPSEC       → suggested_category "appsec"
+domain INFRA        → suggested_category "network"
+domain IDENTITY     → suggested_category "identity"
+domain SOC          → suggested_category "soc-ops"
+domain CRYPTO       → suggested_category "ransomware" (ransomware signals) OR "crypto" (pure crypto signals)
+domain SOCIAL_ENG   → suggested_category "social-eng"
+domain SUPPLY_CHAIN → suggested_category "supply-chain"
+domain AI_SECURITY  → suggested_category "ai-security"
+domain OT_ICS       → suggested_category "ot-ics"
+domain UNKNOWN      → suggested_category "network"
+
+Cross-domain scenarios: pick the PRIMARY attack vector (how it started, not how it spread).
+Example: supply chain attack that does lateral movement → "supply-chain" (not "network")
+Example: phishing that drops ransomware → "social-eng" (entry point), not "ransomware"
+Example: cloud misconfiguration that enables credential theft → "cloud" (not "identity")
 
 ════════════════════════════════════════════════
 DIFFICULTY INFERENCE (only include when action is GENERATE)
@@ -140,8 +231,14 @@ DIFFICULTY INFERENCE (only include when action is GENERATE)
 
 ════════════════════════════════════════════════
 Output ONLY valid JSON — no markdown, no text outside JSON:
-{"action":"GENERATE","message":"...","enriched_prompt":"...","domain":"CLOUD","suggested_difficulty":"MEDIUM"}
-{"action":"REFINE","message":"...","enriched_prompt":"...","domain":"APPSEC"}
+{"action":"GENERATE","message":"...","enriched_prompt":"...","domain":"CLOUD","suggested_category":"cloud","suggested_difficulty":"MEDIUM"}
+{"action":"GENERATE","message":"...","enriched_prompt":"...","domain":"AI_SECURITY","suggested_category":"ai-security","suggested_difficulty":"ADVANCED"}
+{"action":"GENERATE","message":"...","enriched_prompt":"...","domain":"SUPPLY_CHAIN","suggested_category":"supply-chain","suggested_difficulty":"MEDIUM"}
+{"action":"GENERATE","message":"...","enriched_prompt":"...","domain":"IDENTITY","suggested_category":"identity","suggested_difficulty":"ADVANCED"}
+{"action":"GENERATE","message":"...","enriched_prompt":"...","domain":"OT_ICS","suggested_category":"ot-ics","suggested_difficulty":"ADVANCED"}
+{"action":"GENERATE","message":"...","enriched_prompt":"...","domain":"CRYPTO","suggested_category":"ransomware","suggested_difficulty":"ADVANCED"}
+{"action":"GENERATE","message":"...","enriched_prompt":"...","domain":"CRYPTO","suggested_category":"crypto","suggested_difficulty":"MEDIUM"}
+{"action":"REFINE","message":"...","enriched_prompt":"...","domain":"APPSEC","suggested_category":"appsec"}
 {"action":"CLARIFY","message":"..."}
 {"action":"REDIRECT","message":"..."}`
 
@@ -225,7 +322,12 @@ export async function classifyAndGuide(
     if (typeof parsed.message !== "string" || parsed.message.length === 0) return null
 
     const validDomains: ClassifierDomain[] = [
-      "CLOUD", "APPSEC", "INFRA", "SOC", "CRYPTO", "SOCIAL_ENG", "UNKNOWN",
+      "CLOUD", "APPSEC", "INFRA", "IDENTITY", "SOC", "CRYPTO",
+      "SOCIAL_ENG", "SUPPLY_CHAIN", "AI_SECURITY", "OT_ICS", "UNKNOWN",
+    ]
+    const validCategories: ClassifierCategory[] = [
+      "cloud", "identity", "appsec", "network", "supply-chain",
+      "social-eng", "ransomware", "crypto", "ai-security", "ot-ics", "soc-ops",
     ]
     const validDifficulties: ClassifierDifficulty[] = [
       "BEGINNER", "MEDIUM", "ADVANCED", "INSANE",
@@ -239,6 +341,10 @@ export async function classifyAndGuide(
         : {}),
       ...(typeof parsed.domain === "string" && validDomains.includes(parsed.domain as ClassifierDomain)
         ? { domain: parsed.domain as ClassifierDomain }
+        : {}),
+      ...(typeof parsed.suggested_category === "string" &&
+        validCategories.includes(parsed.suggested_category as ClassifierCategory)
+        ? { suggested_category: parsed.suggested_category as ClassifierCategory }
         : {}),
       ...(typeof parsed.suggested_difficulty === "string" &&
         validDifficulties.includes(parsed.suggested_difficulty as ClassifierDifficulty)

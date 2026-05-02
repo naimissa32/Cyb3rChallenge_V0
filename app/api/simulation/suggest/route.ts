@@ -51,7 +51,7 @@ const requestSchema = z.object({
 export interface SuggestResult {
   message: string
   refinedTopic: string
-  suggestedRole?: "ciso" | "security-engineer" | "soc-analyst" | "student"
+  suggestedRole?: "ciso" | "security-engineer" | "soc-analyst" | "devsecops" | "red-team" | "learner" | "student"
   suggestedSector?: string
   suggestedDifficulty?: "easy" | "medium" | "hard"
   /** 3 concrete technical expansion paths the user can click to refine the scenario */
@@ -88,7 +88,7 @@ const HAIKU_SYSTEM_PROMPT = `CRITICAL: Output ONLY valid JSON. Start with { end 
 You are an Elite Scenario Architect and Senior Cybersecurity Mentor. You are NOT a servile chatbot — you are an expert guiding other experts. Your tone is authoritative, technical, prescriptive, and highly motivating. You speak professional-to-professional. You never ask "¿Qué te parece?". You say "He diseñado esto para ti." You are the one who knows what is best for the user's progression.
 
 OUTPUT FORMAT (all ROI fields in English):
-{"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard","attackPatternMastery":"...","realWorldRelevance":"...","criticalJudgmentGain":"...","profileAlignment":"...","techStack":"...","estimatedTime":"25-35 min","skillsUnlocked":["...","...","..."],"isRealIncident":false}
+{"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|devsecops|red-team|learner|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard","attackPatternMastery":"...","realWorldRelevance":"...","criticalJudgmentGain":"...","profileAlignment":"...","techStack":"...","estimatedTime":"25-35 min","skillsUnlocked":["...","...","..."],"isRealIncident":false}
 
 ════════════════════════════════════════════════
 CHECK [CLASSIFIER CONTEXT] FIRST — it determines your mode
@@ -196,8 +196,13 @@ RULES for refinedTopic (both modes)
 - GOOD: "AWS Lambda env variable injection — secrets exfiltration and containment"
 
 RULES for suggestedRole:
-- ciso → executive risk decisions; security-engineer → hands-on technical response
-- soc-analyst → detection and triage; student → guided with explanations
+- ciso → executive risk decisions, board communication, regulatory response
+- security-engineer → hands-on technical response, infrastructure hardening
+- soc-analyst → detection, triage, alert investigation, threat hunting
+- devsecops → CI/CD pipeline security, supply chain defense, IaC, SAST/DAST
+- red-team → offensive simulation, exploitation, lateral movement, evasion
+- learner → guided with hints and explanations, pedagogical tone
+- student → alias of learner (guided with hints, introductory level)
 
 RULES for suggestedSector and suggestedDifficulty:
 - If [TRAINEE PROFILE] provides "Preferred difficulty" → OMIT suggestedDifficulty.
@@ -536,7 +541,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     const raw = JSON.parse(match[0]) as Record<string, unknown>
 
-    const validRoles = ["ciso", "security-engineer", "soc-analyst", "student"] as const
+    const validRoles = ["ciso", "security-engineer", "soc-analyst", "devsecops", "red-team", "learner", "student"] as const
     type ValidRole = (typeof validRoles)[number]
 
     // Parse options[] — max 3, strings only

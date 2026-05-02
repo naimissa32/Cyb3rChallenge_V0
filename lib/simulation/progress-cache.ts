@@ -14,16 +14,57 @@ import { prisma } from "@/lib/db/client"
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-/** All 8 known challenge categories. Used to compute untouchedCategories. */
+/**
+ * Unified scenario category taxonomy — 11 canonical values.
+ * Must stay in sync with ClassifierCategory in intent-classifier.ts.
+ * Used to compute untouchedCategories for the recommendation engine.
+ */
 const ALL_CATEGORIES = [
   "cloud",
-  "container",
-  "ransomware",
-  "network",
   "identity",
-  "web-api",
+  "appsec",
+  "network",
   "supply-chain",
-  "apt-zero-day",
+  "social-eng",
+  "ransomware",
+  "crypto",
+  "ai-security",
+  "ot-ics",
+  "soc-ops",
+] as const
+
+/** Human-readable labels for prompt injection — Haiku sees these, not the raw IDs. */
+const CATEGORY_LABELS: Record<string, string> = {
+  "cloud":        "Cloud Infrastructure",
+  "identity":     "Identity & IAM",
+  "appsec":       "App & API Security",
+  "network":      "Network & Lateral Movement",
+  "supply-chain": "Supply Chain",
+  "social-eng":   "Social Engineering",
+  "ransomware":   "Ransomware & Extortion",
+  "crypto":       "Cryptographic Attacks",
+  "ai-security":  "AI/LLM Security",
+  "ot-ics":       "OT/ICS Systems",
+  "soc-ops":      "SOC Operations & Detection",
+}
+
+/**
+ * High-signal cross-cutting techniques tracked via scenario tags.
+ * These are orthogonal to categories — a cloud scenario and a supply-chain scenario
+ * can both exercise lateral-movement. Used to surface skill gaps that category stats alone miss.
+ */
+const KEY_SKILL_TAGS = [
+  "lateral-movement",
+  "privilege-escalation",
+  "persistence",
+  "data-exfiltration",
+  "detection-evasion",
+  "container-escape",
+  "credential-theft",
+  "token-abuse",
+  "threat-hunting",
+  "forensics",
+  "incident-response",
 ] as const
 
 /** Maximum recent slugs to keep in the circular buffer. */
@@ -223,44 +264,61 @@ type CacheRow = {
 /**
  * Builds the [TRAINEE HISTORY] context block injected into Haiku/Sonnet prompts.
  *
- * Designed to be informative but token-efficient (~80-120 tokens max).
+ * Two-tier personalization:
+ *   Tier 1 — Category vectors: what attack domains the user has/hasn't practiced
+ *   Tier 2 — Skill tags: cross-cutting techniques never encountered across any scenario
+ *
+ * Designed to be informative but token-efficient (~100-150 tokens max).
  * Returns null when there is no history yet (first-time user).
  */
 export function buildProgressBlock(cache: CacheRow | null): string | null {
   if (!cache || cache.totalSessions === 0) return null
 
   let categoryStats: CategoryStatsMap = {}
+  let tagExposure: TagExposureMap = {}
   try { categoryStats = JSON.parse(cache.categoryStats) as CategoryStatsMap } catch { /* ok */ }
+  try { tagExposure = JSON.parse(cache.tagExposure) as TagExposureMap } catch { /* ok */ }
+
+  const label = (id: string) => CATEGORY_LABELS[id] ?? id
 
   const lines: string[] = []
 
-  // ── Strongest category ────────────────────────────────────────────────────
+  // ── Tier 1a: Strongest category ───────────────────────────────────────────
   if (cache.strongestCategory) {
     const s = categoryStats[cache.strongestCategory]
     if (s) {
-      lines.push(`STRENGTH: ${cache.strongestCategory} (${s.plays} plays, ${Math.round(s.avgScorePct)}% avg score)`)
+      lines.push(`STRENGTH: ${label(cache.strongestCategory)} (${s.plays} plays, ${Math.round(s.avgScorePct)}% avg score)`)
     }
   }
 
-  // ── Weakest category (only if different from strongest and has enough signal) ──
+  // ── Tier 1b: Weakest category (only if different from strongest) ──────────
   if (cache.weakestCategory && cache.weakestCategory !== cache.strongestCategory) {
     const s = categoryStats[cache.weakestCategory]
     if (s && s.plays >= 1) {
       const weakDims: string[] = []
-      if (s.avgRiskAssess < 50)  weakDims.push(`low riskAssessment: ${Math.round(s.avgRiskAssess)}/100`)
+      if (s.avgRiskAssess < 50)  weakDims.push(`low risk assessment: ${Math.round(s.avgRiskAssess)}/100`)
       if (s.avgMethodology < 50) weakDims.push(`low methodology: ${Math.round(s.avgMethodology)}/100`)
-      if (s.avgTechDepth < 50)   weakDims.push(`low techDepth: ${Math.round(s.avgTechDepth)}/100`)
+      if (s.avgTechDepth < 50)   weakDims.push(`low technical depth: ${Math.round(s.avgTechDepth)}/100`)
 
       const detail = weakDims.length > 0 ? ` — ${weakDims[0]}` : ""
       lines.push(
-        `WEAK AREA: ${cache.weakestCategory} (${s.plays} play${s.plays > 1 ? "s" : ""}, ${Math.round(s.avgScorePct)}% avg score${detail})`
+        `WEAK AREA: ${label(cache.weakestCategory)} (${s.plays} play${s.plays > 1 ? "s" : ""}, ${Math.round(s.avgScorePct)}% avg score${detail})`
       )
     }
   }
 
-  // ── Never-practiced categories ────────────────────────────────────────────
+  // ── Tier 1c: Never-practiced attack vectors ───────────────────────────────
   if (cache.untouchedCategories.length > 0) {
-    lines.push(`NEVER PRACTICED: ${cache.untouchedCategories.join(", ")}`)
+    const untouchedLabels = cache.untouchedCategories.map(label)
+    lines.push(`NEVER PRACTICED VECTORS: ${untouchedLabels.join(", ")}`)
+  }
+
+  // ── Tier 2: Skill gap — cross-cutting techniques never encountered ─────────
+  // These are orthogonal to categories: a user with 10 cloud plays may have
+  // never practiced lateral-movement or forensics techniques.
+  const untouchedSkills = KEY_SKILL_TAGS.filter((tag) => !tagExposure[tag])
+  if (untouchedSkills.length > 0) {
+    lines.push(`SKILL GAP: Never encountered ${untouchedSkills.slice(0, 3).join(", ")} techniques`)
   }
 
   // ── Recent slugs (avoid immediate repeat) — show last 3 ──────────────────
