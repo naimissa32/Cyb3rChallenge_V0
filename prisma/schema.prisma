@@ -288,12 +288,19 @@ model SimulationScenario {
   assignments TeamAssignment[]
   rubric      ScenarioRubric?
 
+  // MITRE ATT&CK anchor — null for scenarios generated before this feature
+  mitreTechniqueId    String?  @map("mitre_technique_id")    // e.g. "T1566"
+  mitreTacticId       String?  @map("mitre_tactic_id")       // e.g. "TA0001"
+  mitreSubTechniqueId String?  @map("mitre_sub_technique_id") // e.g. "T1566.001"
+
   @@index([creatorId])
   @@index([status])
   @@index([difficulty])
   @@index([category])
   @@index([isCatalog])
   @@index([playCount])
+  @@index([mitreTechniqueId])
+  @@index([mitreTacticId])
   @@map("simulation_scenarios")
 }
 

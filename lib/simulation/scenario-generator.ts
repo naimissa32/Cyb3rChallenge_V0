@@ -8,6 +8,7 @@
 import { createHash } from "crypto"
 import type { CompleteResearchResult } from "@/types/research"
 import type { ScenarioGenerationInput, Scenario, SkillProfile, ScenarioRubric } from "@/types/simulation"
+import type { NistMappingEntry } from "@/types/mitre-nist"
 import { buildScenarioPrompt } from "@/lib/simulation/scenario-prompt-builder"
 import { parseScenarioResponse, generateScenarioRetryPrompt } from "@/lib/simulation/scenario-parser"
 import { validateScenarioQuality } from "@/lib/simulation/scenario-quality-validator"
@@ -34,6 +35,10 @@ export interface ScenarioGenerationResult {
   contentHash?: string
   error?: string
   provider?: "openai" | "anthropic"
+  /** MITRE technique ID used as anchor, if nistMapping was provided */
+  mitreTechniqueId?: string
+  /** MITRE tactic ID of the anchor technique */
+  mitreTacticId?: string
 }
 
 export interface GenerateScenarioOptions {
@@ -53,6 +58,13 @@ export interface GenerateScenarioOptions {
   teamProfileId?: string
   /** User's seniority level — controls information density in the prompt */
   seniority?: "junior" | "ssr" | "sr" | "expert"
+  /**
+   * MITRE ATT&CK + NIST 800-61 mapping for the primary technique.
+   * When provided: injects hard constraints into the prompt and enables
+   * 4 additional post-generation quality checks.
+   * Without this: pipeline behaves identically to previous behavior.
+   */
+  nistMapping?: NistMappingEntry
 }
 
 /**
@@ -68,7 +80,7 @@ export async function generateScenario(
   research: CompleteResearchResult,
   options: GenerateScenarioOptions = {}
 ): Promise<ScenarioGenerationResult> {
-  const { preferredProvider = "auto", userProfiles, framework: frameworkOverride, sector, companySize, regulations, teamProfileId, seniority } = options
+  const { preferredProvider = "auto", userProfiles, framework: frameworkOverride, sector, companySize, regulations, teamProfileId, seniority, nistMapping } = options
   const startTime = Date.now()
 
   // Derive framework from context (or use override)
@@ -116,7 +128,7 @@ export async function generateScenario(
       }
     }
 
-    const prompt = buildScenarioPrompt(input, validated, { userProfiles, framework, seniority })
+    const prompt = buildScenarioPrompt(input, validated, { userProfiles, framework, seniority, nistMapping })
 
     logger.info(LogCategory.LLM, "build_scenario_prompt", "Scenario prompt built", {
       data: { promptLength: prompt.length },
@@ -291,8 +303,8 @@ export async function generateScenario(
       console.log("    stakes    :", cd.fictionalContext.stakes)
       console.log("    time      :", cd.fictionalContext.timeContext)
       console.log("─".repeat(72))
-      console.log("  TRAP MAP:", `(${Object.keys(cd.trapMap).length} traps)`)
-      for (const [actionId, trap] of Object.entries(cd.trapMap)) {
+      console.log("  TRAP MAP:", `(${Object.keys(cd.trapMap ?? {}).length} traps)`)
+      for (const [actionId, trap] of Object.entries(cd.trapMap ?? {})) {
         if (!trap) continue
         console.log(`    [${actionId}]`)
         console.log(`      archetype   : ${trap.archetype} — ${trapDescription(trap.archetype)}`)
@@ -353,7 +365,7 @@ export async function generateScenario(
     }
 
     // Step 5: Quality validation — errors are fatal, warnings are logged
-    const qualityIssues = validateScenarioQuality(scenario, seniority ?? input.seniority)
+    const qualityIssues = validateScenarioQuality(scenario, seniority ?? input.seniority, nistMapping)
     const errors = qualityIssues.filter((i) => i.level === "error")
     const warnings = qualityIssues.filter((i) => i.level === "warning")
 
@@ -412,7 +424,16 @@ export async function generateScenario(
       },
     })
 
-    return { success: true, scenario, rubric, framework, contentHash, provider: usedProvider }
+    return {
+      success: true,
+      scenario,
+      rubric,
+      framework,
+      contentHash,
+      provider: usedProvider,
+      mitreTechniqueId: nistMapping?.techniqueId,
+      mitreTacticId: nistMapping?.tacticId,
+    }
   } catch (error) {
     const duration = Date.now() - startTime
     const errorMessage = error instanceof Error ? error.message : String(error)

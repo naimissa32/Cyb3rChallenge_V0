@@ -79,6 +79,12 @@ const simEdgeSchema = z.object({
   state: edgeStateSchema,
 })
 
+const actionTradeoffSchema = z.object({
+  benefit:     z.string().min(5),
+  cost:        z.string().min(5),
+  optimalWhen: z.string().min(5),
+})
+
 const gameActionSchema = z.object({
   id: actionIdSchema,
   label: z.string().min(1),
@@ -87,6 +93,7 @@ const gameActionSchema = z.object({
   terminalOutput: z.array(terminalEntrySchema).default([]),
   targetNodeId: z.string().nullish(),
   state: actionStateSchema,
+  tradeoff: actionTradeoffSchema.nullish(),
 })
 
 const artifactSchema = z.object({
@@ -95,6 +102,15 @@ const artifactSchema = z.object({
   title: z.string().min(1),
   content: z.string().min(1),
   visibleOnStart: z.boolean(),
+})
+
+const queryableEvidenceSchema = z.object({
+  id: z.string().min(1),
+  triggerPatterns: z.array(z.string().min(1)).min(1).max(5),
+  output: z.array(terminalEntrySchema).min(1).max(5),
+  requiresAction: actionIdSchema.nullish(),
+  scoreBonus: z.number().int().min(0).max(150).nullish(),
+  hint: z.string().nullish(),
 })
 
 const stageSchema = z.object({
@@ -141,6 +157,7 @@ const scenarioSchema = z.object({
   // Gameplay enhancement fields (optional)
   optimalSequence: z.array(actionIdSchema).nullish(),
   actionFeedback: z.record(actionIdSchema, actionFeedbackEntrySchema).nullish(),
+  queryableEvidence: z.array(queryableEvidenceSchema).max(4).nullish(),
   // Synchronization & telemetry design — present in all well-formed challenges
   challengeDesign: z.object({
     hiloConductor: z.string().min(1),
@@ -161,7 +178,36 @@ const scenarioSchema = z.object({
         socialTrigger: z.string().nullish(),
       })
     ).optional(),
+    // Attacker profile — determines which IR decision is correct in this scenario
+    attackerProfile: z.enum([
+      "smash-and-grab",
+      "apt-persistent",
+      "insider",
+      "ransomware-staged",
+      "supply-chain",
+    ]).optional(),
+    // Pivot moment — mid-challenge revelation (required for medium/hard)
+    pivotMoment: z.object({
+      triggerAfterActions: z.number().int().min(1),
+      reveal: z.string().min(10),
+      effect: z.enum(["new-vector", "scope-expansion", "false-lead", "insider-reveal"]),
+      chatMessage: chatMessageSchema,
+    }).nullish(),
+    // Debrief narrative — scenario-accurate consequence story
+    debriefNarrative: z.object({
+      outcome: z.enum(["success", "partial", "failure"]),
+      headline: z.string().min(5),
+      missedEvidence: z.array(z.string()),
+      propagatedConsequences: z.array(z.string()),
+      attackerAchievedGoal: z.boolean(),
+      alternativePath: z.string().min(10),
+    }).nullish(),
   }).nullish(),
+  // MITRE ATT&CK anchor — injected by the generator when nistMapping is provided
+  mitreTechniqueId: z.string().optional(),
+  mitreTechniqueName: z.string().optional(),
+  mitreTacticId: z.string().optional(),
+  mitreSubTechniqueId: z.string().optional(),
 })
 
 // ─── Public API ───────────────────────────────────────────────────────────────
