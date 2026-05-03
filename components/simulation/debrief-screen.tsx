@@ -16,7 +16,7 @@ import { useSaveSession } from "@/hooks/use-save-session"
 import { useSubscription } from "@/hooks/use-subscription"
 import { shareCertificate } from "@/lib/simulation/certificate-renderer"
 import type { CertificateData } from "@/lib/simulation/certificate-renderer"
-import type { ActionId, ActionExecutionLog, DecisionQuality, SkillProfile, TrapArchetype } from "@/types/simulation"
+import type { ActionId, ActionExecutionLog, DecisionQuality, SkillProfile, TrapArchetype, DebriefNarrative } from "@/types/simulation"
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -114,9 +114,9 @@ const TRAP_LABELS: Record<TrapArchetype, { name: string; color: string }> = {
   T1: { name: "Urgency Override",   color: "text-orange-400" },
   T2: { name: "Scope Blindspot",    color: "text-red-400" },
   T3: { name: "Evidence Destroyer", color: "text-red-500" },
-  T4: { name: "Authority Bias",     color: "text-amber-400" },
-  T5: { name: "Confirmation Bias",  color: "text-yellow-400" },
-  T6: { name: "Analysis Paralysis", color: "text-zinc-400" },
+  T4: { name: "False Recovery",     color: "text-amber-400" },
+  T5: { name: "Analysis Paralysis", color: "text-yellow-400" },
+  T6: { name: "Partial Closure",    color: "text-zinc-400" },
 }
 
 // ─── Counterfactual item ──────────────────────────────────────────────────────
@@ -196,6 +196,89 @@ function SkillCertificate({ level, levelColor, category, title, dominantSkill, s
       <p className="font-mono text-[9px] text-zinc-700 mt-4">
         {new Date().toLocaleDateString("es-AR", { year: "numeric", month: "long", day: "numeric" })} · cyb3rchallenge.com
       </p>
+    </div>
+  )
+}
+
+// ─── Incident Narrative Card ──────────────────────────────────────────────────
+
+interface IncidentNarrativeCardProps {
+  narrative: DebriefNarrative
+  pivotWasTriggered: boolean
+}
+
+function IncidentNarrativeCard({ narrative, pivotWasTriggered }: IncidentNarrativeCardProps): React.ReactElement {
+  const outcomeConfig = {
+    success:  { label: "CONTENIDO", color: "text-green-400", bg: "bg-green-500/10", border: "border-green-500/20" },
+    partial:  { label: "PARCIAL",   color: "text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20" },
+    failure:  { label: "FALLIDO",   color: "text-red-400",   bg: "bg-red-500/10",   border: "border-red-500/20" },
+  }[narrative.outcome]
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Headline */}
+      <div className={cn("rounded-sm border px-4 py-3", outcomeConfig.bg, outcomeConfig.border)}>
+        <div className="flex items-center gap-2 mb-1.5">
+          <span className={cn("font-mono text-[9px] tracking-[3px] uppercase", outcomeConfig.color)}>
+            {outcomeConfig.label}
+          </span>
+          {narrative.attackerAchievedGoal && (
+            <span className="font-mono text-[9px] tracking-[2px] uppercase text-red-500 bg-red-500/10 border border-red-500/20 px-1.5 py-0.5 rounded">
+              Objetivo del atacante: logrado
+            </span>
+          )}
+          {pivotWasTriggered && (
+            <span className="font-mono text-[9px] tracking-[2px] uppercase text-purple-400 bg-purple-500/10 border border-purple-500/20 px-1.5 py-0.5 rounded">
+              Pivot detectado
+            </span>
+          )}
+        </div>
+        <p className={cn("font-mono text-sm font-semibold leading-snug", outcomeConfig.color)}>
+          {narrative.headline}
+        </p>
+      </div>
+
+      {/* Consequences */}
+      {narrative.propagatedConsequences.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="font-mono text-[9px] text-zinc-600 tracking-[2px] uppercase">
+            Consecuencias
+          </p>
+          {narrative.propagatedConsequences.map((c, i) => (
+            <div key={i} className="flex items-start gap-2">
+              <span className="font-mono text-[10px] text-zinc-600 mt-0.5 flex-shrink-0">→</span>
+              <p className="font-sans text-xs text-zinc-400 leading-relaxed">{c}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Missed evidence */}
+      {narrative.missedEvidence.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="font-mono text-[9px] text-zinc-600 tracking-[2px] uppercase">
+            Evidencia no encontrada
+          </p>
+          {narrative.missedEvidence.map((e, i) => (
+            <div key={i} className="flex items-start gap-2">
+              <span className="font-mono text-[10px] text-amber-600 mt-0.5 flex-shrink-0">⚠</span>
+              <p className="font-sans text-xs text-zinc-500 leading-relaxed">{e}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Alternative path */}
+      {narrative.alternativePath && (
+        <div className="border-l-2 border-green-500/20 pl-3">
+          <p className="font-mono text-[9px] text-zinc-600 tracking-[2px] uppercase mb-1">
+            Ruta óptima
+          </p>
+          <p className="font-sans text-xs text-zinc-500 leading-relaxed italic">
+            {narrative.alternativePath}
+          </p>
+        </div>
+      )}
     </div>
   )
 }
@@ -372,7 +455,17 @@ export function DebriefScreen(): React.ReactElement {
           </DebriefSection>
         )}
 
-        {/* 2. Decision Timeline — Pro only */}
+        {/* 2. Incident Narrative — what actually happened */}
+        {debriefData?.narrative && (
+          <DebriefSection title="Qué pasó realmente" id="narrative-heading">
+            <IncidentNarrativeCard
+              narrative={debriefData.narrative}
+              pivotWasTriggered={debriefData.pivotWasTriggered}
+            />
+          </DebriefSection>
+        )}
+
+        {/* 3. Decision Timeline — Pro only */}
         {debriefData && debriefData.actionLog.length > 0 && (
           <DebriefSection title="Timeline de Decisiones" id="timeline-heading">
             {!tierLoading && hasProAccess ? (
@@ -389,7 +482,7 @@ export function DebriefScreen(): React.ReactElement {
           </DebriefSection>
         )}
 
-        {/* 3. Skill Radar — Pro only */}
+        {/* 4. Skill Radar — Pro only */}
         {profile && (
           <DebriefSection title="Perfil de Habilidades" id="radar-heading">
             {!tierLoading && hasProAccess ? (
@@ -402,7 +495,7 @@ export function DebriefScreen(): React.ReactElement {
           </DebriefSection>
         )}
 
-        {/* 4. Feedback por Acción — Pro only */}
+        {/* 5. Feedback por Acción — Pro only */}
         {debriefData && debriefData.actionLog.length > 0 && (
           <DebriefSection title="Feedback por Acción" id="feedback-heading">
             {!tierLoading && hasProAccess ? (
@@ -424,7 +517,7 @@ export function DebriefScreen(): React.ReactElement {
           </DebriefSection>
         )}
 
-        {/* 5. Counterfactuals — Pro only */}
+        {/* 6. Counterfactuals — Pro only */}
         {debriefData && debriefData.actionLog.some((e) => e.wasPremature && e.trapArchetype) && (
           <DebriefSection title="Análisis Contrafactual" id="counterfactual-heading">
             {!tierLoading && hasProAccess ? (

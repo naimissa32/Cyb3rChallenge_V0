@@ -172,11 +172,13 @@ export function validateScenarioQuality(
     const cd = scenario.challengeDesign
 
     // 9a. Check trapMap has the correct count for the difficulty
+    // Warning (not error): a scenario without traps is still playable — the trap system simply
+    // doesn't fire. Blocking generation is a worse UX than a trap-free scenario.
     const trapCount = Object.keys(cd.trapMap ?? {}).length
     const minTraps = scenario.difficulty === "easy" ? 1 : 2
     if (trapCount < minTraps) {
       issues.push({
-        level: "error",
+        level: "warning",
         code: "INSUFFICIENT_TRAPS",
         message: `trapMap has ${trapCount} traps, expected at least ${minTraps} for ${scenario.difficulty}`,
       })

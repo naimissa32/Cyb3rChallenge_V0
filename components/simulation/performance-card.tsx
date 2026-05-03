@@ -71,13 +71,19 @@ function getBadge(percentage: number): {
 }
 
 function getDominantSkill(profile: SkillProfile): keyof SkillProfile {
-  return (Object.keys(profile) as (keyof SkillProfile)[]).reduce((best, key) =>
+  const definedKeys = (Object.keys(profile) as (keyof SkillProfile)[]).filter(
+    (key) => profile[key] !== undefined
+  )
+  return definedKeys.reduce((best, key) =>
     (profile[key] ?? 0) > (profile[best] ?? 0) ? key : best
   )
 }
 
 function getWeakestSkill(profile: SkillProfile): keyof SkillProfile {
-  return (Object.keys(profile) as (keyof SkillProfile)[]).reduce((worst, key) =>
+  const definedKeys = (Object.keys(profile) as (keyof SkillProfile)[]).filter(
+    (key) => profile[key] !== undefined
+  )
+  return definedKeys.reduce((worst, key) =>
     (profile[key] ?? 0) < (profile[worst] ?? 0) ? key : worst
   )
 }
