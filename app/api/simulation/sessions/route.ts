@@ -47,6 +47,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     })
 
     if (!scenario && input.scenarioData) {
+      // Extract MITRE fields from scenario JSON — set by the generator when nistMapping was inferred
+      let mitreTechniqueId: string | null = null
+      let mitreTacticId: string | null = null
+      let mitreSubTechniqueId: string | null = null
+      try {
+        const scenarioParsed = JSON.parse(input.scenarioData) as Record<string, unknown>
+        mitreTechniqueId = typeof scenarioParsed.mitreTechniqueId === "string" ? scenarioParsed.mitreTechniqueId : null
+        mitreTacticId = typeof scenarioParsed.mitreTacticId === "string" ? scenarioParsed.mitreTacticId : null
+        mitreSubTechniqueId = typeof scenarioParsed.mitreSubTechniqueId === "string" ? scenarioParsed.mitreSubTechniqueId : null
+      } catch {
+        // scenarioData malformed — non-critical, MITRE fields default to null
+      }
+
       scenario = await prisma.simulationScenario.create({
         data: {
           slug: input.scenarioSlug,
@@ -59,6 +72,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           sector: input.scenarioSector ?? null,
           data: input.scenarioData,
           creatorId: user.id,
+          mitreTechniqueId,
+          mitreTacticId,
+          mitreSubTechniqueId,
         },
       })
     }

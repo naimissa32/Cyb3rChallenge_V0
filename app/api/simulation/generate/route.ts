@@ -15,6 +15,7 @@ import { generateScenario } from "@/lib/simulation/scenario-generator"
 import { createClient } from "@/lib/supabase/server"
 import { prisma } from "@/lib/db/client"
 import { fetchProgressCache } from "@/lib/simulation/progress-cache"
+import { findBestMatchForTopic } from "@/lib/mitre/nist-mapping-catalog"
 import type { ScenarioGenerationInput } from "@/types/simulation"
 
 const ENDPOINT = "/api/simulation/generate"
@@ -277,6 +278,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       )
     }
 
+    // MITRE ATT&CK auto-inference — anchors artifacts, IoCs and traps for this topic
+    const nistMapping = findBestMatchForTopic(input.topic) ?? undefined
+    if (nistMapping) {
+      logger.info(LogCategory.API, "simulation_generate_post", "MITRE technique inferred from topic", {
+        data: { techniqueId: nistMapping.techniqueId, techniqueName: nistMapping.techniqueName, topic: input.topic },
+      })
+    }
+
     // Generation phase — wrapped in timeout to prevent quota loss on Vercel cutoff
     const difficulty = input.difficulty ?? "medium"
     const timeoutMs = GENERATION_TIMEOUT_MS[difficulty] ?? GENERATION_TIMEOUT_MS.medium
@@ -286,6 +295,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       result = await withTimeout(
         generateScenario(input, research, {
           preferredProvider: "auto",
+          nistMapping,
           userProfiles: recentSessions.length >= 3
             ? recentSessions.map(s => ({
                 speed: s.speed,
@@ -339,6 +349,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         nodeCount: result.scenario.nodes.length,
         framework: result.framework,
         rubricSource: result.rubric?.source,
+        mitreTechniqueId: result.mitreTechniqueId,
+        mitreTacticId: result.mitreTacticId,
       },
     })
 
