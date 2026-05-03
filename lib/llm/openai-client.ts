@@ -6,8 +6,8 @@
 
 import OpenAI from 'openai'
 
-const DEFAULT_MODEL = 'gpt-4o' // or 'gpt-4-turbo-preview'
-const DEFAULT_TIMEOUT = 30000 // 30 seconds
+export const GPT_41_MODEL = 'gpt-4.1'
+const DEFAULT_TIMEOUT = 90000 // 90 seconds — GPT-4.1 on large outputs can take time
 const MAX_RETRIES = 3
 
 // Lazy singleton — created on first call to avoid module-level throw when OPENAI_API_KEY is not set
@@ -33,7 +33,8 @@ function getOpenAIClient(): OpenAI {
 export async function generateChallengeWithOpenAI(
   prompt: string,
   researchData?: string,
-  maxTokens: number = 4000
+  maxTokens: number = 4000,
+  model: string = GPT_41_MODEL
 ): Promise<string> {
   const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     {
@@ -56,7 +57,7 @@ export async function generateChallengeWithOpenAI(
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     try {
       const response = await getOpenAIClient().chat.completions.create({
-        model: DEFAULT_MODEL,
+        model,
         messages,
         response_format: { type: 'json_object' }, // Force JSON output
         temperature: 0.7, // Balance creativity and accuracy

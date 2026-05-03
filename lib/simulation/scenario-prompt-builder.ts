@@ -275,7 +275,7 @@ Choose labels that fit the scenario. Each role maintains its own voice:
 - threat-intel slot: has the full picture, reports on TTPs, IOCs, attack progression
 
 ## NARRATIVE RHYTHM:
-- initialChat: Lead speaks first (1 message only).
+- initialChat: Count and tone defined by SENIORITY MODE (see below). Default: Lead speaks first.
 - actionEffects: team messages arrive AFTER player actions. Each in separate chat effects.
 - After correct action: Lead confirms briefly (1 sentence).
 - After wrong action: Lead redirects briefly (1 line).
@@ -352,10 +352,36 @@ function buildFrameworkDesignSection(framework?: EvaluationFramework): string {
 function buildDifficultySection(difficulty: "easy" | "medium" | "hard"): string {
   const configs: Record<string, string> = {
     easy: `## DIFFICULTY: EASY — Guided Experience
-ACTION AVAILABILITY: Start with 3 actions available. Each action unlocks exactly 1 next action (linear chain). Include "recommend-action" effects to mark the next best step with ★.
-STAGE DURATIONS: Add 50% extra time to each stage.
-DECISION DESIGN: Clear best path. Player should feel guided but still make choices.
-OPTIMAL SEQUENCE: The sequence should follow the standard IR chain with no branching.`,
+
+⚠ EASY-SPECIFIC STRUCTURE — overrides global schema defaults:
+
+STAGES (EXACTLY 3, no discovery stage):
+  { "id": "alert",       "durationSeconds": 90  }
+  { "id": "investigation","durationSeconds": 300 }
+  { "id": "containment", "durationSeconds": 210 }
+  { "id": "debrief",     "durationSeconds": 0   }
+  Total = 600s exactly. Do NOT add a "discovery" stage.
+
+ACTIONS (EXACTLY 6 IR actions + status = 7 total):
+  Use ONLY these ActionIds: assess-alert, collect-evidence, analyze-indicators,
+  contain-primary, eradicate-root, document-findings.
+  DO NOT include: map-attack, assess-impact, contain-secondary, verify-recover.
+  Status is always included as the 7th action.
+
+EASY UNLOCK CHAIN:
+  assess-alert       → unlock: collect-evidence, analyze-indicators
+  collect-evidence   → unlock: analyze-indicators (if not already)
+  analyze-indicators → unlock: contain-primary
+  contain-primary    → unlock: eradicate-root
+  eradicate-root     → unlock: document-findings
+  document-findings  → MUST include: { "type": "game-over", "reason": "success" }
+
+OPTIMAL SEQUENCE (6 actions):
+  assess-alert → collect-evidence → analyze-indicators → contain-primary → eradicate-root → document-findings
+
+ACTION AVAILABILITY: Only assess-alert + status start as "available". Each action unlocks exactly 1 next action (linear chain).
+GUIDANCE: Include "recommend-action" effects on ALL correct next steps (★). Player is always guided.
+TRAPS: 1 trap only, delivery mode A (silent), archetype T1 or T3.`,
 
     medium: `## DIFFICULTY: MEDIUM — Real Decisions
 ACTION AVAILABILITY: Start with 3 actions available. Each action unlocks 2-3 next actions (branching paths). Do NOT include "recommend-action" effects — the player must decide without guidance.
@@ -477,11 +503,17 @@ function buildSenioritySection(seniority: "junior" | "ssr" | "sr" | "expert"): s
 The player is learning IR fundamentals. Every element must be explicitly labeled.
 
 TERMINAL OUTPUT RULES:
-- Always 4 lines per action
+- EXACTLY 4 lines per action — no exceptions, even under token pressure
 - Line 1: what was executed ("Analizando logs de autenticación en svc-api-prod...")
 - Line 2 (highlight): FINDING prefix + the key discovery ("→ FINDING: Token 'svc-deploy' realizó 847 llamadas en 90s")
 - Line 3 (warn): SIGNIFICANCE prefix + why it matters ("⚠ SIGNIFICANCE: Tasa normal es <50/hora — indica enumeración")
-- Line 4 (output): evidence preserved confirmation
+- Line 4 (output): evidence preserved confirmation ("✓ Evidencia retenida para análisis forense")
+
+INITIAL CHAT OVERRIDE: Generate 4-5 messages in initialChat (overrides global 1-2 rule).
+Structure: security-lead opens with the alert (1 msg) → 2 team roles report their initial observations (1 msg each) → security-lead closes with the directive for the first action (1 msg).
+Do NOT tell the player which exact command to run — set context and direction only.
+
+ARTIFACTS: Set visibleOnStart:true on the first 2 artifacts — Junior needs context before starting.
 
 SECURITY LEAD VOICE: Interprets findings AND explains implications. 2-3 sentences max.
 Example: "El token del servicio hizo 847 llamadas en 90 segundos. Es un escáner automatizado. Necesitamos saber qué accedió."
@@ -647,8 +679,9 @@ function buildSchemaSection(): string {
 
 Return a single valid JSON object that exactly matches the schema below. No markdown, no extra text.
 
-The "actionEffects" field must cover every ActionId listed in the catalog.
-For ActionIds not relevant to this scenario, provide a minimal effect array with at least a chat message.
+The "actionEffects" field must cover every ActionId used in THIS scenario's "actions" array.
+For EASY difficulty: only include the 6 IR actions declared above + status (7 total). Do NOT add actionEffects for excluded actions.
+For MEDIUM/HARD: all ActionIds must be covered; for irrelevant ones, provide a minimal chat effect.
 All nodeId and edgeId values inside actionEffects MUST match the ids you define in "nodes" and "edges".
 
 ## ⚠ CRITICAL — Progressive Revelation Rules (mandatory)
@@ -683,14 +716,22 @@ MANDATORY unlock chain — every locked action must be reachable:
 
 ⚠ CRITICAL: If an action is "locked", there MUST be at least one other action whose effects include { "type": "unlock-action", "actionId": "<that-action>" }.
 
-### 4. initialChat — 1 or 2 messages only
-- Include EXACTLY 1 or 2 messages in initialChat.
+### 4. initialChat — count by seniority
+- Junior: 4-5 messages (see SENIORITY MODE block for structure)
+- SSR: 3-4 messages
+- SR: 2-3 messages
+- Expert: 1-2 messages
 - Do NOT include analysis or conclusions in initialChat.
+- Do NOT tell the player which exact command to run.
 
 ### 5. attackerEvents — pressure, not spoilers
 - Include EXACTLY 2 attackerEvents. No more.
 - Use them to create urgency after 60–120 seconds if the player hasn't acted.
 - Do NOT use them to reveal all nodes upfront.
+- ⚠ KNOWLEDGE FENCE — MANDATORY: Chat messages inside attackerEvents MUST NOT mention
+  nodes, IPs, usernames, or systems that have NOT appeared in terminal output of a
+  previously executed action. Attacker events create pressure — they do NOT reveal
+  intelligence the player hasn't discovered yet.
 
 JSON Schema:
 {
@@ -706,7 +747,7 @@ JSON Schema:
   "objectives": ["string", ...],
   "stages": [
     { "id": StageId, "label": "string", "objective": "string", "durationSeconds": number }
-    // Must include all 5: alert, investigation, discovery, containment, debrief (debrief: 0)
+    // Easy: 4 stages (alert, investigation, containment, debrief). Medium/Hard: 5 stages (add discovery). debrief always durationSeconds: 0.
   ],
   "nodes": [
     {
@@ -740,7 +781,7 @@ JSON Schema:
       "targetNodeId": "string (optional — node to animate during execution)",
       "state": ActionState  // only first 1-2 "available", rest MUST be "locked"
     }
-    // Must include ALL 11 ActionIds
+    // Easy: 7 ActionIds (6 IR + status). Medium: 9. Hard: 11. See DIFFICULTY block.
   ],
   "artifacts": [
     {
@@ -850,24 +891,27 @@ Effect types:
 Replace all placeholder IDs with ACTUAL ids from your nodes/edges arrays.
 
 ## PRE-OUTPUT SELF-CHECK — verify each item before generating JSON:
-□ All 11 ActionIds present in the "actions" array?
+□ Easy: exactly 6 IR ActionIds + status (7 total)? Medium/Hard: all 11?
+□ Easy: exactly 4 stages? Medium/Hard: exactly 5 stages?
 □ "document-findings" actionEffects include { "type": "game-over", "reason": "success" }?
 □ "assess-alert" action starts as "available" (not "locked")?
 □ Exactly 2 attackerEvents (no more, no less)?
-□ Exactly 2 artifacts, each with "visibleOnStart": false?
+□ Junior: 2+ artifacts with "visibleOnStart": true? Other seniority: "visibleOnStart": false on all?
+□ Junior: initialChat has 4-5 messages? SSR/SR: 2-4 messages? Expert: 1-2 messages?
 □ All nodes start as "hidden" except exactly one entry point with state "unknown"?
 □ Every locked action is reachable via at least one "unlock-action" effect in another action?
 □ No nodeId or edgeId referenced in effects that isn't defined in the nodes/edges arrays?
 □ challengeDesign.hiloConductor is a single sentence tracing the complete attack story?
-□ challengeDesign.trapMap has at least 2 different archetypes (no all-T1/T2 challenges)?
+□ Easy: trapMap has exactly 1 trap (mode A, archetype T1 or T3)?
+□ Medium/Hard: trapMap has 2+ traps with different archetypes?
 □ Every trap in trapMap has a matching ActionId in the actions array?
 □ Mode B traps: socialTrigger message exists AND is sent before the trap action is unlocked?
 If any check fails, correct it before outputting JSON.
 
 ## ⚠ OUTPUT SIZE CONSTRAINT — MANDATORY
-Your response MUST be a single COMPLETE JSON object under 4500 tokens.
+Your response MUST be a single COMPLETE JSON object under 6000 tokens.
 STRICT LIMITS:
-- terminalOutput: EXACTLY 2-3 lines per action (no more)
+- terminalOutput: lines per action defined by SENIORITY MODE (Junior=4, SSR=3, SR=2-3, Expert=3). Do NOT override seniority rules.
 - actionEffects: MAX 1 chat message per action, keep messages under 15 words. Use score, node-state, edge-state, unlock-action effects primarily.
 - attackerEvents: EXACTLY 2 events, effects array MAX 2 items each
 - artifacts: EXACTLY 2 artifacts, content MAX 2 lines each

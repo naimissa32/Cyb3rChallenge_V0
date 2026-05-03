@@ -13,13 +13,13 @@ import { parseScenarioResponse, generateScenarioRetryPrompt } from "@/lib/simula
 import { validateScenarioQuality } from "@/lib/simulation/scenario-quality-validator"
 import { generateScenarioRubric, type EvaluationFramework } from "@/lib/simulation/rubric-engine"
 import { deriveEvaluationFramework } from "@/lib/simulation/framework-selector"
-import { generateChallengeWithOpenAI, isOpenAIConfigured } from "@/lib/llm/openai-client"
+import { generateChallengeWithOpenAI, isOpenAIConfigured, GPT_41_MODEL } from "@/lib/llm/openai-client"
 import { generateChallengeWithAnthropic, isAnthropicConfigured } from "@/lib/llm/anthropic-client"
 import { logger, LogCategory } from "@/lib/utils/logger"
 import { prisma } from "@/lib/db/client"
 
-// Easy → Haiku (fast, simple scenarios fit in ~3000 tokens)
-const EASY_MAX_TOKENS = 5500
+// Easy → real output measured at ~5000-5500 tokens, 8000 gives headroom for challengeDesign
+const EASY_MAX_TOKENS = 8000
 // Medium → Sonnet directly (avoids Haiku-truncate → Sonnet-retry = 2+ min)
 // Real medium output measured at ~7900 tokens, 9000 gives headroom.
 const MEDIUM_MAX_TOKENS = 9000
@@ -122,12 +122,24 @@ export async function generateScenario(
       data: { promptLength: prompt.length },
     })
 
+    // ── [GEN DEBUG] Full prompt sent to LLM ──────────────────────────────────
+    console.log("\n" + "═".repeat(72))
+    console.log("[GEN] PROMPT ENVIADO AL LLM")
+    console.log("  topic     :", input.topic)
+    console.log("  role      :", input.role ?? "—")
+    console.log("  sector    :", input.sector ?? "—")
+    console.log("  difficulty:", input.difficulty ?? "medium")
+    console.log("  framework :", framework)
+    console.log("  seniority :", seniority ?? "—")
+    console.log("  chars     :", prompt.length, "| ~tokens:", Math.round(prompt.length / 4))
+    console.log("─".repeat(72))
+    console.log(prompt)
+    console.log("═".repeat(72) + "\n")
+
     // Step 2: Determine provider
-    // Easy → Haiku (fast, simple scenarios fit in budget)
-    // Medium/Hard → Sonnet directly (avoids Haiku-truncate → Sonnet-retry = 2+ min)
+    // GPT-4.1 (OpenAI) for all difficulties — Anthropic/Sonnet as contingency fallback
     const difficulty = input.difficulty ?? "medium"
-    const needsSonnet = difficulty === "medium" || difficulty === "hard"
-    const effectiveProvider = needsSonnet ? "anthropic" : preferredProvider
+    const effectiveProvider = "openai"
     const provider = resolveProvider(effectiveProvider)
     if (!provider) {
       return {
@@ -164,6 +176,16 @@ export async function generateScenario(
       data: { provider: usedProvider, responseLength: rawResponse.length },
     })
 
+    // ── [GEN DEBUG] Raw LLM response ─────────────────────────────────────────
+    console.log("\n" + "═".repeat(72))
+    console.log("[GEN] RAW RESPONSE DEL LLM")
+    console.log("  provider  :", usedProvider)
+    console.log("  chars     :", rawResponse.length, "| ~tokens:", Math.round(rawResponse.length / 4))
+    console.log("  startsWithBrace:", rawResponse.trimStart().startsWith("{"))
+    console.log("─".repeat(72))
+    console.log(rawResponse)
+    console.log("═".repeat(72) + "\n")
+
     // Step 4: Parse and validate
     let scenario: Scenario
     try {
@@ -186,30 +208,152 @@ export async function generateScenario(
         throw new Error(`Scenario JSON was truncated (${rawResponse.length} chars). Try a simpler topic.`)
       }
 
-      const retryHint = generateScenarioRetryPrompt(parseMessage)
+      const retryHint = generateScenarioRetryPrompt(parseMessage, input.difficulty)
 
-      logger.info(LogCategory.LLM, "generate_scenario", "Retrying with Sonnet", {
+      logger.info(LogCategory.LLM, "generate_scenario", "Retrying with GPT-4.1", {
         data: { retryHint: retryHint.substring(0, 200) },
       })
 
-      // Retry with Sonnet (more capable at structured JSON) and corrective instructions
-      // Use higher token limit for retry to avoid truncation
+      // Retry with GPT-4.1 and corrective instructions
       const RETRY_MAX_TOKENS = 14000
       const retryPrompt = `${prompt}\n\n${retryHint}`
-      const SONNET_MODEL = "claude-sonnet-4-5-20250929"
-      const retryResponse = usedProvider === "anthropic"
-        ? await generateChallengeWithAnthropic(
-            retryPrompt,
-            `Generate the complete scenario JSON. CRITICAL: Output ONLY a single valid JSON object. No markdown, no explanation, no text before or after the JSON. Do not truncate.`,
-            RETRY_MAX_TOKENS,
-            SONNET_MODEL
-          )
-        : await callProvider(usedProvider, retryPrompt)
+      const retryResponse = await generateChallengeWithOpenAI(
+        retryPrompt,
+        `Generate the complete scenario JSON. CRITICAL: Output ONLY a single valid JSON object. No markdown, no explanation, no text before or after the JSON. Do not truncate.`,
+        RETRY_MAX_TOKENS,
+        GPT_41_MODEL
+      )
       scenario = await parseScenarioResponse(retryResponse)
     }
 
+    // ── [GEN DEBUG] Parsed scenario structure ────────────────────────────────
+    console.log("\n" + "═".repeat(72))
+    console.log("[GEN] SCENARIO PARSEADO")
+    console.log("  id         :", scenario.id)
+    console.log("  title      :", scenario.title)
+    console.log("  subtitle   :", scenario.subtitle)
+    console.log("  difficulty :", scenario.difficulty)
+    console.log("  category   :", scenario.category)
+    console.log("  estimatedMin:", scenario.estimatedMinutes)
+    console.log("  scope      :", scenario.scope ?? "—")
+    console.log("─".repeat(72))
+    console.log("  NARRATIVE:")
+    console.log("  ", scenario.narrative)
+    console.log("─".repeat(72))
+    console.log("  OBJECTIVES:")
+    scenario.objectives.forEach((o, i) => console.log(`    ${i + 1}. ${o}`))
+    console.log("─".repeat(72))
+    console.log("  STAGES:")
+    scenario.stages.forEach((s) =>
+      console.log(`    [${s.id}] ${s.label} — ${s.durationSeconds}s — ${s.objective}`)
+    )
+    console.log("─".repeat(72))
+    console.log("  ACTIONS:", `(${scenario.actions.length} total)`)
+    scenario.actions.forEach((a) => {
+      const effects = scenario.actionEffects?.[a.id] ?? []
+      const scoreEffect = effects.find((e) => e.type === "score")
+      const unlocks = effects
+        .filter((e) => e.type === "unlock-action")
+        .map((e) => (e as { type: "unlock-action"; actionId: string }).actionId)
+      const scoreDelta = scoreEffect && scoreEffect.type === "score" ? scoreEffect.delta : undefined
+      console.log(`    [${a.state ?? "?"}] ${a.id} — "${a.label}"`)
+      console.log(`           score delta: ${scoreDelta !== undefined ? scoreDelta : "⚠ MISSING"} | unlocks: ${unlocks.join(", ") || "none"} | effects: ${effects.length}`)
+    })
+    console.log("─".repeat(72))
+    console.log("  OPTIMAL SEQUENCE:")
+    console.log("  ", (scenario.optimalSequence ?? []).join(" → ") || "⚠ NOT SET")
+    console.log("─".repeat(72))
+    console.log("  NODES:", `(${scenario.nodes.length})`)
+    scenario.nodes.forEach((n) => console.log(`    [${n.state}] ${n.id} — ${n.label}`))
+    console.log("─".repeat(72))
+    console.log("  ATTACKER EVENTS:", `(${scenario.attackerEvents.length})`)
+    scenario.attackerEvents.forEach((e) => {
+      const chatEffect = e.effects.find((ef) => ef.type === "chat")
+      const chatMsg = chatEffect && chatEffect.type === "chat" ? chatEffect.message.text : "—"
+      console.log(`    t=${e.triggerAfterSeconds}s [stage: ${e.triggerIfStageIs ?? "any"}] id:${e.id}`)
+      console.log(`      effects: ${e.effects.map((ef) => ef.type).join(", ")}`)
+      console.log(`      chat: ${typeof chatMsg === "string" ? chatMsg.substring(0, 120) : "—"}`)
+    })
+    console.log("═".repeat(72) + "\n")
+
+    // ── [GEN DEBUG] ChallengeDesign (hilo conductor, traps, fictional context) ──
+    console.log("\n" + "═".repeat(72))
+    console.log("[GEN] CHALLENGE DESIGN")
+    if (scenario.challengeDesign) {
+      const cd = scenario.challengeDesign
+      console.log("  hiloConductor :", cd.hiloConductor)
+      console.log("  narrativeFrame:", cd.narrativeFrame, "(A=first-responder B=called-in C=lead D=drill-real E=outsourced F=red-to-blue)")
+      console.log("─".repeat(72))
+      console.log("  FICTIONAL CONTEXT:")
+      console.log("    company   :", cd.fictionalContext.companyName)
+      console.log("    sector    :", cd.fictionalContext.companySector)
+      console.log("    caseNumber:", cd.fictionalContext.caseNumber)
+      console.log("    stakes    :", cd.fictionalContext.stakes)
+      console.log("    time      :", cd.fictionalContext.timeContext)
+      console.log("─".repeat(72))
+      console.log("  TRAP MAP:", `(${Object.keys(cd.trapMap).length} traps)`)
+      for (const [actionId, trap] of Object.entries(cd.trapMap)) {
+        if (!trap) continue
+        console.log(`    [${actionId}]`)
+        console.log(`      archetype   : ${trap.archetype} — ${trapDescription(trap.archetype)}`)
+        console.log(`      deliveryMode: ${trap.deliveryMode} — ${deliveryDescription(trap.deliveryMode)}`)
+        console.log(`      stage       : ${trap.stageId}`)
+        if (trap.socialTrigger) console.log(`      socialTrigger: "${trap.socialTrigger}"`)
+      }
+    } else {
+      console.log("  ⚠ challengeDesign NOT PRESENT in scenario")
+    }
+    console.log("═".repeat(72) + "\n")
+
+    // ── [GEN DEBUG] Initial chat messages ────────────────────────────────────
+    console.log("\n" + "═".repeat(72))
+    console.log("[GEN] INITIAL CHAT", `(${scenario.initialChat.length} messages)`)
+    scenario.initialChat.forEach((msg, i) => {
+      console.log(`  [${i + 1}] [${msg.role}] ${msg.roleLabel ?? ""}`)
+      console.log(`       "${msg.text}"`)
+    })
+    console.log("═".repeat(72) + "\n")
+
+    // ── [GEN DEBUG] Artifacts ─────────────────────────────────────────────────
+    console.log("\n" + "═".repeat(72))
+    console.log("[GEN] ARTIFACTS", `(${scenario.artifacts.length} total)`)
+    scenario.artifacts.forEach((art) => {
+      console.log(`  [${art.id}] "${art.title}" (${art.kind}) — visibleOnStart: ${art.visibleOnStart}`)
+      console.log("  CONTENT PREVIEW:")
+      console.log("  " + art.content.substring(0, 400).replace(/\n/g, "\n  "))
+      if (art.content.length > 400) console.log(`  ... (${art.content.length - 400} more chars)`)
+      console.log("")
+    })
+    console.log("═".repeat(72) + "\n")
+
+    // ── [GEN DEBUG] Action Feedback (post-action messages to user) ────────────
+    if (scenario.actionFeedback && Object.keys(scenario.actionFeedback).length > 0) {
+      console.log("\n" + "═".repeat(72))
+      console.log("[GEN] ACTION FEEDBACK")
+      for (const [actionId, feedback] of Object.entries(scenario.actionFeedback)) {
+        if (!feedback) continue
+        console.log(`  [${actionId}]`)
+        console.log(`    correct   : "${feedback.correctFeedback}"`)
+        console.log(`    premature : "${feedback.prematureFeedback}"`)
+        console.log(`    skillTested: "${feedback.skillTested}"`)
+      }
+      console.log("═".repeat(72) + "\n")
+    }
+
+    // ── [GEN DEBUG] Premature action penalties ────────────────────────────────
+    if (scenario.prematureActionPenalties && Object.keys(scenario.prematureActionPenalties).length > 0) {
+      console.log("\n" + "═".repeat(72))
+      console.log("[GEN] PREMATURE PENALTIES")
+      for (const [actionId, penalty] of Object.entries(scenario.prematureActionPenalties)) {
+        if (!penalty) continue
+        console.log(`  [${actionId}] penalty=${penalty.penalty} | requires first: [${penalty.requiredFirst.join(", ")}]`)
+        console.log(`    warning: "${penalty.warningMessage}"`)
+      }
+      console.log("═".repeat(72) + "\n")
+    }
+
     // Step 5: Quality validation — errors are fatal, warnings are logged
-    const qualityIssues = validateScenarioQuality(scenario)
+    const qualityIssues = validateScenarioQuality(scenario, seniority ?? input.seniority)
     const errors = qualityIssues.filter((i) => i.level === "error")
     const warnings = qualityIssues.filter((i) => i.level === "warning")
 
@@ -218,6 +362,19 @@ export async function generateScenario(
         data: { warnings: warnings.map((w) => w.message) },
       })
     }
+
+    // ── [GEN DEBUG] Quality validation summary ───────────────────────────────
+    console.log("\n" + "═".repeat(72))
+    console.log("[GEN] QUALITY VALIDATION")
+    if (qualityIssues.length === 0) {
+      console.log("  ✓ All checks passed — scenario is valid")
+    } else {
+      const passCount = 8 - qualityIssues.length  // 8 total checks in validator
+      console.log(`  PASS: ${Math.max(0, passCount)} | WARN: ${warnings.length} | FAIL (ERROR): ${errors.length}`)
+      warnings.forEach((w) => console.log(`  ⚠ WARN [${w.code}] ${w.message}`))
+      errors.forEach((e)   => console.log(`  ✗ FAIL [${e.code}] ${e.message}`))
+    }
+    console.log("═".repeat(72) + "\n")
 
     if (errors.length > 0) {
       const errorSummary = errors.map((e) => `${e.code}: ${e.message}`).join("; ")
@@ -271,6 +428,27 @@ export async function generateScenario(
 
 // ─── Private helpers ──────────────────────────────────────────────────────────
 
+function trapDescription(archetype: string): string {
+  const map: Record<string, string> = {
+    T1: "Urgency Override — contain before investigating",
+    T2: "Scope Blindspot — partial containment, ignores lateral movement",
+    T3: "Evidence Destroyer — eradicate before collecting evidence",
+    T4: "False Recovery — recover before root cause is confirmed gone",
+    T5: "Analysis Paralysis — keep investigating when action window is closing",
+    T6: "Partial Closure — document superficially, miss root cause confirmation",
+  }
+  return map[archetype] ?? archetype
+}
+
+function deliveryDescription(mode: string): string {
+  const map: Record<string, string> = {
+    A: "Silent — action appears available, no external pressure",
+    B: "Character pressure — chat message pushes wrong action",
+    C: "Event pressure — attacker event fires just before decision point",
+  }
+  return map[mode] ?? mode
+}
+
 function resolveProvider(preferred: "openai" | "anthropic" | "auto"): "openai" | "anthropic" | null {
   // Anthropic first — Haiku is 5-10x faster than OpenAI for structured JSON generation
   if (preferred === "auto") {
@@ -320,15 +498,17 @@ async function callProvider(provider: "openai" | "anthropic", prompt: string, di
       : EASY_MAX_TOKENS
 
   if (provider === "openai") {
+    // Easy: GPT-4.1 primary. On failure the caller falls back to Anthropic/Haiku.
     return generateChallengeWithOpenAI(
       prompt,
       `Generate the complete scenario JSON.`,
-      maxTokens
+      maxTokens,
+      GPT_41_MODEL
     )
   }
 
-  // Easy → Haiku (fast, simple scenarios fit in 5500 tokens)
-  // Medium/Hard → Sonnet (avoids truncation → retry pattern)
+  // Anthropic path:
+  // Easy (contingency) → Haiku | Medium/Hard → Sonnet
   const HAIKU_MODEL = "claude-haiku-4-5-20251001"
   const SONNET_MODEL = "claude-sonnet-4-5-20250929"
   const model = difficulty === "easy" ? HAIKU_MODEL : SONNET_MODEL

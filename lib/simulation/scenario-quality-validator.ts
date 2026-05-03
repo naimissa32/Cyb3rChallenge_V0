@@ -19,7 +19,10 @@ export interface QualityIssue {
  * Validate scenario quality. Returns issues found.
  * Empty array means the scenario passes all checks.
  */
-export function validateScenarioQuality(scenario: Scenario): QualityIssue[] {
+export function validateScenarioQuality(
+  scenario: Scenario,
+  seniority?: "junior" | "ssr" | "sr" | "expert"
+): QualityIssue[] {
   const issues: QualityIssue[] = []
 
   // 1. Check that all action IDs are unique
@@ -71,9 +74,12 @@ export function validateScenarioQuality(scenario: Scenario): QualityIssue[] {
     })
   }
 
-  // 5. Check that every action has at least 1 score effect
+  // 5. Check that every action present in scenario.actions has at least 1 score effect
+  // Skip actionEffects entries for actions not in this difficulty's action list (e.g. Easy excludes map-attack)
+  const scenarioActionIds = new Set(scenario.actions.map((a) => a.id))
   for (const [actionId, effects] of Object.entries(scenario.actionEffects)) {
     if (actionId === "status") continue
+    if (!scenarioActionIds.has(actionId as ActionId)) continue  // not in this challenge's action set
     const hasScore = effects.some((e) => e.type === "score")
     if (!hasScore) {
       issues.push({
@@ -123,6 +129,65 @@ export function validateScenarioQuality(scenario: Scenario): QualityIssue[] {
         code: "NO_TERMINAL_OUTPUT",
         message: `Action ${action.id} has no terminal output`,
       })
+    }
+  }
+
+  // 9. Check challengeDesign is present
+  if (!scenario.challengeDesign) {
+    issues.push({
+      level: "error",
+      code: "MISSING_CHALLENGE_DESIGN",
+      message: "challengeDesign is missing — likely JSON was truncated. Increase max_tokens or retry.",
+    })
+  } else {
+    // 9a. Check trapMap has the correct count for the difficulty
+    const trapCount = Object.keys(scenario.challengeDesign.trapMap).length
+    const minTraps = scenario.difficulty === "easy" ? 1 : 2
+    if (trapCount < minTraps) {
+      issues.push({
+        level: "error",
+        code: "INSUFFICIENT_TRAPS",
+        message: `trapMap has ${trapCount} traps, expected at least ${minTraps} for ${scenario.difficulty}`,
+      })
+    }
+  }
+
+  // 10. Seniority-specific checks (only when seniority is available)
+  if (seniority) {
+    // 10a. initialChat count by seniority
+    const chatCount = scenario.initialChat?.length ?? 0
+    const minChat = seniority === "junior" ? 4 : seniority === "expert" ? 1 : 2
+    if (chatCount < minChat) {
+      issues.push({
+        level: "warning",
+        code: "INSUFFICIENT_INITIAL_CHAT",
+        message: `initialChat has ${chatCount} messages, expected at least ${minChat} for seniority=${seniority}`,
+      })
+    }
+
+    // 10b. terminal output line count for junior (must be 4)
+    if (seniority === "junior") {
+      for (const action of scenario.actions) {
+        if (action.id === "status") continue
+        const lines = action.terminalOutput?.length ?? 0
+        if (lines < 4) {
+          issues.push({
+            level: "warning",
+            code: "TERMINAL_LINES_JUNIOR",
+            message: `Action ${action.id} has ${lines} terminal lines, Junior requires 4`,
+          })
+        }
+      }
+
+      // 10c. artifacts visibleOnStart count for junior (must be 2+)
+      const visibleArtifacts = scenario.artifacts?.filter((a) => a.visibleOnStart).length ?? 0
+      if (visibleArtifacts < 2) {
+        issues.push({
+          level: "warning",
+          code: "ARTIFACTS_VISIBILITY_JUNIOR",
+          message: `Junior requires 2+ artifacts with visibleOnStart:true, found ${visibleArtifacts}`,
+        })
+      }
     }
   }
 

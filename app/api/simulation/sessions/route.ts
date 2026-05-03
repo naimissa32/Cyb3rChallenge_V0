@@ -109,6 +109,39 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     })
     const { profile: computedProfile } = scorerResult
 
+    // Debug: full scorer result for gameplay QA
+    console.log("[SIM] SESSION_SAVE", JSON.stringify({
+      scenarioSlug:    input.scenarioSlug,
+      difficulty:      input.difficulty,
+      outcome:         input.outcome,
+      score:           input.score,
+      maxScore:        input.maxScore,
+      timeSec:         input.timeSec,
+      hintCount:       input.hintCount,
+      isReplay,
+      hasRubric:       parsedRubric !== null,
+      actualSequence:  input.actualSequence,
+      optimalSequence: input.optimalSequence,
+      actionCount:     input.actionLog.length,
+      actionLog:       input.actionLog.map((a) => ({
+        actionId:         a.actionId,
+        stageId:          a.stageId,
+        isOptimal:        a.isOptimal,
+        wasPremature:     a.wasPremature,
+        responseTimeMs:   Math.round(a.responseTimeMs),
+        scoreSnapshot:    Math.round(a.scoreSnapshot),
+        trapArchetype:    a.trapArchetype ?? null,
+        alternatives:     a.availableAlternatives,
+      })),
+      skillProfile: {
+        speed:         computedProfile.speed,
+        methodology:   computedProfile.methodology,
+        riskAssess:    computedProfile.riskAssess,
+        techDepth:     computedProfile.techDepth,
+        communication: computedProfile.communication,
+      },
+    }, null, 2))
+
     // Create session
     const session = await prisma.simulationSession.create({
       data: {

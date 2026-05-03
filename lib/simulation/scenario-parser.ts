@@ -130,7 +130,7 @@ const scenarioSchema = z.object({
   scope: z.string().nullish(),
   criticalNodeId: z.string().nullish(),
   objectives: z.array(z.string().min(1)).min(1),
-  stages: z.array(stageSchema).min(5).max(5),
+  stages: z.array(stageSchema).min(4).max(5), // Easy: 4 stages (no discovery). Medium/Hard: 5 stages.
   nodes: z.array(simNodeSchema).min(2),
   edges: z.array(simEdgeSchema).min(1),
   actions: z.array(gameActionSchema).min(1),
@@ -141,6 +141,27 @@ const scenarioSchema = z.object({
   // Gameplay enhancement fields (optional)
   optimalSequence: z.array(actionIdSchema).nullish(),
   actionFeedback: z.record(actionIdSchema, actionFeedbackEntrySchema).nullish(),
+  // Synchronization & telemetry design — present in all well-formed challenges
+  challengeDesign: z.object({
+    hiloConductor: z.string().min(1),
+    narrativeFrame: z.enum(["A", "B", "C", "D", "E", "F"]),
+    fictionalContext: z.object({
+      companyName: z.string().min(1),
+      companySector: z.string().min(1),
+      caseNumber: z.string().min(1),
+      stakes: z.string().min(1),
+      timeContext: z.string().min(1),
+    }),
+    trapMap: z.record(
+      z.string(),
+      z.object({
+        archetype: z.enum(["T1", "T2", "T3", "T4", "T5", "T6"]),
+        deliveryMode: z.enum(["A", "B", "C"]),
+        stageId: stageIdSchema,
+        socialTrigger: z.string().nullish(),
+      })
+    ).optional(),
+  }).nullish(),
 })
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -205,20 +226,29 @@ export async function parseScenarioResponse(response: string): Promise<Scenario>
 /**
  * Generate a retry prompt when scenario parsing fails.
  */
-export function generateScenarioRetryPrompt(error: string): string {
+export function generateScenarioRetryPrompt(error: string, difficulty?: string): string {
+  const isEasy = difficulty === "easy"
+  const stagesNote = isEasy
+    ? '"stages" has exactly 4 entries: alert, investigation, containment, debrief (NO discovery stage)'
+    : '"stages" has exactly 5 entries: alert, investigation, discovery, containment, debrief'
+  const actionsNote = isEasy
+    ? '"actions" includes exactly 7 ActionIds: assess-alert, collect-evidence, analyze-indicators, contain-primary, eradicate-root, document-findings, status'
+    : '"actions" includes all 11 ActionIds: assess-alert, collect-evidence, analyze-indicators, map-attack, assess-impact, contain-primary, contain-secondary, eradicate-root, verify-recover, document-findings, status'
+
   return `The previous response had validation errors: ${error}
 
 Please regenerate the scenario ensuring:
-1. All required fields are present (id, title, subtitle, narrative, stages, nodes, edges, actions, artifacts, attackerEvents, initialChat, actionEffects)
-2. "stages" has exactly 5 entries covering: alert, investigation, discovery, containment, debrief
-3. "actions" includes all 11 ActionIds: assess-alert, collect-evidence, analyze-indicators, map-attack, assess-impact, contain-primary, contain-secondary, eradicate-root, verify-recover, document-findings, status
+1. All required fields are present (id, title, subtitle, narrative, stages, nodes, edges, actions, artifacts, attackerEvents, initialChat, actionEffects, challengeDesign)
+2. ${stagesNote}
+3. ${actionsNote}
 4. Each action has "command" (string) and "terminalOutput" (TerminalEntry[]) fields
 5. "actionEffects" has an entry for every ActionId
 6. All nodeId and edgeId values inside actionEffects match the ids defined in "nodes" and "edges"
 7. All enum values match the allowed values exactly (no typos)
 8. The response is a single valid JSON object with no markdown or extra text
 9. Progressive revelation: nodes start "hidden" (entry point: "unknown"), edges start "hidden", max 2 actions "available"
-10. document-findings must include { "type": "game-over", "reason": "success" }`
+10. document-findings must include { "type": "game-over", "reason": "success" }
+11. "challengeDesign" must be fully present with hiloConductor, narrativeFrame, fictionalContext, and trapMap`
 }
 
 // ─── Progressive Revelation Normalization ────────────────────────────────────
@@ -261,11 +291,11 @@ function normalizeForProgressiveReveal(scenario: Scenario): Scenario {
     return { ...a, state: "locked" as const }
   })
 
-  // Normalize initialChat: max 2 messages
-  const initialChat = scenario.initialChat.slice(0, 2)
+  // Normalize initialChat: cap at 5 (Junior needs 4-5, others 1-3)
+  const initialChat = scenario.initialChat.slice(0, 5)
 
-  // Normalize artifacts: none visible on start
-  const artifacts = scenario.artifacts.map((a) => ({ ...a, visibleOnStart: false }))
+  // Preserve artifacts visibleOnStart as generated — Junior needs 2+ visible at start
+  const artifacts = scenario.artifacts
 
   // Validate optimalSequence: must be a valid subset of scenario actions
   const validActionIds = new Set(scenario.actions.map((a) => a.id))
@@ -287,6 +317,57 @@ function normalizeForProgressiveReveal(scenario: Scenario): Scenario {
     }
     actionEffects = stripped
   }
+
+  // Inject and normalize score effects.
+  // LLMs under token pressure either omit score effects entirely, or generate
+  // values that are too low (30-50) compared to the rubric standard (100-150).
+  // This pass ensures every non-status action has a correct score delta:
+  //   - trap actions: negative (-50 to -150); default -75 if missing or positive
+  //   - document-findings: always 150 (highest-value closing action)
+  //   - all other actions: minimum 100; never below that threshold
+  const MIN_CORRECT_DELTA = 100
+  const DOCUMENT_DELTA   = 150
+  const DEFAULT_TRAP_DELTA = -75
+
+  // Build trap set from challengeDesign if available
+  const trapActionIds = new Set<string>(
+    scenario.challengeDesign?.trapMap ? Object.keys(scenario.challengeDesign.trapMap) : []
+  )
+
+  const scoredEffects: typeof actionEffects = {}
+  for (const action of scenario.actions) {
+    if (action.id === "status") continue
+    const effects: Effect[] = [...(actionEffects[action.id] ?? [])]
+
+    const existingScoreIdx = effects.findIndex((e) => e.type === "score")
+    const isTrap = trapActionIds.has(action.id)
+    const isDocumentFindings = action.id === "document-findings"
+
+    if (existingScoreIdx === -1) {
+      // Missing score — inject the correct default
+      const delta = isTrap ? DEFAULT_TRAP_DELTA : isDocumentFindings ? DOCUMENT_DELTA : MIN_CORRECT_DELTA
+      effects.unshift({ type: "score", delta })
+    } else {
+      // Score exists — normalize if out of range
+      const existing = effects[existingScoreIdx]
+      if (existing.type === "score") {
+        let normalized = existing.delta
+        if (isTrap && normalized >= 0) {
+          normalized = DEFAULT_TRAP_DELTA               // trap must be negative
+        } else if (isDocumentFindings && normalized < DOCUMENT_DELTA) {
+          normalized = DOCUMENT_DELTA                   // closing action always 150
+        } else if (!isTrap && normalized < MIN_CORRECT_DELTA) {
+          normalized = MIN_CORRECT_DELTA                // correct actions: floor at 100
+        }
+        if (normalized !== existing.delta) {
+          effects[existingScoreIdx] = { type: "score", delta: normalized }
+        }
+      }
+    }
+
+    scoredEffects[action.id] = effects
+  }
+  actionEffects = { ...actionEffects, ...scoredEffects }
 
   return { ...scenario, nodes, edges, actions, initialChat, artifacts, optimalSequence, actionEffects }
 }

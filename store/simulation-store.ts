@@ -45,6 +45,39 @@ function nextMsgId(): string {
   return `msg-${++_msgCounter}-${Date.now()}`
 }
 
+// ─── Gameplay debug logger ────────────────────────────────────────────────────
+// Logs appear in browser DevTools → Console. Filter by "[SIM]" to isolate.
+export const SIM_DEBUG = true  // set to false to silence
+
+const SIM_LOG_STYLES: Record<string, string> = {
+  "GAME_START":      "background:#1a3a1a;color:#4ade80;font-weight:bold;padding:2px 6px;border-radius:3px",
+  "ACTION":          "background:#1a2a3a;color:#60a5fa;font-weight:bold;padding:2px 6px;border-radius:3px",
+  "EFFECT":          "background:#2a1a00;color:#fb923c;padding:2px 6px;border-radius:3px",
+  "ATTACKER_EVENT":  "background:#3a1a1a;color:#f87171;font-weight:bold;padding:2px 6px;border-radius:3px",
+  "STAGE":           "background:#1a1a3a;color:#a78bfa;font-weight:bold;padding:2px 6px;border-radius:3px",
+  "GAME_OVER":       "background:#3a0000;color:#fca5a5;font-weight:bold;padding:2px 6px;border-radius:3px",
+  "SCORE":           "background:#1a2a1a;color:#86efac;padding:2px 6px;border-radius:3px",
+  "UNLOCK":          "background:#1a1a2a;color:#c4b5fd;padding:2px 6px;border-radius:3px",
+  "SCENARIO_BRIEF":  "background:#0f2a2a;color:#22d3ee;font-weight:bold;padding:2px 6px;border-radius:3px",
+  "DECISION_STATE":  "background:#2a1a2a;color:#e879f9;font-weight:bold;padding:2px 6px;border-radius:3px",
+  "HINT":            "background:#1a1500;color:#fde68a;padding:2px 6px;border-radius:3px",
+  "DEBRIEF":         "background:#0a0a2a;color:#93c5fd;font-weight:bold;padding:2px 6px;border-radius:3px",
+}
+
+export function simLog(event: string, data?: Record<string, unknown>): void {
+  if (!SIM_DEBUG) return
+  const style = SIM_LOG_STYLES[event] ?? "color:#94a3b8;padding:2px 6px"
+  if (data) {
+    console.groupCollapsed(`%c[SIM] ${event}`, style, data)
+    for (const [k, v] of Object.entries(data)) {
+      console.log(`  ${k}:`, v)
+    }
+    console.groupEnd()
+  } else {
+    console.log(`%c[SIM] ${event}`, style)
+  }
+}
+
 /** Default optimal sequence used when scenario doesn't provide one */
 const DEFAULT_OPTIMAL_SEQUENCE: ActionId[] = [
   "assess-alert",
@@ -262,6 +295,26 @@ export const useSimulationStore = create<State>()(
           { kind: "blank", text: "" },
         ]
       })
+
+      simLog("GAME_START", {
+        scenarioId:        scenario.id,
+        difficulty:        scenario.difficulty,
+        framework:         scenario.category,
+        nodes:             scenario.nodes.map((n) => `${n.id}(${n.state})`).join(", "),
+        edges:             scenario.edges.map((e) => `${e.id}(${e.state})`).join(", "),
+        availableActions:  scenario.actions.filter((a) => a.state === "available" || a.state === "recommended").map((a) => a.id).join(", "),
+        lockedActions:     scenario.actions.filter((a) => a.state === "locked").map((a) => a.id).join(", "),
+        optimalSequence:   (scenario.optimalSequence ?? DEFAULT_OPTIMAL_SEQUENCE).join(" → "),
+        attackerEvents:    scenario.attackerEvents.map((e) => `${e.id}@${e.triggerAfterSeconds}s`).join(", "),
+        totalDurationSec:  scenario.stages.filter((s) => s.id !== "debrief").reduce((sum, s) => sum + s.durationSeconds, 0),
+        scoreEffectsCheck: scenario.actions
+          .filter((a) => a.id !== "status")
+          .map((a) => {
+            const effects = scenario.actionEffects?.[a.id] ?? []
+            const hasScore = effects.some((e) => e.type === "score")
+            return `${a.id}:${hasScore ? "✓" : "⚠NO_SCORE"}`
+          }).join(", "),
+      })
     },
 
     // ─── Execute action (from action panel) ──────────────────────────────────
@@ -421,6 +474,28 @@ export const useSimulationStore = create<State>()(
         })
       }
 
+      simLog("ACTION", {
+        actionId:           actionId,
+        quality:            quality,
+        wasPremature:       wasPremature,
+        penaltyApplied:     penaltyApplied,
+        responseTimeSec:    Math.round(responseTimeMs / 100) / 10,
+        decisionCategory:   decisionTimeCategory,
+        alternatives:       availableAlternatives.join(", ") || "—",
+        isOptimal:          isOptimal,
+        trapArchetype:      trapArchetype ?? "—",
+        stageId:            currentStageId,
+        scoreBeforeAction:  get().score,
+        totalEffects:       effects.length + penaltyEffects.length + speedBonusEffects.length + feedbackEffects.length,
+        scoreEffects:       [...effects, ...penaltyEffects, ...speedBonusEffects]
+          .filter((e) => e.type === "score")
+          .map((e) => (e as { type: "score"; delta: number }).delta)
+          .join(", ") || "none",
+        unlocks:            effects.filter((e) => e.type === "unlock-action").map((e) => (e as { type: "unlock-action"; actionId: string }).actionId).join(", ") || "—",
+        nodeStateChanges:   effects.filter((e) => e.type === "node-state").map((e) => { const n = e as { type: "node-state"; nodeId: string; state: string }; return `${n.nodeId}→${n.state}` }).join(", ") || "—",
+        edgeStateChanges:   effects.filter((e) => e.type === "edge-state").map((e) => { const n = e as { type: "edge-state"; edgeId: string; state: string }; return `${n.edgeId}→${n.state}` }).join(", ") || "—",
+      })
+
       // Pass action label as source so score entries show the action name
       get().applyEffects([...effects, ...penaltyEffects, ...speedBonusEffects, ...feedbackEffects], action.label)
     },
@@ -526,8 +601,26 @@ export const useSimulationStore = create<State>()(
     // ─── Hint action (from action panel click) ────────────────────────────────
 
     hintAction: (actionId: ActionId) => {
-      const action = get().actions.find((a) => a.id === actionId)
+      const state = get()
+      const action = state.actions.find((a) => a.id === actionId)
       const command = action?.command ?? actionId
+      const scenario = state.scenario
+      const trapMap = scenario?.challengeDesign?.trapMap ?? {}
+      const isTrap = actionId in trapMap
+      const trapDef = trapMap[actionId]
+      simLog("HINT", {
+        actionId,
+        label:          action?.label ?? "—",
+        state:          action?.state ?? "—",
+        command,
+        isTrap,
+        trapArchetype:  trapDef?.archetype ?? null,
+        deliveryMode:   trapDef?.deliveryMode ?? null,
+        terminalLines:  action?.terminalOutput?.length ?? 0,
+        terminalPreview: action?.terminalOutput?.slice(0, 3).map((t) => t.text).join(" | ") ?? "—",
+        isInOptimalSeq: (scenario?.optimalSequence ?? []).includes(actionId),
+        executedSoFar:  state.actions.filter((a) => a.state === "executed").map((a) => a.id),
+      })
       set((s) => {
         s.terminalHistory.push({ kind: "output", text: "→ Para ejecutar esta acción, ingresá en el terminal:" })
         s.terminalHistory.push({ kind: "highlight", text: `   ${command}` })
@@ -552,6 +645,7 @@ export const useSimulationStore = create<State>()(
               break
 
             case "score": {
+              const prevScore = s.score
               s.score = Math.max(0, s.score + effect.delta)
               const entry: ScoreEntry = {
                 label: source ?? `Score ${effect.delta > 0 ? "+" : ""}${effect.delta}`,
@@ -559,6 +653,12 @@ export const useSimulationStore = create<State>()(
                 timestamp: Date.now(),
               }
               s.scoreLog.push(entry)
+              simLog("SCORE", {
+                delta:    `${effect.delta > 0 ? "+" : ""}${effect.delta}`,
+                before:   prevScore,
+                after:    s.score,
+                source:   source ?? "unknown",
+              })
               break
             }
 
@@ -586,10 +686,19 @@ export const useSimulationStore = create<State>()(
 
             case "unlock-action": {
               const a = s.actions.find((x: GameAction) => x.id === effect.actionId)
+              const wasLocked = a?.state === "locked"
               if (a && a.state === "locked") a.state = "available"
               // Track when action was unlocked for response time calculation
               if (!s.actionUnlockedAt[effect.actionId]) {
                 s.actionUnlockedAt[effect.actionId] = s.elapsedSeconds
+              }
+              if (wasLocked) {
+                simLog("UNLOCK", {
+                  actionId:  effect.actionId,
+                  unlockedBy: source ?? "effect",
+                  atSecond:   s.elapsedSeconds,
+                  nowAvailable: s.actions.filter((x: GameAction) => x.state === "available" || x.state === "recommended").map((x: GameAction) => x.id).join(", "),
+                })
               }
               break
             }
@@ -615,10 +724,18 @@ export const useSimulationStore = create<State>()(
               break
 
             case "advance-stage": {
+              const prevStage = s.scenario?.stages[s.currentStageIndex]?.id
               const maxStage = (s.scenario?.stages.length ?? 1) - 1
               if (s.currentStageIndex < maxStage) {
                 s.currentStageIndex += 1
               }
+              const nextStage = s.scenario?.stages[s.currentStageIndex]?.id
+              simLog("STAGE", {
+                from:    prevStage ?? "—",
+                to:      nextStage ?? "—",
+                atSec:   s.elapsedSeconds,
+                score:   s.score,
+              })
               if (s.scenario?.stages[s.currentStageIndex]?.id === "debrief") {
                 s.screen = "debrief"
               }
@@ -626,10 +743,63 @@ export const useSimulationStore = create<State>()(
             }
 
             case "game-over":
+              simLog("GAME_OVER", {
+                reason:        effect.reason,
+                finalScore:    s.score,
+                elapsedSec:    s.elapsedSeconds,
+                actionsTotal:  s.actionLog.length,
+                prematureCount: s.actionLog.filter((e) => e.wasPremature).length,
+                optimalCount:   s.actionLog.filter((e) => e.quality === "optimal").length,
+                actualSequence: s.actionLog.map((e) => e.actionId).join(" → "),
+              })
               s.isGameOver = true
               s.gameOverReason = effect.reason
               s.screen = "debrief"
               s.debriefData = buildDebriefData(s)
+              // Log full debrief for QA review
+              const d = s.debriefData
+              const optSeq  = s.scenario?.optimalSequence ?? []
+              const actSeq  = s.actionLog.map((e) => e.actionId)
+              const trapMap = s.scenario?.challengeDesign?.trapMap ?? {}
+              const trapsHit = s.actionLog.filter((e) => e.actionId in trapMap)
+              simLog("DEBRIEF", {
+                outcome:         effect.reason,
+                finalScore:      s.score,
+                elapsedSec:      s.elapsedSeconds,
+                maxPossibleScore: optSeq.reduce((sum, id) => {
+                  const ef = s.scenario?.actionEffects?.[id] ?? []
+                  const scoreEf = ef.find((e) => e.type === "score")
+                  return sum + (scoreEf && scoreEf.type === "score" && scoreEf.delta > 0 ? scoreEf.delta : 0)
+                }, 0),
+                skillProfile: {
+                  speed:         Math.round(d.skillProfile.speed),
+                  methodology:   Math.round(d.skillProfile.methodology),
+                  riskAssessment:  Math.round(d.skillProfile.riskAssessment),
+                  technicalDepth:  Math.round(d.skillProfile.technicalDepth),
+                  communication: Math.round(d.skillProfile.communication),
+                },
+                optimalSequence:  optSeq.join(" → "),
+                actualSequence:   actSeq.join(" → "),
+                sequenceMatch:    JSON.stringify(optSeq) === JSON.stringify(actSeq) ? "✓ EXACT MATCH" : `${actSeq.filter((id, i) => optSeq[i] === id).length}/${optSeq.length} in-position`,
+                trapsEncountered: trapsHit.length,
+                trapsHit:         trapsHit.map((e) => ({
+                  actionId:  e.actionId,
+                  archetype: trapMap[e.actionId]?.archetype ?? "?",
+                  atSecond:  Math.round(e.executedAtSeconds),
+                })),
+                hintCount:       s.hintCount,
+                totalActions:    s.actionLog.length,
+                prematureCount:  s.actionLog.filter((e) => e.wasPremature).length,
+                actionDetail:    s.actionLog.map((e) => ({
+                  id:          e.actionId,
+                  quality:     e.quality,
+                  premature:   e.wasPremature,
+                  responseMs:  Math.round(e.responseTimeMs),
+                  scoreSnap:   Math.round(e.scoreSnapshot),
+                  isTrap:      e.actionId in trapMap,
+                  isOptimal:   e.isOptimal,
+                })),
+              })
               break
           }
         }
@@ -664,6 +834,12 @@ export const useSimulationStore = create<State>()(
       for (const event of scenario.attackerEvents) {
         if (event.triggerAfterSeconds === elapsedSeconds) {
           if (!event.triggerIfStageIs || event.triggerIfStageIs === currentStage?.id) {
+            simLog("ATTACKER_EVENT", {
+              eventId:   event.id,
+              atSecond:  elapsedSeconds,
+              stage:     currentStage?.id ?? "—",
+              effects:   event.effects.map((e) => e.type).join(", "),
+            })
             get().applyEffects(event.effects)
           }
         }
@@ -681,25 +857,30 @@ export const useSimulationStore = create<State>()(
       }
 
       // ── Threat level consequences (critical = clock is ticking) ──────────
+      // Thresholds scale with difficulty: easy gives more time to recover
       const { criticalSinceSeconds } = get()
       if (!isGameOver && threatLevel === "critical" && criticalSinceSeconds !== null) {
         const secondsAtCritical = elapsedSeconds - criticalSinceSeconds
+        const diff = scenario.difficulty
+        const criticalTimeout = diff === "easy" ? 180 : diff === "hard" ? 60 : 90
+        const warn1At = diff === "easy" ? 60 : diff === "hard" ? 20 : 30
+        const warn2At = diff === "easy" ? 120 : diff === "hard" ? 40 : 60
 
-        if (secondsAtCritical >= 90) {
+        if (secondsAtCritical >= criticalTimeout) {
           get().applyEffects([
             { type: "game-over", reason: "Threat level CRITICAL por demasiado tiempo. El atacante tomó control total." },
           ])
           return
         }
 
-        // Warnings at 30s and 60s at critical (range check — safe if a tick is skipped)
-        if (secondsAtCritical >= 30 && secondsAtCritical < 32) {
+        // Warnings fire exactly once each (=== prevents double-fire on consecutive ticks)
+        if (secondsAtCritical === warn1At) {
           get().applyEffects([
             { type: "score", delta: -15 },
             { type: "chat", message: { role: "security-lead", text: "⚠ El atacante sigue avanzando. Necesitamos actuar YA.", timestamp: "now" } },
           ])
         }
-        if (secondsAtCritical >= 60 && secondsAtCritical < 62) {
+        if (secondsAtCritical === warn2At) {
           get().applyEffects([
             { type: "score", delta: -20 },
             { type: "chat", message: { role: "security-lead", text: "🔴 Estamos perdiendo el control del incidente. Actuá inmediatamente o perderemos el sistema.", timestamp: "now" } },

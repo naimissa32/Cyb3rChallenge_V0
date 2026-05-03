@@ -1,7 +1,9 @@
 "use client"
 
+import { useEffect, useRef } from "react"
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
+import { simLog, SIM_DEBUG } from "@/store/simulation-store"
 import { useUISounds } from "@/hooks/use-ui-sounds"
 import type { ActionId, ActionState, GameAction } from "@/types/simulation"
 
@@ -123,10 +125,35 @@ export function ActionPanel() {
   const actions = useSimulationStore((s) => s.actions)
   const scenario = useSimulationStore((s) => s.scenario)
   const currentStageIndex = useSimulationStore((s) => s.currentStageIndex)
+  const score = useSimulationStore((s) => s.score)
   const hintAction = useSimulationStore((s) => s.hintAction)
   const { play } = useUISounds()
 
   const currentStage = scenario?.stages[currentStageIndex]
+
+  // Log the decision set every time actions change — shows what the user sees
+  const decisionCountRef = useRef(0)
+  useEffect(() => {
+    if (!SIM_DEBUG || actions.length === 0) return
+    decisionCountRef.current += 1
+    const optimalSeq: ActionId[] = scenario?.optimalSequence ?? []
+    const available = actions.filter((a) => a.state === "available" || a.state === "recommended")
+    const locked    = actions.filter((a) => a.state === "locked")
+    const executed  = actions.filter((a) => a.state === "executed" && a.id !== "status")
+    simLog("DECISION_STATE", {
+      decisionPoint:     decisionCountRef.current,
+      stage:             currentStage?.id ?? "—",
+      stageLabel:        currentStage?.label ?? "—",
+      score,
+      available:         available.map((a) => ({ id: a.id, label: a.label, state: a.state })),
+      locked:            locked.map((a) => ({ id: a.id, label: a.label })),
+      executedSoFar:     executed.map((a) => a.id),
+      optimalSequence:   optimalSeq,
+      optimalRemaining:  optimalSeq.filter((id) => !executed.some((a) => a.id === id)),
+      availableIsOptimal: available.some((a) => optimalSeq.includes(a.id)),
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actions])
 
   return (
     <div className="h-full w-full flex flex-col">

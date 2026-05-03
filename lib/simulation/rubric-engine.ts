@@ -15,6 +15,7 @@
 import { createHash } from "crypto"
 import type { ActionId, Scenario, ScenarioRubric, AttackSpecificTrap, ValidIRSequence } from "@/types/simulation"
 import { generateChallengeWithAnthropic } from "@/lib/llm/anthropic-client"
+import { generateChallengeWithOpenAI, isOpenAIConfigured, GPT_41_MODEL } from "@/lib/llm/openai-client"
 import { logger, LogCategory } from "@/lib/utils/logger"
 
 // ─── Framework type ───────────────────────────────────────────────────────────
@@ -289,7 +290,7 @@ async function callRubricLLM(
   attackTopic?: string
 ): Promise<RawRubricResponse> {
   const HAIKU_MODEL = "claude-haiku-4-5-20251001"
-  const RUBRIC_MAX_TOKENS = 1000 // Slightly larger — framework context in system prompt enables better output
+  const RUBRIC_MAX_TOKENS = 1000 // Framework context is compact — 1000 tokens is sufficient
 
   const scenarioBrief = JSON.stringify({
     title: scenario.title,
@@ -349,7 +350,18 @@ Rules:
 - postEventActions: actions that must occur AFTER escalation
 - Total output: max 800 tokens`
 
-  const raw = await generateChallengeWithAnthropic(userPrompt, systemPrompt, RUBRIC_MAX_TOKENS, HAIKU_MODEL)
+  // GPT-4.1 primary — Haiku contingency if OpenAI is not configured or fails
+  let raw: string
+  if (isOpenAIConfigured()) {
+    try {
+      raw = await generateChallengeWithOpenAI(systemPrompt, userPrompt, RUBRIC_MAX_TOKENS, GPT_41_MODEL)
+    } catch {
+      logger.warn(LogCategory.LLM, "rubric_engine", "GPT-4.1 rubric call failed — falling back to Haiku")
+      raw = await generateChallengeWithAnthropic(userPrompt, systemPrompt, RUBRIC_MAX_TOKENS, HAIKU_MODEL)
+    }
+  } else {
+    raw = await generateChallengeWithAnthropic(userPrompt, systemPrompt, RUBRIC_MAX_TOKENS, HAIKU_MODEL)
+  }
 
   // Parse the rubric JSON
   const jsonMatch = raw.match(/\{[\s\S]*\}/)

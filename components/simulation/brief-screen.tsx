@@ -1,9 +1,11 @@
 "use client"
 
+import { useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Clock, Target, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
+import { simLog, SIM_DEBUG } from "@/store/simulation-store"
 import type { Scenario, StageId } from "@/types/simulation"
 
 const STAGE_COLORS: Record<StageId, string> = {
@@ -32,6 +34,29 @@ export function BriefScreen() {
   const scenario = useSimulationStore((s) => s.scenario)
   const startScenario = useSimulationStore((s) => s.startScenario)
   const router = useRouter()
+
+  // Log what the user sees on the brief screen — full scenario context for QA
+  useEffect(() => {
+    if (!scenario || !SIM_DEBUG) return
+    simLog("SCENARIO_BRIEF", {
+      scenarioId:        scenario.id,
+      title:             scenario.title,
+      difficulty:        scenario.difficulty,
+      category:          scenario.category,
+      estimatedMinutes:  scenario.estimatedMinutes,
+      scope:             scenario.scope ?? "—",
+      narrative:         scenario.narrative,
+      objectives:        scenario.objectives,
+      stages:            scenario.stages.map((s) => ({
+        id: s.id, label: s.label, durationSec: s.durationSeconds, objective: s.objective,
+      })),
+      optimalSequence:   scenario.optimalSequence ?? [],
+      totalActions:      scenario.actions.length,
+      attackerEvents:    scenario.attackerEvents.length,
+      nodes:             scenario.nodes.map((n) => ({ id: n.id, label: n.label, state: n.state })),
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scenario?.id])
 
   function handleBegin(): void {
     if (!scenario) return
