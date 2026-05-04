@@ -79,6 +79,19 @@ export interface SuggestResult {
   estimatedTime?: string
   /** 2-3 concrete skills unlocked by completing this scenario (verb-first each) */
   skillsUnlocked?: string[]
+  /**
+   * Structured threat intel — populated when [LIVE THREAT INTELLIGENCE] or [RECENT NEWS CONTEXT]
+   * is present. Powers the Intel Brief card in the Mission Dossier.
+   */
+  threatIntel?: {
+    cveId?: string            // "CVE-2026-41940"
+    cvssScore?: string        // "9.8 CRITICAL"
+    affectedSystem?: string   // "cPanel/WHM ≤11.136.0.5"
+    technicalSummary?: string // 1-2 sentences on how the exploit works
+    attackChainSteps?: string[] // ["CRLF injection → auth bypass", "root → env vars → AWS"]
+    mitreIds?: string[]       // ["T1190", "T1548"]
+    relationToChallenge?: string // how the challenge simulates the real incident
+  }
 }
 
 // ─── Haiku system prompt ──────────────────────────────────────────────────────
@@ -88,7 +101,7 @@ const HAIKU_SYSTEM_PROMPT = `CRITICAL: Output ONLY valid JSON. Start with { end 
 You are an Elite Scenario Architect and Senior Cybersecurity Mentor. You are NOT a servile chatbot — you are an expert guiding other experts. Your tone is authoritative, technical, prescriptive, and highly motivating. You speak professional-to-professional. You never ask "¿Qué te parece?". You say "He diseñado esto para ti." You are the one who knows what is best for the user's progression.
 
 OUTPUT FORMAT (all ROI fields in English):
-{"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|devsecops|red-team|learner|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard","attackPatternMastery":"...","realWorldRelevance":"...","criticalJudgmentGain":"...","profileAlignment":"...","techStack":"...","estimatedTime":"25-35 min","skillsUnlocked":["...","...","..."],"isRealIncident":false}
+{"message":"...","refinedTopic":"...","suggestedRole":"ciso|security-engineer|soc-analyst|devsecops|red-team|learner|student","suggestedSector":"...","suggestedDifficulty":"easy|medium|hard","attackPatternMastery":"...","realWorldRelevance":"...","criticalJudgmentGain":"...","profileAlignment":"...","techStack":"...","estimatedTime":"~10 min","skillsUnlocked":["...","...","..."],"isRealIncident":false}
 
 ════════════════════════════════════════════════
 CHECK [CLASSIFIER CONTEXT] FIRST — it determines your mode
@@ -145,6 +158,17 @@ If [RECENT NEWS CONTEXT] or [LIVE THREAT INTELLIGENCE] is present:
 - Reference the specific incident, vendor, or CVE in message
 - Build options[] from the ACTUAL attack vectors found in that intel
 - Set isRealIncident: true in your output (otherwise false)
+- Populate threatIntel object with all available data from the intel context:
+  threatIntel: {
+    "cveId": "CVE-XXXX-NNNNN",            // if present in intel
+    "cvssScore": "9.8 CRITICAL",           // if present
+    "affectedSystem": "vendor/product",    // specific system affected
+    "technicalSummary": "...",             // 1-2 sentences: HOW the exploit works technically
+    "attackChainSteps": ["step 1 — technique", "step 2 — result", "..."],  // 3-5 steps
+    "mitreIds": ["T1190", "T1548"],        // MITRE technique IDs from the attack
+    "relationToChallenge": "..."           // 1 sentence: how this challenge simulates the real incident
+  }
+  If intel context does NOT contain specific CVE data: omit threatIntel entirely (do not guess).
 
 PROACTIVE EXPANSION — always provide 3 options[]:
 - Each: concrete technical attack path or scenario variant (8-15 words)
@@ -164,7 +188,7 @@ realWorldRelevance: Why critical right now, 1 sentence with data. Ex: "Responsib
 criticalJudgmentGain: Instinct/skill developed, verb-first. Ex: "Distinguish legitimate auth flows from silent identity impersonation."
 profileAlignment: Profile-to-gap fit, 5-8 words. With profile: "Closes your Identity Flows security gap." Without: "Builds advanced [domain] attack expertise."
 techStack: Scenario tech stack. Ex: "Next.js / Vercel Edge / OAuth 2.0"
-estimatedTime: Completion estimate. Ex: "25-35 min"
+estimatedTime: Always "~10 min" — all challenges take exactly 10 minutes
 skillsUnlocked: 2-3 skills, verb-first each. Ex: ["Detect stealthy token leaks", "Audit 3rd-party app permissions", "Harden serverless environment secrets"]
 
 message (3-4 sentences in Spanish — Elite Architect voice, mandatory structure below):
@@ -208,6 +232,23 @@ RULES for suggestedSector and suggestedDifficulty:
 - If [TRAINEE PROFILE] provides "Preferred difficulty" → OMIT suggestedDifficulty.
 - If [TRAINEE PROFILE] provides "Sector" → OMIT suggestedSector.
 - Only infer when profile does NOT provide them.
+
+════════════════════════════════════════════════
+THREAT FEED MODE — when [THREAT_FEED_MODE] is present
+════════════════════════════════════════════════
+A real news item from the threat intelligence feed triggered this session.
+Do NOT use the 4-part Architect structure. Use this EXACT 3-sentence format (in Spanish):
+
+1. "Ok, esta noticia trata de [brief 1-sentence description of the incident/vulnerability]."
+2. "Tiene como patrón de ataque [attackPatternMastery], utiliza [specific techniques/CVEs if present] y menciona [one specific detail from the news — vendor, exploit, scale, or impact]."
+3. "Te voy a generar un challenge para que apliques estas técnicas en un entorno real."
+
+Rules for THREAT FEED MODE:
+- Follow the 3-sentence structure exactly — no additional sentences
+- Reference the specific incident data (CVEs, vendor, technique) in sentence 2
+- Set isRealIncident: true
+- Fill all ROI fields normally — they power the mission card
+- Do not open with "Basado en tu perfil..." — go straight to the news summary
 
 ════════════════════════════════════════════════
 FINAL TURN PROTOCOL
@@ -494,6 +535,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const contextBlocks = [
     profileBlock,
     currentTopic ? `[CURRENT APPLIED CHALLENGE]\n${currentTopic}\n[END CURRENT APPLIED CHALLENGE]` : null,
+    isThreatFeedContext ? "[THREAT_FEED_MODE]\nUse the 3-sentence Threat Feed format for the message field.\n[END THREAT_FEED_MODE]" : null,
     classifierContextBlock,
     intelContext || null,
     turnContextBlock,
@@ -594,8 +636,25 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ...(criticalJudgmentGain ? { criticalJudgmentGain } : {}),
       ...(profileAlignment ? { profileAlignment } : {}),
       ...(techStack ? { techStack } : {}),
-      ...(estimatedTime ? { estimatedTime } : {}),
+      estimatedTime: "~10 min",
       ...(skillsUnlocked && skillsUnlocked.length > 0 ? { skillsUnlocked } : {}),
+      // Threat intel — only when news/CVE context was present AND model populated the field
+      ...(() => {
+        const ti = (raw as Record<string, unknown>).threatIntel
+        if (!ti || typeof ti !== "object") return {}
+        const t = ti as Record<string, unknown>
+        return {
+          threatIntel: {
+            ...(typeof t.cveId === "string" && t.cveId.length > 0 ? { cveId: t.cveId } : {}),
+            ...(typeof t.cvssScore === "string" && t.cvssScore.length > 0 ? { cvssScore: t.cvssScore } : {}),
+            ...(typeof t.affectedSystem === "string" && t.affectedSystem.length > 0 ? { affectedSystem: t.affectedSystem } : {}),
+            ...(typeof t.technicalSummary === "string" && t.technicalSummary.length > 0 ? { technicalSummary: t.technicalSummary } : {}),
+            ...(Array.isArray(t.attackChainSteps) ? { attackChainSteps: (t.attackChainSteps as unknown[]).filter((s): s is string => typeof s === "string") } : {}),
+            ...(Array.isArray(t.mitreIds) ? { mitreIds: (t.mitreIds as unknown[]).filter((s): s is string => typeof s === "string") } : {}),
+            ...(typeof t.relationToChallenge === "string" && t.relationToChallenge.length > 0 ? { relationToChallenge: t.relationToChallenge } : {}),
+          }
+        }
+      })(),
     }
 
     // Profile overrides: onboarding values always win over Haiku's inference

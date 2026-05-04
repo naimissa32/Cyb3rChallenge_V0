@@ -39,6 +39,8 @@ interface NewsContext {
 
 interface ScenarioCreatorProps {
   initialPrompt?: string
+  /** true cuando el topic viene del onboarding — no mostrar como "Your idea" */
+  fromOnboarding?: boolean
   userProfile?: {
     role?: string | null
     defaultDifficulty?: string | null
@@ -64,6 +66,8 @@ const STEP_DELAYS = [400, 1200, 2400, 3800, 5600, 7800, 10200]
 
 interface PromptAssistantProps {
   initialPrompt?: string
+  /** true cuando el topic viene del onboarding — no mostrar como "Your idea" */
+  fromOnboarding?: boolean
   onApplyResult: (
     topic: string,
     role?: ScenarioGenerationInput["role"],
@@ -81,7 +85,7 @@ interface PromptAssistantProps {
 
 const MAX_TURNS = 3
 
-function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, userProfile }: PromptAssistantProps) {
+function PromptAssistant({ initialPrompt, fromOnboarding, onApplyResult, onTopicChange, form, userProfile }: PromptAssistantProps) {
   const [messages, setMessages] = useState<PromptMessage[]>([])
   const [loading, setLoading] = useState(false)
   const [chatInput, setChatInput] = useState("")
@@ -194,8 +198,8 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
         </span>
       </div>
 
-      {/* Initial prompt display */}
-      {initialPrompt && (
+      {/* Initial prompt display — oculto cuando el topic viene del onboarding */}
+      {initialPrompt && !fromOnboarding && (
         <div className="px-4 py-2.5 border-b border-white/[0.04]">
           <p className="font-mono text-[9px] text-zinc-600 tracking-widest uppercase mb-1">
             {initialPrompt.startsWith("[THREAT_FEED_CONTEXT]") ? "Selected news" : "Your idea"}
@@ -211,7 +215,10 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
       {/* Chat history */}
       {hasStarted && (
         <div className="px-4 py-3 flex flex-col gap-3 min-h-[50px]">
-          {messages.map((msg, i) => (
+          {messages.map((msg, i) => {
+            // Never render the internal [THREAT_FEED_CONTEXT] prompt — it's backend context, not user input
+            if (msg.role === "user" && msg.content.startsWith("[THREAT_FEED_CONTEXT]")) return null
+            return (
             <div
               key={i}
               className={cn(
@@ -268,7 +275,8 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
                 </div>
               )}
             </div>
-          ))}
+            )
+          })}
 
           {loading && (
             <div className="flex items-center gap-2.5">
@@ -314,6 +322,70 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
             <p className="font-mono text-sm font-bold text-white/95 leading-snug uppercase tracking-tight">
               {lastResult.refinedTopic}
             </p>
+
+            {/* Threat Intel — shown when the scenario is based on a real CVE/incident */}
+            {lastResult.threatIntel && !lastResult.refining && (
+              <div className="border border-red-500/15 rounded-sm bg-red-500/[0.03] px-3 py-2.5 space-y-2">
+                {/* CVE + CVSS badges */}
+                {(lastResult.threatIntel.cveId || lastResult.threatIntel.cvssScore) && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {lastResult.threatIntel.cveId && (
+                      <span className="font-mono text-[9px] font-bold tracking-widest uppercase px-1.5 py-0.5 border border-red-500/40 text-red-400 rounded-[2px]">
+                        {lastResult.threatIntel.cveId}
+                      </span>
+                    )}
+                    {lastResult.threatIntel.cvssScore && (
+                      <span className="font-mono text-[9px] font-bold tracking-widest uppercase px-1.5 py-0.5 border border-red-500/30 text-red-400/70 rounded-[2px]">
+                        CVSS {lastResult.threatIntel.cvssScore}
+                      </span>
+                    )}
+                    {lastResult.threatIntel.affectedSystem && (
+                      <span className="font-mono text-[9px] text-zinc-500">
+                        · {lastResult.threatIntel.affectedSystem}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Technical summary */}
+                {lastResult.threatIntel.technicalSummary && (
+                  <p className="font-mono text-[10px] text-zinc-400 leading-relaxed">
+                    {lastResult.threatIntel.technicalSummary}
+                  </p>
+                )}
+
+                {/* Attack chain steps */}
+                {lastResult.threatIntel.attackChainSteps && lastResult.threatIntel.attackChainSteps.length > 0 && (
+                  <div className="space-y-0.5">
+                    <p className="font-mono text-[8px] text-zinc-700 tracking-[2px] uppercase">CADENA</p>
+                    {lastResult.threatIntel.attackChainSteps.map((step, i) => (
+                      <p key={i} className="font-mono text-[10px] leading-snug">
+                        <span className="text-zinc-700">{i + 1}. </span>
+                        <span className="text-zinc-400">{step}</span>
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                {/* MITRE IDs */}
+                {lastResult.threatIntel.mitreIds && lastResult.threatIntel.mitreIds.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {lastResult.threatIntel.mitreIds.map((id) => (
+                      <span key={id} className="font-mono text-[9px] px-1.5 py-0.5 rounded-[2px] bg-green-500/10 text-green-400/70">
+                        {id}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Relation to challenge */}
+                {lastResult.threatIntel.relationToChallenge && (
+                  <p className="font-mono text-[9px] text-zinc-500 leading-snug border-t border-white/5 pt-1.5">
+                    {lastResult.threatIntel.relationToChallenge}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Attack pattern · strategic value · profile fit · judgment gain · what you'll learn */}
             {!lastResult.refining && (
@@ -515,7 +587,7 @@ function PromptAssistant({ initialPrompt, onApplyResult, onTopicChange, form, us
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorProps) {
+export function ScenarioCreator({ initialPrompt, fromOnboarding, userProfile }: ScenarioCreatorProps) {
   const router = useRouter()
   const setScenarioInStore = useSimulationStore((s) => s.setScenario)
   const [creatorState, setCreatorState] = useState<CreatorState>("idle")
@@ -710,6 +782,7 @@ export function ScenarioCreator({ initialPrompt, userProfile }: ScenarioCreatorP
           {/* Prompt Assistant — primary input */}
           <PromptAssistant
             initialPrompt={newsPrompt ?? initialPrompt}
+            fromOnboarding={fromOnboarding && !newsPrompt}
             onApplyResult={handleApplyResult}
             onTopicChange={handleTopicChange}
             form={form}

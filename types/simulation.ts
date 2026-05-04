@@ -120,6 +120,12 @@ export interface DebriefNarrative {
   attackerAchievedGoal: boolean
   /** One sentence: what would have changed if they did X before Y. */
   alternativePath: string
+  /** What the user should take away — MITRE techniques exercised + key operational insight. */
+  keyLearnings?: {
+    techniquesExercised: { id: string; name: string; observation: string }[]
+    /** The single most important operational insight from this challenge. */
+    conceptKey: string
+  }
 }
 
 /**
@@ -324,6 +330,34 @@ export type Effect =
   | { type: "advance-stage" }
   | { type: "game-over"; reason: string }
 
+// ─── Threat Intel & Prevention ───────────────────────────────────────────────
+
+/** One step in the real-world attack chain — maps to a MITRE technique. */
+export interface AttackChainStep {
+  step: number
+  /** What happened at this step (1 sentence, technical). */
+  description: string
+  techniqueId?: string    // "T1190"
+  techniqueName?: string  // "Exploit Public-Facing Application"
+}
+
+/**
+ * Prevention controls anchored to the challenge framework.
+ * Generated alongside the scenario so recommendations are always scenario-specific.
+ */
+export interface PreventionControls {
+  /** Specific patch commands or version targets. Max 3. */
+  immediatePatches: string[]
+  /** Hardening actions with CIS CSC reference where applicable. Max 5. */
+  hardeningSteps: string[]
+  /** Log paths + patterns to monitor or alert on. Max 4. */
+  detectionRules: string[]
+  /** Credential hygiene actions post-incident. Optional. */
+  credentialHygiene?: string[]
+  /** NIST 800-61 phase → concrete action for THIS scenario. */
+  frameworkPhaseMapping: Record<string, string>
+}
+
 // ─── Scenario ────────────────────────────────────────────────────────────────
 
 export interface Scenario {
@@ -360,6 +394,19 @@ export interface Scenario {
   mitreTechniqueName?: string
   mitreTacticId?: string
   mitreSubTechniqueId?: string
+  // ─── Educational context — generated from the source news/CVE ───────────────
+  /** CVE identifiers referenced in this scenario. e.g. ["CVE-2026-41940"] */
+  cveReferences?: string[]
+  /** CVSS score string. e.g. "9.8 CRITICAL" */
+  cvssScore?: string
+  /** 2-3 sentence technical explanation of how the exploit works. */
+  exploitMechanism?: string
+  /** Step-by-step attack chain with MITRE technique mapping. */
+  attackChain?: AttackChainStep[]
+  /** 2 sentences connecting this challenge to the real-world incident it is based on. */
+  realIncidentContext?: string
+  // ─── Prevention controls (shown in debrief, visible to all users) ────────────
+  preventionControls?: PreventionControls
 }
 
 export interface ScenarioGenerationInput {

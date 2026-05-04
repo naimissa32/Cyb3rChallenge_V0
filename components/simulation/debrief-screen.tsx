@@ -16,7 +16,7 @@ import { useSaveSession } from "@/hooks/use-save-session"
 import { useSubscription } from "@/hooks/use-subscription"
 import { shareCertificate } from "@/lib/simulation/certificate-renderer"
 import type { CertificateData } from "@/lib/simulation/certificate-renderer"
-import type { ActionId, ActionExecutionLog, DecisionQuality, SkillProfile, TrapArchetype, DebriefNarrative } from "@/types/simulation"
+import type { ActionId, ActionExecutionLog, DecisionQuality, SkillProfile, TrapArchetype, DebriefNarrative, PreventionControls } from "@/types/simulation"
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -205,9 +205,10 @@ function SkillCertificate({ level, levelColor, category, title, dominantSkill, s
 interface IncidentNarrativeCardProps {
   narrative: DebriefNarrative
   pivotWasTriggered: boolean
+  realIncidentContext?: string
 }
 
-function IncidentNarrativeCard({ narrative, pivotWasTriggered }: IncidentNarrativeCardProps): React.ReactElement {
+function IncidentNarrativeCard({ narrative, pivotWasTriggered, realIncidentContext }: IncidentNarrativeCardProps): React.ReactElement {
   const outcomeConfig = {
     success:  { label: "CONTENIDO", color: "text-green-400", bg: "bg-green-500/10", border: "border-green-500/20" },
     partial:  { label: "PARCIAL",   color: "text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20" },
@@ -237,6 +238,16 @@ function IncidentNarrativeCard({ narrative, pivotWasTriggered }: IncidentNarrati
           {narrative.headline}
         </p>
       </div>
+
+      {/* Real incident connection */}
+      {realIncidentContext && (
+        <div className="border border-green-500/15 rounded-sm bg-green-500/[0.03] px-4 py-3 flex flex-col gap-1.5">
+          <p className="font-mono text-[9px] text-green-500/50 tracking-[2px] uppercase">
+            Conexión con el incidente real
+          </p>
+          <p className="font-sans text-xs text-zinc-400 leading-relaxed">{realIncidentContext}</p>
+        </div>
+      )}
 
       {/* Consequences */}
       {narrative.propagatedConsequences.length > 0 && (
@@ -277,6 +288,112 @@ function IncidentNarrativeCard({ narrative, pivotWasTriggered }: IncidentNarrati
           <p className="font-sans text-xs text-zinc-500 leading-relaxed italic">
             {narrative.alternativePath}
           </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── Learnings Section ────────────────────────────────────────────────────────
+
+interface LearningsSectionProps {
+  keyLearnings: NonNullable<DebriefNarrative["keyLearnings"]>
+}
+
+function LearningsSection({ keyLearnings }: LearningsSectionProps): React.ReactElement {
+  return (
+    <div className="flex flex-col gap-4">
+      {keyLearnings.techniquesExercised.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="font-mono text-[9px] text-zinc-600 tracking-[2px] uppercase">
+            Técnicas practicadas
+          </p>
+          <div className="border border-white/5 rounded-sm overflow-hidden">
+            {keyLearnings.techniquesExercised.map((t, i) => (
+              <div
+                key={t.id}
+                className={cn(
+                  "flex items-start gap-3 px-4 py-3",
+                  i > 0 && "border-t border-white/5"
+                )}
+              >
+                <span className="font-mono text-[9px] px-1.5 py-0.5 rounded-[2px] bg-green-500/10 text-green-400/70 flex-shrink-0 mt-0.5">
+                  {t.id}
+                </span>
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="font-mono text-xs text-zinc-300">{t.name}</span>
+                  <span className="font-sans text-xs text-zinc-500 leading-snug">{t.observation}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {keyLearnings.conceptKey && (
+        <div className="border-l-2 border-green-500/30 pl-4 py-1">
+          <p className="font-mono text-[9px] text-zinc-600 tracking-[2px] uppercase mb-1.5">
+            Concepto clave
+          </p>
+          <p className="font-sans text-sm text-zinc-300 leading-relaxed">
+            {keyLearnings.conceptKey}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── Prevention Section ───────────────────────────────────────────────────────
+
+interface PreventionSectionProps {
+  controls: PreventionControls
+}
+
+function PreventionSection({ controls }: PreventionSectionProps): React.ReactElement {
+  const categories: { label: string; items: string[]; color: string; cisColor: string }[] = [
+    { label: "Patch inmediato", items: controls.immediatePatches, color: "text-red-400", cisColor: "border-red-500/20" },
+    { label: "Hardening", items: controls.hardeningSteps, color: "text-amber-400", cisColor: "border-amber-500/20" },
+    { label: "Detección", items: controls.detectionRules, color: "text-blue-400", cisColor: "border-blue-500/20" },
+    ...(controls.credentialHygiene && controls.credentialHygiene.length > 0
+      ? [{ label: "Credenciales", items: controls.credentialHygiene, color: "text-purple-400", cisColor: "border-purple-500/20" }]
+      : []),
+  ]
+
+  const phaseEntries = Object.entries(controls.frameworkPhaseMapping)
+
+  return (
+    <div className="flex flex-col gap-5">
+      {categories.map(({ label, items, color, cisColor }) =>
+        items.length > 0 ? (
+          <div key={label} className="flex flex-col gap-2">
+            <p className={cn("font-mono text-[9px] tracking-[2px] uppercase", color)}>{label}</p>
+            <div className={cn("border-l-2 pl-4 flex flex-col gap-1.5", cisColor)}>
+              {items.map((item, i) => (
+                <div key={i} className="flex items-start gap-2">
+                  <span className="font-mono text-[10px] text-zinc-600 mt-0.5 flex-shrink-0">→</span>
+                  <p className="font-sans text-xs text-zinc-400 leading-relaxed">{item}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null
+      )}
+
+      {phaseEntries.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="font-mono text-[9px] text-zinc-600 tracking-[2px] uppercase">NIST 800-61</p>
+          <div className="flex flex-wrap gap-2">
+            {phaseEntries.map(([phase, action]) => (
+              <div
+                key={phase}
+                className="border border-white/[0.06] rounded-[2px] bg-white/[0.02] px-3 py-2 flex flex-col gap-0.5 min-w-0"
+              >
+                <span className="font-mono text-[9px] text-zinc-600 uppercase tracking-widest">{phase}</span>
+                <span className="font-sans text-xs text-zinc-400 leading-snug">{action}</span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -461,7 +578,22 @@ export function DebriefScreen(): React.ReactElement {
             <IncidentNarrativeCard
               narrative={debriefData.narrative}
               pivotWasTriggered={debriefData.pivotWasTriggered}
+              realIncidentContext={scenario?.realIncidentContext}
             />
+          </DebriefSection>
+        )}
+
+        {/* 2b. Lo Que Aprendiste — visible para todos */}
+        {debriefData?.narrative?.keyLearnings && (
+          <DebriefSection title="Lo que aprendiste" id="learnings-heading">
+            <LearningsSection keyLearnings={debriefData.narrative.keyLearnings} />
+          </DebriefSection>
+        )}
+
+        {/* 2c. Controles de Prevención — visible para todos */}
+        {scenario?.preventionControls && (
+          <DebriefSection title="Controles de prevención" id="prevention-heading">
+            <PreventionSection controls={scenario.preventionControls} />
           </DebriefSection>
         )}
 

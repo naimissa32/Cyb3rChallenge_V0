@@ -2,19 +2,11 @@
 
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { Clock, Target, ChevronRight } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
 import { simLog, SIM_DEBUG } from "@/store/simulation-store"
-import type { Scenario, StageId } from "@/types/simulation"
-
-const STAGE_COLORS: Record<StageId, string> = {
-  alert: "text-red-400 border-red-500/30 bg-red-500/8",
-  investigation: "text-amber-400 border-amber-500/30 bg-amber-500/8",
-  discovery: "text-amber-400 border-amber-500/30 bg-amber-500/8",
-  containment: "text-green-400 border-green-500/30 bg-green-500/8",
-  debrief: "text-blue-400 border-blue-500/30 bg-blue-500/8",
-}
+import type { Scenario, StageId, AttackChainStep } from "@/types/simulation"
 
 const STAGE_DOT_COLORS: Record<StageId, string> = {
   alert: "bg-red-500",
@@ -25,9 +17,9 @@ const STAGE_DOT_COLORS: Record<StageId, string> = {
 }
 
 const DIFFICULTY_BADGE: Record<Scenario["difficulty"], string> = {
-  easy: "text-green-400 bg-green-500/10 border-green-500/20",
-  medium: "text-amber-400 bg-amber-500/10 border-amber-500/20",
-  hard: "text-red-400 bg-red-500/10 border-red-500/20",
+  easy: "text-green-400 border-green-500/30",
+  medium: "text-amber-400 border-amber-500/30",
+  hard: "text-red-400 border-red-500/30",
 }
 
 export function BriefScreen() {
@@ -71,206 +63,269 @@ export function BriefScreen() {
   const leadWords = titleWords.slice(0, -1).join(" ")
 
   return (
-    <div className="min-h-screen w-full bg-[#060608] flex flex-col">
-      {/* Header */}
-      <div className="relative overflow-hidden flex-shrink-0">
-        {/* Glow background */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse at 60% 50%, rgba(239,68,68,0.15) 0%, rgba(245,158,11,0.08) 30%, transparent 60%)",
-          }}
-        />
-        {/* Noise texture overlay */}
-        <div
-          className="absolute inset-0 opacity-[0.03]"
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`,
-          }}
-        />
+    <div className="min-h-screen w-full bg-[#0a0a0a] flex flex-col">
 
-        <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 py-12 md:py-16">
-          {/* Meta row */}
-          <div className="flex flex-wrap items-center gap-3 mb-6">
-            {/* HIGH badge */}
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold tracking-widest uppercase px-2.5 py-1 rounded-sm border border-red-500/30 bg-red-500/10 text-red-400">
+      {/* ── TOP STATUS BAR ─────────────────────────────── */}
+      <div className="border-b border-white/[0.05] bg-[#0c0c0c] flex-shrink-0">
+        <div className="max-w-3xl mx-auto px-6 h-9 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <span className="relative flex h-1.5 w-1.5 flex-shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-60" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
+            </span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-white/40">
+              Incoming Transmission
+            </span>
+            <span className="font-mono text-[10px] text-white/15 hidden sm:block">38-17.APG</span>
+            <span className="font-mono text-[10px] text-white/15 hidden sm:block">AES-256</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="font-mono text-[10px] text-white/15 hidden md:block tracking-widest">SIGNAL LOCK</span>
+            <span className="font-mono text-[10px] text-white/20">
+              {new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })} UTC
+            </span>
+            <span className="font-mono text-[10px] text-white/15 hidden sm:block">E3-0027-1</span>
+            <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold text-green-400 tracking-widest">
               <span className="relative flex h-1.5 w-1.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-red-500" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-60" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500" />
               </span>
-              HIGH
-            </span>
-
-            {/* Difficulty */}
-            <span
-              className={cn(
-                "inline-flex items-center font-mono text-xs font-semibold tracking-widest uppercase px-2.5 py-1 rounded-sm border",
-                DIFFICULTY_BADGE[scenario.difficulty]
-              )}
-            >
-              {scenario.difficulty}
-            </span>
-
-            {/* Category */}
-            <span className="inline-flex items-center font-mono text-xs tracking-wide px-2.5 py-1 rounded-sm border border-white/5 bg-white/[0.03] text-white/40">
-              {scenario.category}
-            </span>
-
-            {/* Time */}
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-white/40">
-              <Clock className="h-3 w-3" />
-              {scenario.estimatedMinutes} min
+              LIVE
             </span>
           </div>
-
-          {/* Title */}
-          <h1 className="font-mono text-3xl md:text-4xl lg:text-5xl font-bold leading-tight tracking-tight mb-3">
-            <span className="text-white/90">{leadWords} </span>
-            <span className="text-green-400">{lastWord}</span>
-          </h1>
-
-          {/* Subtitle */}
-          <p className="font-mono text-sm md:text-base text-white/40 tracking-wide">
-            — {scenario.subtitle}
-          </p>
         </div>
       </div>
 
-      {/* Divider */}
-      <div className="h-px bg-white/5 flex-shrink-0" />
+      {/* ── MAIN CONTENT ───────────────────────────────── */}
+      <div className="flex-1 max-w-3xl mx-auto w-full px-6 py-10 md:py-14">
 
-      {/* Body */}
-      <div className="flex-1 max-w-7xl mx-auto w-full px-6 lg:px-8 py-10 md:py-14">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Left: Mission Briefing */}
-          <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6 flex flex-col gap-8">
+        {/* Case file row */}
+        <div className="flex items-center justify-between mb-5">
+          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/25">
+            Case File{" "}
+            <span className="text-white/45">{scenario.id?.slice(0, 14).toUpperCase() ?? "CVE38-8417-A"}</span>
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/25">Classified</span>
+            <span className="font-mono text-[10px] text-white/10">·</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-amber-500/50">Operation AVSS</span>
+          </div>
+        </div>
 
-            {/* Narrative */}
-            <div>
-              {/* Section label — same treatment as "Live Threat Intelligence" */}
-              <div className="flex items-center gap-2 mb-5">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-60" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
-                </span>
-                <span className="font-mono text-xs uppercase tracking-[0.18em] text-white/50">
-                  Mission Briefing
-                </span>
+        {/* Tags */}
+        <div className="flex flex-wrap items-center gap-2 mb-8">
+          <span className="font-mono text-[10px] font-bold tracking-widest uppercase px-2 py-0.5 border border-red-500/30 text-red-400 rounded-[2px]">
+            #recon
+          </span>
+          <span className={cn(
+            "font-mono text-[10px] font-bold tracking-widest uppercase px-2 py-0.5 border rounded-[2px]",
+            DIFFICULTY_BADGE[scenario.difficulty]
+          )}>
+            {scenario.difficulty}
+          </span>
+          <span className="font-mono text-[10px] tracking-widest uppercase px-2 py-0.5 border border-white/10 text-white/30 rounded-[2px]">
+            #{scenario.category.replace(/[\s/]+/g, "").toLowerCase()}
+          </span>
+          <span className="font-mono text-[10px] text-white/25 tracking-wide">
+            +{scenario.estimatedMinutes}–{scenario.estimatedMinutes + 1} min
+          </span>
+        </div>
+
+        {/* Title */}
+        <h1 className="font-mono text-4xl md:text-5xl font-bold leading-[1.1] tracking-tight mb-4">
+          <span className="text-white">{leadWords} </span>
+          <span className="text-green-400">{lastWord}</span>
+        </h1>
+
+        {/* Threat label + subtitle */}
+        <p className="font-mono text-xs text-white/30 tracking-wide mb-10 leading-relaxed">
+          <span className="text-green-500/60">— THREAT.006</span>
+          <span className="mx-2 text-white/10">—</span>
+          {scenario.subtitle}
+        </p>
+
+        {/* ── SECTION 00: THREAT INTELLIGENCE (conditional) ─── */}
+        {scenario.attackChain && scenario.attackChain.length > 0 && (
+          <div className="mb-14">
+            <div className="flex items-center gap-3 mb-7">
+              <span className="font-mono text-[10px] font-bold text-green-500/60">00</span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-white/30">Threat Intelligence</span>
+              <div className="flex-1 h-px bg-white/[0.05]" />
+              <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-red-400/40">Intel Clasificado</span>
+            </div>
+
+            {/* CVE + CVSS badges */}
+            {(scenario.cveReferences && scenario.cveReferences.length > 0) && (
+              <div className="flex flex-wrap items-center gap-2 mb-5">
+                {scenario.cveReferences.map((cve) => (
+                  <span
+                    key={cve}
+                    className="font-mono text-[10px] font-bold tracking-widest uppercase px-2 py-0.5 border border-red-500/40 text-red-400 rounded-[2px]"
+                  >
+                    {cve}
+                  </span>
+                ))}
+                {scenario.cvssScore && (
+                  <span className={cn(
+                    "font-mono text-[10px] font-bold tracking-widest uppercase px-2 py-0.5 border rounded-[2px]",
+                    scenario.cvssScore.startsWith("9") || scenario.cvssScore.toUpperCase().includes("CRITICAL")
+                      ? "border-red-500/40 text-red-400"
+                      : "border-amber-500/40 text-amber-400"
+                  )}>
+                    CVSS {scenario.cvssScore}
+                  </span>
+                )}
               </div>
+            )}
 
-              {/* Narrative with left accent border */}
-              <div className="relative pl-4 border-l border-white/10">
-                <p className="font-sans text-sm text-white/75 leading-[1.8]">
-                  {scenario.narrative}
+            {/* Attack chain */}
+            <div className="mb-5">
+              <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-white/20 mb-3">
+                Anatomía del ataque
+              </p>
+              <div className="space-y-2">
+                {scenario.attackChain.map((step: AttackChainStep) => (
+                  <div key={step.step} className="flex items-start gap-3">
+                    <span className="font-mono text-[10px] text-white/20 flex-shrink-0 mt-0.5 w-4">
+                      {step.step}.
+                    </span>
+                    {step.techniqueId && (
+                      <span className="font-mono text-[9px] px-1.5 py-0.5 rounded-[2px] bg-green-500/10 text-green-400/70 flex-shrink-0 mt-0.5">
+                        {step.techniqueId}
+                      </span>
+                    )}
+                    <span className="font-mono text-xs text-white/55 leading-snug">
+                      {step.description}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Exploit mechanism */}
+            {scenario.exploitMechanism && (
+              <div className="mb-5 border border-white/[0.06] rounded-[2px] bg-white/[0.02] px-4 py-3">
+                <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-white/20 mb-1.5">
+                  Mecanismo técnico
+                </p>
+                <p className="font-sans text-xs text-white/50 leading-relaxed">
+                  {scenario.exploitMechanism}
                 </p>
               </div>
-            </div>
+            )}
 
-            {/* Mission Parameters */}
-            <div>
-              <div className="flex items-center gap-2 mb-4">
-                <Target className="h-3 w-3 text-green-500/60" />
-                <span className="font-mono text-xs uppercase tracking-[0.18em] text-white/50">
-                  Mission Parameters
-                </span>
+            {/* Real incident context */}
+            {scenario.realIncidentContext && (
+              <div className="border-l-2 border-green-500/20 pl-4 py-1">
+                <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-white/20 mb-1.5">
+                  Este challenge
+                </p>
+                <p className="font-sans text-xs text-white/45 leading-relaxed">
+                  {scenario.realIncidentContext}
+                </p>
               </div>
-              <ul className="space-y-3">
-                {scenario.objectives.map((obj, i) => (
-                  <li key={i} className="flex items-start gap-3 group">
-                    <span className="font-mono text-xs font-bold text-green-500/70 mt-0.5 flex-shrink-0 w-5">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <span className="font-sans text-xs text-white/60 leading-relaxed group-hover:text-white/80 transition-colors duration-200">
-                      {obj}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            )}
 
-            {/* CTA */}
-            <div className="mt-auto pt-4">
-              <button
-                onClick={handleBegin}
-                className={cn(
-                  "w-full font-mono text-sm font-bold tracking-widest uppercase",
-                  "bg-green-500 hover:bg-green-400",
-                  "text-black",
-                  "px-6 py-4 rounded-sm",
-                  "transition-all duration-200",
-                  "flex items-center justify-center gap-2",
-                  "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-green-500/50",
-                  "hover:shadow-[0_0_30px_rgba(34,197,94,0.25)]"
-                )}
-              >
-                Begin Incident
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+            {/* Divider before mission briefing */}
+            <div className="mt-10 h-px bg-white/[0.05]" />
+          </div>
+        )}
+
+        {/* ── SECTION 01: MISSION BRIEFING ─────────────── */}
+        <div className="mb-14">
+          <div className="flex items-center gap-3 mb-7">
+            <span className="font-mono text-[10px] font-bold text-green-500/60">01</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-white/30">Mission Briefing</span>
+            <div className="flex-1 h-px bg-white/[0.05]" />
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/15">Artifacts</span>
           </div>
 
-          {/* Right: Operation Stages */}
-          <div className="bg-[#0d0d0f] border border-white/5 rounded-sm p-6">
-            <div className="flex items-center gap-2 mb-5">
-              <span className="font-mono text-xs uppercase tracking-[0.18em] text-white/50">
-                Operation Stages
-              </span>
-              <span className="ml-auto font-mono text-[10px] text-amber-500/60 border border-amber-500/20 px-1.5 py-0.5 rounded-sm tracking-widest">
-                INCIDENT ACTIVE
-              </span>
-            </div>
+          <p className="font-sans text-sm text-white/65 leading-[1.95] mb-8">
+            {scenario.narrative}
+          </p>
 
-            <div className="space-y-3">
+          {/* Security lead callout */}
+          <div className="border-l-2 border-amber-500/35 pl-5 py-1">
+            <p className="font-mono text-xs text-white/50 leading-[1.7]">
+              El Security Lead espera que lideres la respuesta y tomes decisiones rápidas
+              bajo presión.
+            </p>
+          </div>
+        </div>
+
+        {/* ── SECTION 02: OPERATION TIMELINE ───────────── */}
+        <div className="mb-12">
+          <div className="flex items-center gap-3 mb-7">
+            <span className="font-mono text-[10px] font-bold text-green-500/60">02</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-white/30">Operation Timeline</span>
+            <div className="flex-1 h-px bg-white/[0.05]" />
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/15">
+              {scenario.stages.filter((s) => s.id !== "debrief").length} Stages
+            </span>
+          </div>
+
+          <div className="relative">
+            {/* Vertical connector line */}
+            <div className="absolute left-[52px] top-5 bottom-5 w-px bg-white/[0.07]" />
+
+            <div className="space-y-0">
               {scenario.stages
                 .filter((s) => s.id !== "debrief")
                 .map((stage, i) => (
-                  <div
-                    key={stage.id}
-                    className={cn(
-                      "flex items-start gap-3 px-3.5 py-3 rounded-sm border",
-                      STAGE_COLORS[stage.id]
-                    )}
-                  >
-                    <div className="flex items-center gap-2 flex-shrink-0 pt-0.5">
-                      <span className="font-mono text-xs text-white/20">
+                  <div key={stage.id} className="flex items-start gap-0 py-4">
+                    {/* Stage label column */}
+                    <div className="flex-shrink-0 w-[52px]">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/20 block leading-none mb-0.5">
+                        Stage
+                      </span>
+                      <span className="font-mono text-[9px] font-bold text-white/25 leading-none">
                         {String(i + 1).padStart(2, "0")}
                       </span>
-                      <span
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full flex-shrink-0",
-                          STAGE_DOT_COLORS[stage.id]
-                        )}
-                      />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <span className="font-mono text-xs font-semibold tracking-wide">
+
+                    {/* Dot (z-above the line) */}
+                    <div className="flex-shrink-0 flex items-center justify-center w-5 mt-1 relative z-10">
+                      <span className={cn("h-1.5 w-1.5 rounded-full", STAGE_DOT_COLORS[stage.id])} />
+                    </div>
+
+                    {/* Stage content */}
+                    <div className="flex-1 min-w-0 pl-3">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="font-mono text-sm font-semibold text-white/80 leading-snug">
                           {stage.label}
                         </span>
-                        <span className="font-mono text-xs text-white/25 flex-shrink-0">
-                          {Math.floor(stage.durationSeconds / 60)}:
+                        <span className="font-mono text-[10px] text-red-400/60 flex-shrink-0 tracking-wider">
+                          T+{String(Math.floor(stage.durationSeconds / 60)).padStart(2, "0")}:
                           {String(stage.durationSeconds % 60).padStart(2, "0")}
                         </span>
                       </div>
-                      <p className="font-sans text-xs text-white/40 leading-relaxed">
+                      <p className="font-mono text-[11px] text-white/25 mt-1 leading-snug">
                         {stage.objective}
                       </p>
                     </div>
                   </div>
                 ))}
             </div>
-
-            {/* Warning notice */}
-            <div className="mt-5 flex items-start gap-3 px-3.5 py-3.5 bg-amber-500/[0.06] border border-amber-500/25 rounded-sm">
-              <span className="font-mono text-xs font-bold text-amber-400 flex-shrink-0 mt-0.5">!</span>
-              <p className="font-sans text-xs text-white/55 leading-relaxed">
-                El atacante está activo. Cada acción incorrecta o tardía aumenta el threat level y
-                reduce tu score. <span className="text-amber-400/80 font-medium">Actúa con precisión.</span>
-              </p>
-            </div>
           </div>
         </div>
+
+        {/* ── CTA ──────────────────────────────────────── */}
+        <button
+          onClick={handleBegin}
+          className={cn(
+            "w-full font-mono text-sm font-bold tracking-widest uppercase",
+            "bg-green-500 hover:bg-green-400",
+            "text-black",
+            "px-6 py-4 rounded-[2px]",
+            "transition-all duration-200",
+            "flex items-center justify-center gap-2",
+            "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-green-500/50",
+            "hover:shadow-[0_0_40px_rgba(34,197,94,0.2)]"
+          )}
+        >
+          Begin Incident
+          <ChevronRight className="h-4 w-4" />
+        </button>
       </div>
     </div>
   )

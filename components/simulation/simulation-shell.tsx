@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef } from "react"
 
 import { TopBar } from "@/components/simulation/top-bar"
+import { ThreatFeed } from "@/components/simulation/threat-feed"
 import { IncidentChat } from "@/components/simulation/incident-chat"
 import { WorkspaceTabs } from "@/components/simulation/workspace-tabs"
 import { AttackGraph } from "@/components/simulation/attack-graph"
@@ -47,6 +48,9 @@ export function SimulationShell(): React.ReactElement {
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#060608]">
       {/* Fixed top bar */}
       <TopBar />
+
+      {/* Adversary ticker — appears once the first threat feed entry triggers */}
+      <ThreatFeed />
 
       {/* Main content area */}
       <div className="flex flex-1 min-h-0">

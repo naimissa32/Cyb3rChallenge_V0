@@ -7,9 +7,9 @@
 
 import { createHash } from "crypto"
 import type { CompleteResearchResult } from "@/types/research"
-import type { ScenarioGenerationInput, Scenario, SkillProfile, ScenarioRubric } from "@/types/simulation"
+import type { ScenarioGenerationInput, Scenario, SkillProfile, ScenarioRubric, AttackChainStep, PreventionControls } from "@/types/simulation"
 import type { NistMappingEntry } from "@/types/mitre-nist"
-import { buildScenarioPrompt } from "@/lib/simulation/scenario-prompt-builder"
+import { buildScenarioPrompt, buildEducationalEnrichmentPrompt } from "@/lib/simulation/scenario-prompt-builder"
 import { parseScenarioResponse, generateScenarioRetryPrompt } from "@/lib/simulation/scenario-parser"
 import { validateScenarioQuality } from "@/lib/simulation/scenario-quality-validator"
 import { generateScenarioRubric, type EvaluationFramework } from "@/lib/simulation/rubric-engine"
@@ -19,13 +19,15 @@ import { generateChallengeWithAnthropic, isAnthropicConfigured } from "@/lib/llm
 import { logger, LogCategory } from "@/lib/utils/logger"
 import { prisma } from "@/lib/db/client"
 
-// Easy → real output measured at ~5000-5500 tokens, 8000 gives headroom for challengeDesign
-const EASY_MAX_TOKENS = 8000
-// Medium → Sonnet directly (avoids Haiku-truncate → Sonnet-retry = 2+ min)
-// Real medium output measured at ~7900 tokens, 9000 gives headroom.
+// Educational fields (S0/S3b/keyLearnings) moved to parallel Haiku call — gameplay JSON is now smaller.
+// Easy → ~4500-5500 tokens for 12 sections (was 8000 with S0/S3b/keyLearnings)
+const EASY_MAX_TOKENS = 7500
+// Medium → ~7500-8500 tokens for 12 sections (was 11000 with 14 sections)
 const MEDIUM_MAX_TOKENS = 9000
-// Hard → Sonnet with extra room for complex multi-node scenarios
-const HARD_MAX_TOKENS = 12000
+// Hard → complex nodes/edges but still 12 sections
+const HARD_MAX_TOKENS = 10500
+// Educational enrichment on Haiku — cveReferences, attackChain, preventionControls, keyLearnings
+const EDUCATIONAL_MAX_TOKENS = 2500
 
 export interface ScenarioGenerationResult {
   success: boolean
@@ -65,6 +67,23 @@ export interface GenerateScenarioOptions {
    * Without this: pipeline behaves identically to previous behavior.
    */
   nistMapping?: NistMappingEntry
+}
+
+/**
+ * Educational enrichment fields generated in parallel with the main scenario call.
+ * All fields are optional — if Haiku fails, the scenario is still valid (degrades gracefully).
+ */
+interface EducationalEnrichment {
+  cveReferences?: string[]
+  cvssScore?: string
+  exploitMechanism?: string
+  attackChain?: AttackChainStep[]
+  realIncidentContext?: string
+  preventionControls?: PreventionControls
+  keyLearnings?: {
+    techniquesExercised: { id: string; name: string; observation: string }[]
+    conceptKey: string
+  }
 }
 
 /**
@@ -129,6 +148,10 @@ export async function generateScenario(
     }
 
     const prompt = buildScenarioPrompt(input, validated, { userProfiles, framework, seniority, nistMapping })
+
+    // Start educational enrichment in parallel — Haiku ~5-8s, GPT-4.1 ~80-100s
+    // By the time the main LLM returns, enrichment is already resolved. Zero added latency.
+    const educationalPromise = generateEducationalEnrichment(input, validated)
 
     logger.info(LogCategory.LLM, "build_scenario_prompt", "Scenario prompt built", {
       data: { promptLength: prompt.length },
@@ -237,6 +260,16 @@ export async function generateScenario(
       )
       scenario = await parseScenarioResponse(retryResponse)
     }
+
+    // Sanitize broken graph references BEFORE quality validation.
+    // The LLM occasionally generates node/edge IDs in nodes[] but references slightly
+    // different IDs in actionEffects (typos, case, truncation). These are cosmetic effects
+    // (graph animations) — removing them silently is far better than failing + retrying.
+    scenario = sanitizeGraphReferences(scenario)
+
+    // Merge educational enrichment — already resolved by now (parallel Haiku call)
+    const educationalFields = await educationalPromise
+    scenario = mergeEducationalEnrichment(scenario, educationalFields)
 
     // ── [GEN DEBUG] Parsed scenario structure ────────────────────────────────
     console.log("\n" + "═".repeat(72))
@@ -468,6 +501,163 @@ function deliveryDescription(mode: string): string {
     C: "Event pressure — attacker event fires just before decision point",
   }
   return map[mode] ?? mode
+}
+
+/**
+ * Removes actionEffects entries that reference nodeIds/edgeIds/artifactIds that don't exist.
+ *
+ * Context: The LLM generates node IDs ("aws-iam-role") and then independently
+ * references them in actionEffects — small discrepancies (typos, truncation) cause
+ * INVALID_NODE_REF / INVALID_EDGE_REF errors in the quality validator, which are fatal
+ * and trigger a full retry (doubling generation time).
+ *
+ * These effects are cosmetic only (graph animations). Stripping broken refs silently
+ * keeps the scenario structurally valid without any impact on gameplay logic.
+ */
+function sanitizeGraphReferences(scenario: Scenario): Scenario {
+  const nodeIds = new Set(scenario.nodes.map((n) => n.id))
+  const edgeIds = new Set(scenario.edges.map((e) => e.id))
+  const artifactIds = new Set(scenario.artifacts.map((a) => a.id))
+
+  let brokenCount = 0
+  const sanitizedEffects: typeof scenario.actionEffects = {}
+
+  for (const [actionId, effects] of Object.entries(scenario.actionEffects)) {
+    const cleaned = effects.filter((effect) => {
+      if (effect.type === "node-state" && !nodeIds.has(effect.nodeId)) {
+        brokenCount++
+        return false
+      }
+      if (effect.type === "edge-state" && !edgeIds.has(effect.edgeId)) {
+        brokenCount++
+        return false
+      }
+      if (effect.type === "unlock-artifact" && !artifactIds.has(effect.artifactId)) {
+        brokenCount++
+        return false
+      }
+      return true
+    })
+    sanitizedEffects[actionId as import("@/types/simulation").ActionId] = cleaned
+  }
+
+  if (brokenCount > 0) {
+    logger.warn(LogCategory.LLM, "sanitize_graph_references", `Removed ${brokenCount} broken graph references from actionEffects`, {
+      data: { brokenCount },
+    })
+  }
+
+  return { ...scenario, actionEffects: sanitizedEffects }
+}
+
+/**
+ * Generates educational enrichment fields using claude-haiku in parallel with the main LLM call.
+ * Never throws — returns an empty object on failure so the scenario is still valid.
+ * ~5-8s on Haiku vs ~80-100s for the main GPT-4.1 call → zero added latency.
+ */
+async function generateEducationalEnrichment(
+  input: ScenarioGenerationInput,
+  validated: NonNullable<import("@/types/research").CompleteResearchResult["validated"]>
+): Promise<EducationalEnrichment> {
+  if (!isAnthropicConfigured()) return {}
+
+  try {
+    const HAIKU_MODEL = "claude-haiku-4-5-20251001"
+    const enrichmentPrompt = buildEducationalEnrichmentPrompt(input, validated)
+
+    const raw = await generateChallengeWithAnthropic(
+      enrichmentPrompt,
+      `Output ONLY a single valid JSON object. No markdown, no explanation. The entire response must be parseable by JSON.parse().`,
+      EDUCATIONAL_MAX_TOKENS,
+      HAIKU_MODEL
+    )
+
+    // Extract JSON from response (may have leading/trailing whitespace)
+    const jsonStart = raw.indexOf("{")
+    const jsonEnd = raw.lastIndexOf("}")
+    if (jsonStart === -1 || jsonEnd === -1) return {}
+
+    const parsed = JSON.parse(raw.slice(jsonStart, jsonEnd + 1)) as Record<string, unknown>
+
+    const enrichment: EducationalEnrichment = {}
+
+    if (Array.isArray(parsed.cveReferences)) enrichment.cveReferences = parsed.cveReferences as string[]
+    if (typeof parsed.cvssScore === "string" && parsed.cvssScore) enrichment.cvssScore = parsed.cvssScore
+    if (typeof parsed.exploitMechanism === "string" && parsed.exploitMechanism) enrichment.exploitMechanism = parsed.exploitMechanism
+    if (Array.isArray(parsed.attackChain) && parsed.attackChain.length > 0) {
+      enrichment.attackChain = parsed.attackChain as AttackChainStep[]
+    }
+    if (typeof parsed.realIncidentContext === "string" && parsed.realIncidentContext) enrichment.realIncidentContext = parsed.realIncidentContext
+
+    if (parsed.preventionControls && typeof parsed.preventionControls === "object") {
+      const pc = parsed.preventionControls as Record<string, unknown>
+      enrichment.preventionControls = {
+        immediatePatches:      Array.isArray(pc.immediatePatches)      ? pc.immediatePatches as string[]      : [],
+        hardeningSteps:        Array.isArray(pc.hardeningSteps)        ? pc.hardeningSteps as string[]        : [],
+        detectionRules:        Array.isArray(pc.detectionRules)        ? pc.detectionRules as string[]        : [],
+        credentialHygiene:     Array.isArray(pc.credentialHygiene)     ? pc.credentialHygiene as string[]     : [],
+        frameworkPhaseMapping: (pc.frameworkPhaseMapping && typeof pc.frameworkPhaseMapping === "object")
+          ? pc.frameworkPhaseMapping as Record<string, string>
+          : {},
+      }
+    }
+
+    if (parsed.keyLearnings && typeof parsed.keyLearnings === "object") {
+      const kl = parsed.keyLearnings as Record<string, unknown>
+      if (Array.isArray(kl.techniquesExercised) && typeof kl.conceptKey === "string") {
+        enrichment.keyLearnings = {
+          techniquesExercised: kl.techniquesExercised as { id: string; name: string; observation: string }[],
+          conceptKey: kl.conceptKey,
+        }
+      }
+    }
+
+    logger.info(LogCategory.LLM, "generate_educational_enrichment", "Educational enrichment generated", {
+      data: {
+        hasCveRefs: (enrichment.cveReferences?.length ?? 0) > 0,
+        hasAttackChain: (enrichment.attackChain?.length ?? 0) > 0,
+        hasPreventionControls: !!enrichment.preventionControls,
+        hasKeyLearnings: !!enrichment.keyLearnings,
+      },
+    })
+
+    return enrichment
+  } catch (err) {
+    logger.warn(LogCategory.LLM, "generate_educational_enrichment", "Educational enrichment failed (non-critical)", {
+      error: err instanceof Error ? err : new Error(String(err)),
+    })
+    return {}
+  }
+}
+
+/**
+ * Merges educational enrichment fields into the parsed scenario.
+ * Only sets fields that don't already exist in the scenario (LLM may have included some).
+ */
+function mergeEducationalEnrichment(scenario: Scenario, enrichment: EducationalEnrichment): Scenario {
+  if (!enrichment || Object.keys(enrichment).length === 0) return scenario
+
+  const merged = { ...scenario }
+
+  if (!merged.cveReferences && enrichment.cveReferences?.length)    merged.cveReferences    = enrichment.cveReferences
+  if (!merged.cvssScore && enrichment.cvssScore)                     merged.cvssScore        = enrichment.cvssScore
+  if (!merged.exploitMechanism && enrichment.exploitMechanism)       merged.exploitMechanism = enrichment.exploitMechanism
+  if (!merged.attackChain && enrichment.attackChain?.length)         merged.attackChain      = enrichment.attackChain
+  if (!merged.realIncidentContext && enrichment.realIncidentContext)  merged.realIncidentContext = enrichment.realIncidentContext
+  if (!merged.preventionControls && enrichment.preventionControls)   merged.preventionControls  = enrichment.preventionControls
+
+  // keyLearnings lives inside challengeDesign.debriefNarrative
+  if (enrichment.keyLearnings && merged.challengeDesign?.debriefNarrative && !merged.challengeDesign.debriefNarrative.keyLearnings) {
+    merged.challengeDesign = {
+      ...merged.challengeDesign,
+      debriefNarrative: {
+        ...merged.challengeDesign.debriefNarrative,
+        keyLearnings: enrichment.keyLearnings,
+      },
+    }
+  }
+
+  return merged
 }
 
 function resolveProvider(preferred: "openai" | "anthropic" | "auto"): "openai" | "anthropic" | null {

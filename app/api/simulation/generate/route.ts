@@ -23,12 +23,12 @@ const ENDPOINT = "/api/simulation/generate"
 // Allow Vercel to run this function up to 5 minutes (Pro tier max).
 export const maxDuration = 300
 
-// Timeout per difficulty — Sonnet can take 90-120s for complex medium/hard
-// scenarios with 7+ nodes. These values include the research phase (~4s).
+// Timeout per difficulty — GPT-4.1 with 14-section prompt (incl. S0+S3b) takes longer.
+// Medium observed at ~104s pre-S0/S3b; new sections add ~30-60s. 240s gives safe margin.
 const GENERATION_TIMEOUT_MS: Record<string, number> = {
-  easy:   45_000,  // ~30s LLM + 4s research + buffer
-  medium: 150_000, // ~104s observed, 150s gives comfortable margin
-  hard:   220_000, // hard scenarios can exceed medium by 30-50%
+  easy:   60_000,  // ~25-35s GPT-4.1 on 12 sections (no S0/S3b/keyLearnings)
+  medium: 150_000, // ~80-100s GPT-4.1 + educational Haiku runs in parallel
+  hard:   200_000, // hard = more nodes/edges but still 12 sections; parallel enrichment
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

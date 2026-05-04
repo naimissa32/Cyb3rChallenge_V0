@@ -773,9 +773,7 @@ function buildSchemaSection(): string {
 Producí UN objeto JSON válido con exactamente estas 12 secciones.
 Usá los IDs reales de tus nodes/edges — NO placeholders como "node-id-here".
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 1 — IDENTIDAD
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S1 — IDENTIDAD
 "id":               string, kebab-case, ≤40 chars
 "title":            string, 5–60 chars
 "subtitle":         string, 5–80 chars (técnica + sistema, ej: "Privilege Escalation · AWS IAM")
@@ -785,9 +783,7 @@ SECCIÓN 1 — IDENTIDAD
 "scope":            string opcional (ej: "AWS us-east-1")
 "objectives":       array de 1–5 strings
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 1b — ETAPAS (stages[]) — CAMPO OBLIGATORIO top-level
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S1b — ETAPAS (stages[]) — CAMPO OBLIGATORIO top-level
 Array de etapas del challenge. OBLIGATORIO. Easy=4 etapas. Medium/Hard=5 etapas.
 Cada objeto DEBE tener exactamente estos 4 campos:
   "id":              EXACTAMENTE uno de: alert | investigation | discovery | containment | debrief
@@ -797,18 +793,14 @@ Cada objeto DEBE tener exactamente estos 4 campos:
 
 Ver SECCIÓN DIFFICULTY para los valores exactos de durationSeconds y qué ids incluir según dificultad.
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 2 — CONTEXTO FICTICIO (dentro de challengeDesign.fictionalContext)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S2 — CONTEXTO FICTICIO (dentro de challengeDesign.fictionalContext)
 "companyName":   empresa ficticia latinoamericana
 "companySector": industria + tamaño + ciudad (ej: "HealthTech SaaS, 800 empleados, Montevideo")
 "caseNumber":    formato EXACTO: INC-YYYY-NNNN (ej: "INC-2026-0847")
 "stakes":        evento específico que hace urgente el incidente (ej: "ANMAT audita mañana 09:00")
 "timeContext":   día y hora (ej: "03:47 UTC, martes")
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 3 — DISEÑO NARRATIVO (dentro de challengeDesign + campo top-level narrative)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S3 — DISEÑO NARRATIVO (dentro de challengeDesign + campo top-level narrative)
 "hiloConductor":   UNA frase: "[Actor] comprometió [entry] via [técnica], [movimiento], apuntando a [objetivo]"
 "narrativeFrame":  A | B | C | D | E | F
 "stageFlavors":    Record<StageId, "A"|"B"|"C"> — declarado en challengeDesign (1 letter per stage present)
@@ -816,9 +808,7 @@ SECCIÓN 3 — DISEÑO NARRATIVO (dentro de challengeDesign + campo top-level na
                    Debe coincidir con el perfil declarado en la sección ATTACKER PROFILE.
 "narrative":       campo top-level, 3–4 párrafos cortos, segunda persona, apertura con timestamp
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 4 — CHAT INICIAL (initialChat[])
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S4 — CHAT INICIAL (initialChat[])
 Cantidad por seniority: Junior=4-5 | SSR=3-4 | SR=2-3 | Expert=1-2
   role:      security-lead | iam-team | cloud-ops | threat-intel
   roleLabel: string opcional (ej: "Sarah Chen — Security Lead")
@@ -827,9 +817,7 @@ Cantidad por seniority: Junior=4-5 | SSR=3-4 | SR=2-3 | Expert=1-2
   highlight: array de términos técnicos a resaltar
 REGLA: No analizar ni concluir. No decir el comando exacto a ejecutar.
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 5 — GRAFO DE ATAQUE (nodes[] + edges[])
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S5 — GRAFO DE ATAQUE (nodes[] + edges[])
 nodes[]: 2–12 nodos. EXACTAMENTE 1 entry point con state "unknown". RESTO: state "hidden".
   { "id": kebab-case, "kind": NodeKind, "label": string, "sublabel"?: string, "state": NodeState, "icon": emoji }
 
@@ -844,9 +832,7 @@ EdgeState (4): hidden | discovered | active | blocked
 ⚠ CRÍTICO — NodeState ≠ EdgeState:
   "discovered"/"active"/"blocked" → SOLO edges. "suspicious"/"compromised"/"contained" → SOLO nodes.
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 6 — ACCIONES (actions[])
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S6 — ACCIONES (actions[])
 Easy (7):        assess-alert | collect-evidence | analyze-indicators | contain-primary | eradicate-root | document-findings | status
 Medium/Hard (11): + map-attack | assess-impact | contain-secondary | verify-recover
 
@@ -873,9 +859,7 @@ Cada acción:
 
 TerminalEntry: { "kind": command|output|warn|error|system|blank|highlight, "text": string ≤300 }
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 7 — EFECTOS POR ACCIÓN (actionEffects{})
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S7 — EFECTOS POR ACCIÓN (actionEffects{})
 Record<ActionId, Effect[]>. Una key por cada ActionId incluido en el challenge.
 Scoring: acción correcta ≥+100 | document-findings=+150 | trampa ≤-75 (negativo)
 
@@ -911,14 +895,6 @@ Cada acción de fase 1 desbloquea 1 acción de fase 2 (distinta para cada una):
     verify-recover     → unlock: document-findings
     document-findings  → OBLIGATORIO: { "type": "game-over", "reason": "success" }
 
-FLUJO DE OPCIONES RESULTANTE (medium/hard):
-  Inicio:                           3 opciones (assess-alert, collect-evidence, analyze-indicators)
-  Después de 1 ejecutada:           3+ opciones (2 restantes + 1 nueva de fase 2)
-  Después de 2 ejecutadas:          3+ opciones (1 restante + 2 nuevas de fase 2)
-  Después de fase 1 completa:       3 opciones (map-attack, assess-impact, contain-primary)
-  Después de fase 2 parcial:        2-3 opciones de fase 2 + contain-secondary
-  Después de eradicate-root:        2 opciones (verify-recover, document-findings)
-
 Efectos disponibles:
   { "type": "node-state",       "nodeId": existingNodeId,     "state": NodeState }
   { "type": "edge-state",       "edgeId": existingEdgeId,     "state": EdgeState }
@@ -935,9 +911,7 @@ Efectos disponibles:
 Límite: MAX 1 chat por acción. Easy: MAX 4 efectos totales. Medium/Hard: MAX 5 efectos totales.
 Prioridad: unlock-action (obligatorio según cadena) → score (obligatorio) → node-state → chat.
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 8 — ARTEFACTOS (artifacts[])
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S8 — ARTEFACTOS (artifacts[])
 EXACTAMENTE 2 artefactos.
   id:            kebab-case, debe coincidir con unlock-artifact effects
   kind:          cloudtrail | trust-policy | timeline | terminal-output
@@ -945,9 +919,7 @@ EXACTAMENTE 2 artefactos.
   content:       MAX 2 líneas de logs/políticas reales pero breves
   visibleOnStart: Junior → true en primeros 2. Otros → false
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 9 — EVENTOS DEL ATACANTE (attackerEvents[])
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S9 — EVENTOS DEL ATACANTE (attackerEvents[])
 EXACTAMENTE 2 eventos. Crean presión — NO revelan información nueva (knowledge fence).
   id:                  string
   triggerAfterSeconds: integer 30–600
@@ -957,9 +929,7 @@ EXACTAMENTE 2 eventos. Crean presión — NO revelan información nueva (knowled
 ⚠ Los mensajes de chat de attackerEvents NO pueden mencionar nodos/IPs/sistemas
   que no hayan aparecido en terminalOutput de una acción ya ejecutada.
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 10 — TRAMPAS (challengeDesign.trapMap{})
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S10 — TRAMPAS (challengeDesign.trapMap{})
 Record<ActionId, TrapDefinition>. Solo ActionIds que son trampas en ESTE escenario.
 Easy=1 | Medium=2-3 | Hard=3-4. Al menos 2 arquetipos distintos.
   archetype:     T1|T2|T3|T4|T5|T6
@@ -969,9 +939,7 @@ Easy=1 | Medium=2-3 | Hard=3-4. Al menos 2 arquetipos distintos.
   stageId:       EXACTAMENTE uno de: alert | investigation | discovery | containment | debrief
   socialTrigger: string REQUERIDO si deliveryMode=B (enviado ANTES de desbloquear la trampa)
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 10b — PIVOT MOMENT + DEBRIEF NARRATIVE (dentro de challengeDesign)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S10b — PIVOT MOMENT + DEBRIEF NARRATIVE (dentro de challengeDesign)
 pivotMoment (OBLIGATORIO en medium/hard, omitir en easy):
   Giro narrativo que rompe los supuestos iniciales. Debe sentirse como una revelación real, no un aviso.
   triggerAfterActions: integer — número de acciones ejecutadas que dispara el pivot (recomendado: 3–5)
@@ -1001,33 +969,24 @@ debriefNarrative (OBLIGATORIO en todos los niveles):
                           Ejemplo: ["ANMAT notificada con 6h de delay", "Proveedor X suspendido preventivamente"]
   attackerAchievedGoal:   boolean — ¿el atacante logró su objetivo a pesar de la respuesta?
   alternativePath:        string ≤200 chars — qué habría ocurrido si el jugador siguió la secuencia óptima
-                          Ejemplo: "Si map-attack precedía contain-primary, el vector lateral habría sido detectado 18 min antes."
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 11 — FEEDBACK EDUCATIVO (actionFeedback{})
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S11 — FEEDBACK EDUCATIVO (actionFeedback{})
 Record<ActionId, FeedbackEntry>. Una entry por acción (excepto status).
-  correctFeedback:   ≤15 palabras — por qué fue correcto y qué logró
-  prematureFeedback: ≤15 palabras — qué problema creó hacerlo antes de tiempo
+  correctFeedback:   ≤20 palabras — POR QUÉ fue correcto en ESTE escenario. Mencionar artefacto, nodo o dato concreto. NO genérico.
+  prematureFeedback: ≤20 palabras — QUÉ info faltaba y QUÉ consecuencia tuvo. Si trampa cognitiva, describir el sesgo sin usar T1-T6.
   skillTested:       ≤10 palabras — competencia evaluada (ej: "Metodología · IR Process")
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 12 — SECUENCIA ÓPTIMA (optimalSequence[])
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S12 — SECUENCIA ÓPTIMA (optimalSequence[])
 Array de ActionIds en orden óptimo. 5–10 items. Sin "status". Sin duplicados.
 Debe incluir "document-findings". Refleja la metodología IR correcta para ESTE ataque.
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 13 — THREAT FEED (threatFeed[])
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S13 — THREAT FEED (threatFeed[])
 EXACTAMENTE 5 entradas. Presión narrativa en tiempo real — NO revelan info nueva.
 Distribuir entre segundos 20 y 480. Evitar coincidir con attackerEvents ±15s.
   text:                  string ≤60 chars — actividad del atacante en tiempo presente, sin mencionar nodos no descubiertos aún
   triggerAfterSeconds:   integer 20–480
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECCIÓN 14 — EVIDENCIA CONSULTABLE (queryableEvidence[])
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## S14 — EVIDENCIA CONSULTABLE (queryableEvidence[])
 SOLO para medium/hard. Easy: OMITIR (no incluir el campo).
 0–3 items. Piezas de evidencia oculta que el jugador puede descubrir con comandos libres en la terminal.
 El jugador tiene que INFERIR que puede interrogar el sistema — no se le dice explícitamente.
@@ -1049,40 +1008,19 @@ REGLA: La evidencia consultable debe reforzar el hiloConductor — no es informa
 REGLA: triggerPatterns deben incluir siempre un término técnico específico del escenario (IP, nombre de servicio, tipo de artefacto).
 REGLA: requiresAction es OBLIGATORIO — la evidencia oculta no puede encontrarse antes de establecer contexto básico.
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PRE-OUTPUT SELF-CHECK — verificar antes de generar el JSON:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-□ S1:   category es exactamente uno de los 11 valores permitidos?
-□ S1b:  stages[] presente con Easy=4 / Medium/Hard=5 etapas?
-□ S1b:  cada stage tiene id, label, objective, durationSeconds?
-□ S1b:  stageIds son SOLO valores de: alert | investigation | discovery | containment | debrief?
-□ S3:   challengeDesign.attackerProfile es uno de los 5 perfiles válidos?
-□ S3:   challengeDesign.stageFlavors declarado con una letra por etapa presente?
-□ S5:   exactamente 1 nodo "unknown" (entry point)? Resto "hidden"?
-□ S5:   todos los edges con state "hidden"?
-□ S5:   source y target de cada edge existen en nodes[]?
-□ S6:   Easy=7 acciones? Medium/Hard=11?
-□ S6:   Easy: assess-alert + collect-evidence (exactamente 2) con state "available"?
-□ S6:   Medium/Hard: assess-alert + collect-evidence + analyze-indicators (exactamente 3) con state "available"?
-□ S6:   todas las acciones excepto "status" tienen campo tradeoff con benefit/cost/optimalWhen?
-□ S7:   document-findings tiene { "type": "game-over", "reason": "success" }?
-□ S7:   cada acción locked tiene al menos un unlock-action effect en otra acción?
-□ S7:   todos los nodeIds en node-state effects existen en nodes[]?
-□ S7:   todos los edgeIds en edge-state effects existen en edges[]?
-□ S7:   todos los artifactIds en unlock-artifact existen en artifacts[]?
-□ S8:   exactamente 2 artefactos? content MAX 2 líneas?
-□ S9:   exactamente 2 attackerEvents?
-□ S10:  trapMap keys son ActionIds que existen en actions[]?
-□ S10:  trampas con deliveryMode B tienen socialTrigger?
-□ S10b: debriefNarrative presente con outcome/headline/missedEvidence/propagatedConsequences/attackerAchievedGoal/alternativePath?
-□ S10b: pivotMoment presente en medium/hard? effect es uno de: new-vector | scope-expansion | false-lead | insider-reveal?
-□ S10b: pivotMoment.chatMessage NO revela nodos ocultos ni info no descubierta aún?
-□ S12:  optimalSequence sin "status", sin duplicados, con "document-findings"?
-□ MITRE: si se proporcionó anchor MITRE, incluir mitreTechniqueId y mitreTacticId en el JSON?
-□ S13:  threatFeed tiene exactamente 5 entradas? text ≤60 chars?
-□ S14:  queryableEvidence omitido en easy? 0–3 items en medium/hard?
-□ S14:  cada evidence item tiene triggerPatterns (≥2 keywords) + requiresAction + scoreBonus?
-□ NodeState ≠ EdgeState — "discovered"/"active"/"blocked" SOLO para edges.
+□ category es exactamente uno de los 11 valores?
+□ stages[]: Easy=4 / Medium/Hard=5, con id/label/objective/durationSeconds?
+□ stageIds SOLO: alert | investigation | discovery | containment | debrief?
+□ exactamente 1 nodo "unknown"? Todos los edges con state "hidden"? Source/target existen en nodes[]?
+□ Easy=7 acciones, Medium/Hard=11? Estados iniciales correctos?
+□ Todas las acciones excepto "status" tienen tradeoff (benefit/cost/optimalWhen)?
+□ document-findings tiene { "type": "game-over", "reason": "success" }?
+□ Cada acción locked tiene al menos un unlock-action en otra acción?
+□ Todos los nodeIds/edgeIds en effects existen en nodes[]/edges[]?
+□ trapMap keys son ActionIds válidos? Trampas B tienen socialTrigger?
+□ debriefNarrative presente con outcome/headline/missedEvidence/propagatedConsequences/alternativePath?
+□ optimalSequence: sin "status", sin duplicados, con "document-findings"?
 Si algún check falla, corregilo antes de generar el JSON.
 
 ## ⚠ LÍMITE DE TOKENS — OBLIGATORIO
@@ -1222,6 +1160,98 @@ No repetir la misma letra en más de 2 etapas consecutivas.
 | debrief | Regulatory — documentar para auditoría inminente | Executive brief — junta / board espera comunicación en 30 min | Post-mortem — foco en lessons learned y plan de hardening futuro |
 
 IMPORTANTE: el flavor NO cambia qué acciones están disponibles — solo el framing narrativo del objetivo y el chat.`
+}
+
+// ─── Educational Enrichment Prompt ───────────────────────────────────────────
+
+/**
+ * Builds a focused prompt for educational enrichment generation.
+ *
+ * Runs in PARALLEL with the main scenario generation call on claude-haiku (~5-8s).
+ * The main gameplay call (GPT-4.1) takes ~80-100s — by the time it returns,
+ * the educational enrichment is already done. Total cost: 0 extra latency.
+ *
+ * Output fields injected into the scenario post-generation:
+ *   cveReferences, cvssScore, exploitMechanism, attackChain, realIncidentContext,
+ *   preventionControls, keyLearnings
+ *
+ * These fields are semantically independent of nodeIds/actionIds — safe to
+ * generate in a separate call with no risk of cross-reference errors.
+ */
+export function buildEducationalEnrichmentPrompt(
+  input: ScenarioGenerationInput,
+  research: ValidatedInformation
+): string {
+  const lines: string[] = []
+
+  lines.push(`You are a cybersecurity educator. Generate educational context for an incident response challenge.`)
+  lines.push(``)
+  lines.push(`TOPIC: ${input.topic}`)
+  if (input.sector) lines.push(`SECTOR: ${input.sector}`)
+  lines.push(``)
+
+  // Inject research context
+  const vulns = research.vulnerabilities ?? []
+  const topCve = vulns[0]
+  if (topCve) {
+    lines.push(`PRIMARY CVE: ${topCve.cve} — CVSS ${topCve.cvssScore} ${topCve.severity}`)
+    lines.push(`DESCRIPTION: ${topCve.description.substring(0, 300)}`)
+    lines.push(`AFFECTED: ${topCve.affectedSystems.slice(0, 3).join(", ")}`)
+    lines.push(`ATTACK VECTORS: ${topCve.attackVectors.slice(0, 3).join(", ")}`)
+  }
+
+  const mitreTechniques = research.attackStructure?.mitreTechniques?.slice(0, 4) ?? []
+  if (mitreTechniques.length > 0) {
+    lines.push(`MITRE TECHNIQUES: ${mitreTechniques.join(", ")}`)
+  }
+
+  const attackMechanism = research.context?.attackMechanism
+  if (attackMechanism) {
+    lines.push(`ATTACK MECHANISM: ${attackMechanism.substring(0, 200)}`)
+  }
+
+  const patches = research.resolution?.patches?.slice(0, 2) ?? []
+  if (patches.length > 0) {
+    lines.push(`KNOWN PATCHES: ${patches.map(p => `${p.vendor} ${p.product} v${p.version}`).join("; ")}`)
+  }
+
+  lines.push(``)
+  lines.push(`OUTPUT: A single valid JSON object with EXACTLY these fields. No markdown, no explanation.`)
+  lines.push(``)
+  lines.push(`{`)
+  lines.push(`  "cveReferences": string[],`)
+  lines.push(`  "cvssScore": string,`)
+  lines.push(`  "exploitMechanism": string,`)
+  lines.push(`  "attackChain": [{ "step": number, "description": string, "techniqueId": string, "techniqueName": string }],`)
+  lines.push(`  "realIncidentContext": string,`)
+  lines.push(`  "preventionControls": {`)
+  lines.push(`    "immediatePatches": string[],`)
+  lines.push(`    "hardeningSteps": string[],`)
+  lines.push(`    "detectionRules": string[],`)
+  lines.push(`    "credentialHygiene": string[],`)
+  lines.push(`    "frameworkPhaseMapping": { "Detección": string, "Análisis": string, "Contención": string, "Erradicación": string, "Recuperación": string }`)
+  lines.push(`  },`)
+  lines.push(`  "keyLearnings": {`)
+  lines.push(`    "techniquesExercised": [{ "id": string, "name": string, "observation": string }],`)
+  lines.push(`    "conceptKey": string`)
+  lines.push(`  }`)
+  lines.push(`}`)
+  lines.push(``)
+  lines.push(`Rules:`)
+  lines.push(`- cveReferences: CVE IDs from the topic (empty array if none)`)
+  lines.push(`- cvssScore: "9.8 CRITICAL" format, or "" if no CVE`)
+  lines.push(`- exploitMechanism: 2-3 sentences — HOW the exploit works and WHY it succeeds technically`)
+  lines.push(`- attackChain: 3-6 ordered steps of the REAL attack (not the challenge). techniqueId/Name from MITRE ATT&CK.`)
+  lines.push(`- realIncidentContext: 2 sentences: [1] real incident/pattern [2] where the simulation begins in the attack chain`)
+  lines.push(`- preventionControls.immediatePatches: MAX 3 items, specific commands or version targets`)
+  lines.push(`- preventionControls.hardeningSteps: MAX 5 items, CIS CSC reference when applicable`)
+  lines.push(`- preventionControls.detectionRules: MAX 4 items, log path + pattern + tool`)
+  lines.push(`- preventionControls.credentialHygiene: MAX 3 items, only if credentials involved; empty array otherwise`)
+  lines.push(`- keyLearnings.techniquesExercised: 2-4 items; observation ≤15 words, second person, scenario-specific`)
+  lines.push(`- keyLearnings.conceptKey: ONE sentence, the most important operational insight, specific to this attack type`)
+  lines.push(`- Be specific to THIS attack, not generic. Empty strings/arrays for CVE fields if no CVE exists.`)
+
+  return lines.join("\n")
 }
 
 // ─── Fin del archivo ──────────────────────────────────────────────────────────

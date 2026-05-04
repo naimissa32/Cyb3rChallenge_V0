@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, useMemo } from "react"
+import { useEffect, useRef, useState, useMemo, useCallback } from "react"
 
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
@@ -194,6 +194,13 @@ function ExecutedChip({ action }: { action: GameAction }): React.ReactElement {
 function InlineActionCard({ action }: { action: GameAction }): React.ReactElement {
   const command       = action.command ?? action.id
   const isRecommended = action.state === "recommended"
+  const [tradeoffOpen, setTradeoffOpen] = useState(false)
+  const hasTradeoff = !!action.tradeoff
+
+  const toggleTradeoff = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation()
+    setTradeoffOpen((v) => !v)
+  }, [])
 
   return (
     <div
@@ -209,15 +216,50 @@ function InlineActionCard({ action }: { action: GameAction }): React.ReactElemen
           <span className={cn("mr-1.5", isRecommended ? "text-green-400" : "text-green-500/50")}>›</span>
           {command}
         </p>
-        {isRecommended && (
-          <span className="flex-shrink-0 font-mono text-[9px] tracking-widest text-green-400 bg-green-500/15 border border-green-500/30 px-1.5 py-0.5 rounded">
-            REC
-          </span>
-        )}
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {isRecommended && (
+            <span className="font-mono text-[9px] tracking-widest text-green-400 bg-green-500/15 border border-green-500/30 px-1.5 py-0.5 rounded">
+              REC
+            </span>
+          )}
+          {hasTradeoff && (
+            <button
+              type="button"
+              onClick={toggleTradeoff}
+              className={cn(
+                "font-mono text-[9px] tracking-widest px-1.5 py-0.5 rounded border transition-colors duration-150",
+                tradeoffOpen
+                  ? "text-amber-400 bg-amber-500/10 border-amber-500/30"
+                  : "text-zinc-600 bg-transparent border-white/5 hover:text-zinc-400 hover:border-white/10"
+              )}
+              title="Ver costo / beneficio de esta acción"
+            >
+              ±TRADEOFF
+            </button>
+          )}
+        </div>
       </div>
       <p className="font-sans text-[11px] text-zinc-400 leading-relaxed pl-4">
         {action.description}
       </p>
+
+      {/* Tradeoff panel — only when expanded */}
+      {tradeoffOpen && action.tradeoff && (
+        <div className="mt-2.5 ml-4 border-t border-white/5 pt-2.5 flex flex-col gap-1.5">
+          <div className="flex items-start gap-2">
+            <span className="font-mono text-[9px] text-green-500/70 w-14 flex-shrink-0 mt-px">GANA</span>
+            <p className="font-sans text-[11px] text-green-400/80 leading-relaxed">{action.tradeoff.benefit}</p>
+          </div>
+          <div className="flex items-start gap-2">
+            <span className="font-mono text-[9px] text-red-500/70 w-14 flex-shrink-0 mt-px">COSTO</span>
+            <p className="font-sans text-[11px] text-red-400/80 leading-relaxed">{action.tradeoff.cost}</p>
+          </div>
+          <div className="flex items-start gap-2">
+            <span className="font-mono text-[9px] text-zinc-600 w-14 flex-shrink-0 mt-px">CUANDO</span>
+            <p className="font-sans text-[11px] text-zinc-500 leading-relaxed italic">{action.tradeoff.optimalWhen}</p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -308,6 +350,7 @@ function MessageItem({ message, isFirst, isActive, onComplete }: MessageItemProp
 export function IncidentChat() {
   const chatMessages = useSimulationStore((s) => s.chatMessages)
   const actions      = useSimulationStore((s) => s.actions)
+  const hintAction   = useSimulationStore((s) => s.hintAction)
   const scrollRef    = useRef<HTMLDivElement>(null)
 
   // Queue: completedCount = how many messages have fully typed out.
@@ -335,11 +378,18 @@ export function IncidentChat() {
     prevLengthRef.current = chatMessages.length
   }, [chatMessages.length])
 
-  // Show cards when the queue is fully exhausted AND there's at least one lead message
-  const displayActions = useMemo(
-    () => actions.filter((a) => a.state !== "locked"),
-    [actions]
-  )
+  // Show cards when the queue is fully exhausted AND there's at least one lead message.
+  // "status" is excluded — it's a persistent utility button at the bottom, not a decision card.
+  // The lock/unlock system already handles sequencing — no need to also gate by stage.
+  // An action that was unlocked by an effect should always be visible, regardless of stage.
+  const displayActions = useMemo(() => {
+    return actions.filter((a) => {
+      if (a.id === "status")      return false  // status = utility button, not a card
+      if (a.state === "executed") return true   // always show completed (as chips)
+      if (a.state === "locked")   return false  // never show locked
+      return true                               // available / recommended — show all
+    })
+  }, [actions])
 
   useEffect(() => {
     const queueDone = completedCount >= chatMessages.length && chatMessages.length > 0
@@ -440,6 +490,22 @@ export function IncidentChat() {
             })()}
           </>
         )}
+      </div>
+
+      {/* Status utility — always accessible, outside the decision flow */}
+      <div className="border-t border-white/5 px-4 py-2 flex-shrink-0">
+        <button
+          onClick={() => hintAction("status")}
+          className="w-full flex items-center justify-center gap-2 py-1.5 rounded border border-white/[0.05] bg-transparent hover:bg-white/[0.03] hover:border-white/[0.10] transition-colors duration-200 group"
+          title="Ver estado actual del incidente"
+        >
+          <span className="font-mono text-[9px] text-zinc-700 group-hover:text-zinc-500 tracking-[2px] uppercase transition-colors">
+            status
+          </span>
+          <span className="font-mono text-[8px] text-zinc-800 group-hover:text-zinc-600 transition-colors">
+            → ver estado
+          </span>
+        </button>
       </div>
 
       <style>{`

@@ -109,6 +109,8 @@ function buildDebriefData(s: {
   terminalCommandLog: TerminalCommandLog[]
   artifactsViewedIds: string[]
   terminalHistory: TerminalEntry[]
+  pivotTriggered: boolean
+  pivotResponseActions: ActionId[]
 }): DebriefData {
   const log = s.actionLog
   const optimalSeq = s.scenario?.optimalSequence ?? DEFAULT_OPTIMAL_SEQUENCE
@@ -180,6 +182,9 @@ function buildDebriefData(s: {
     threatEscalations,
     terminalCommandCount: s.terminalCommandCount,
     terminalCommandLog: cmdLog,
+    narrative: s.scenario?.challengeDesign?.debriefNarrative ?? null,
+    pivotWasTriggered: s.pivotTriggered,
+    pivotResponseActions: s.pivotResponseActions,
   }
 }
 
@@ -213,6 +218,9 @@ const initialState = {
   hintCount: 0,
   criticalSinceSeconds: null as number | null,
   idleWarningFired: false,
+  pivotTriggered: false,
+  pivotResponseActions: [] as ActionId[],
+  discoveredEvidenceIds: [] as string[],
 }
 
 export const useSimulationStore = create<State>()(
@@ -280,6 +288,9 @@ export const useSimulationStore = create<State>()(
         state.hintCount = 0
         state.criticalSinceSeconds = null
         state.idleWarningFired = false
+        state.pivotTriggered = false
+        state.pivotResponseActions = []
+        state.discoveredEvidenceIds = []
         // Track when initially available actions were unlocked (t=0)
         state.actionUnlockedAt = {}
         for (const a of scenario.actions) {
@@ -498,13 +509,47 @@ export const useSimulationStore = create<State>()(
 
       // Pass action label as source so score entries show the action name
       get().applyEffects([...effects, ...penaltyEffects, ...speedBonusEffects, ...feedbackEffects], action.label)
+
+      // ── Pivot moment trigger ──────────────────────────────────────────────
+      // Fires once when the player has executed N actions and the scenario
+      // has a pivotMoment defined. Injects a narrative twist into the chat.
+      const postState = get()
+      const pivot = postState.scenario?.challengeDesign?.pivotMoment
+      const pivotExecCount = postState.actionLog.length
+      if (pivot && !postState.pivotTriggered && pivotExecCount >= pivot.triggerAfterActions) {
+        set((s) => {
+          s.pivotTriggered = true
+          const msg: ChatMessage = {
+            id: nextMsgId(),
+            role: pivot.chatMessage.role,
+            roleLabel: pivot.chatMessage.roleLabel,
+            text: pivot.chatMessage.text,
+            timestamp: nowTimestamp(),
+            highlight: pivot.chatMessage.highlight ?? [],
+          }
+          s.chatMessages.push(msg)
+        })
+        simLog("ACTION", { pivot: "fired", effect: pivot.effect, reveal: pivot.reveal })
+      }
+
+      // Track actions executed after pivot (for debrief analytics)
+      if (postState.pivotTriggered) {
+        set((s) => { s.pivotResponseActions.push(actionId) })
+      }
     },
 
     // ─── Execute terminal command ─────────────────────────────────────────────
 
     executeCommand: (input: string) => {
       const state = get()
-      const { actionId, output } = parseCommand(input, state.actions)
+      const executedIds = state.actionLog.map((e) => e.actionId)
+      const { actionId, output, evidenceId, evidenceBonus } = parseCommand(
+        input,
+        state.actions,
+        state.scenario?.queryableEvidence,
+        executedIds,
+        state.discoveredEvidenceIds,
+      )
 
       // Classify the terminal command for technicalDepth measurement
       let cmdType: TerminalCommandLog["type"] = "exploratory"
@@ -536,6 +581,25 @@ export const useSimulationStore = create<State>()(
         if (scenarioStatusEffects && scenarioStatusEffects.length > 0) {
           const nonChatEffects = scenarioStatusEffects.filter((e) => e.type !== "chat")
           if (nonChatEffects.length > 0) get().applyEffects(nonChatEffects)
+        }
+        return
+      }
+
+      // ── queryable evidence match ────────────────────────────────────────────
+      if (!actionId && evidenceId) {
+        set((s) => {
+          for (const line of output) s.terminalHistory.push(line)
+          // Track as discovered (first time only)
+          if (!s.discoveredEvidenceIds.includes(evidenceId)) {
+            s.discoveredEvidenceIds.push(evidenceId)
+          }
+        })
+        // Apply score bonus if this is the first discovery
+        if (evidenceBonus && evidenceBonus > 0) {
+          get().applyEffects(
+            [{ type: "score", delta: evidenceBonus }],
+            `evidencia: ${evidenceId}`
+          )
         }
         return
       }

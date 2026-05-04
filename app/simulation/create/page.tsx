@@ -13,9 +13,10 @@ export const metadata: Metadata = {
 export default async function CreateSimulationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ prompt?: string }>
+  searchParams: Promise<{ prompt?: string; topic?: string }>
 }) {
-  const { prompt } = await searchParams
+  const { prompt, topic } = await searchParams
+  const initialTopic = prompt ?? topic
 
   // Check auth
   const supabase = await createClient()
@@ -56,7 +57,7 @@ export default async function CreateSimulationPage({
 
     return (
       <UpgradeGate
-        topic={prompt}
+        topic={initialTopic}
         stack={profile?.stacks?.[0]?.stackId}
       />
     )
@@ -73,7 +74,11 @@ export default async function CreateSimulationPage({
 
   return (
     <div className="min-h-screen bg-background">
-      <ScenarioCreator initialPrompt={prompt} userProfile={userProfile} />
+      <ScenarioCreator
+        initialPrompt={initialTopic}
+        userProfile={userProfile}
+        fromOnboarding={!!topic}
+      />
     </div>
   )
 }
