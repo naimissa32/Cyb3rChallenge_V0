@@ -8,7 +8,9 @@ import { AttackerHUD } from "@/components/spike/attacker-hud"
 import { BriefSpike } from "@/components/spike/brief-spike"
 import { CardHand } from "@/components/spike/card-hand"
 import { DebriefSpike } from "@/components/spike/debrief-spike"
+import { DirectorBar } from "@/components/spike/director-bar"
 import { IncidentLog } from "@/components/spike/incident-log"
+import { ToastStack } from "@/components/spike/toast-stack"
 import { useSpikeStore } from "@/lib/spike/spike-store"
 
 export function SpikeShell(): React.ReactElement {
@@ -38,6 +40,7 @@ export function SpikeShell(): React.ReactElement {
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#060608]">
       <SpikeTopBar />
+      <DirectorBar />
       <AttackerHUD />
       <div className="flex flex-1 min-h-0">
         <aside className="w-[320px] flex-shrink-0 border-r border-white/5 min-h-0">
@@ -55,6 +58,7 @@ export function SpikeShell(): React.ReactElement {
           <CardHand />
         </main>
       </div>
+      <ToastStack />
     </div>
   )
 }

@@ -67,13 +67,18 @@ function Message({ msg }: { msg: SpikeChatMessage }): React.ReactElement {
     )
   }
 
+  // Mentor messages can include a CTA on a separate line — separate them visually.
+  const lines = msg.text.split("\n")
+  const ctaLine = lines.length > 1 && lines[lines.length - 1]?.trim().startsWith("▶") ? lines.pop() ?? null : null
+  const bodyText = lines.join("\n")
+
   return (
     <div
       className={cn(
         "rounded-md border px-3 py-2",
         style.border,
         "bg-[#0e0e12]",
-        isPressure && "ring-1 ring-red-500/40 bg-red-500/[0.04]"
+        isPressure && "ring-1 ring-red-500/40 bg-red-500/[0.04]",
       )}
     >
       <div className="flex items-center gap-2 mb-1">
@@ -81,14 +86,12 @@ function Message({ msg }: { msg: SpikeChatMessage }): React.ReactElement {
           className={cn(
             "w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold border",
             style.border,
-            style.tint
+            style.tint,
           )}
         >
           {style.badge}
         </span>
-        <span className={cn("font-mono text-[10px] font-semibold", style.tint)}>
-          {style.label}
-        </span>
+        <span className={cn("font-mono text-[10px] font-semibold", style.tint)}>{style.label}</span>
         {isPressure && (
           <span className="font-mono text-[9px] uppercase tracking-widest px-1.5 py-0.5 rounded-sm bg-red-500/15 text-red-300 border border-red-500/30">
             ⚠ pressure
@@ -98,7 +101,21 @@ function Message({ msg }: { msg: SpikeChatMessage }): React.ReactElement {
           {formatTime(msg.timestamp)}
         </span>
       </div>
-      <div className="font-mono text-[11.5px] text-white/85 leading-relaxed">{msg.text}</div>
+      <div className="font-mono text-[11.5px] text-white/85 leading-relaxed whitespace-pre-line">
+        {bodyText}
+      </div>
+      {ctaLine && (
+        <div
+          className={cn(
+            "mt-2 px-2 py-1.5 rounded-sm border font-mono text-[11px] leading-snug",
+            isPressure
+              ? "border-red-500/30 bg-red-500/[0.06] text-red-200"
+              : "border-amber-500/25 bg-amber-500/[0.05] text-amber-200",
+          )}
+        >
+          {ctaLine}
+        </div>
+      )}
     </div>
   )
 }

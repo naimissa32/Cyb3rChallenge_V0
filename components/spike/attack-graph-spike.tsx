@@ -48,6 +48,9 @@ export function AttackGraphSpike(): React.ReactElement {
   const attackerCurrentExecution = useSpikeStore((s) => s.attackerCurrentExecution)
   const playCard = useSpikeStore((s) => s.playCard)
   const selectCard = useSpikeStore((s) => s.selectCard)
+  const suggestion = useSpikeStore((s) => s.suggestion)
+  const suggestedTargetNodeId = suggestion.cardId === selectedCardId ? suggestion.targetNodeId : null
+  const suggestedTargetEdgeId = suggestion.cardId === selectedCardId ? suggestion.targetEdgeId : null
 
   const selectedCard = useMemo(
     () => (selectedCardId ? cards.find((c) => c.id === selectedCardId) ?? null : null),
@@ -141,12 +144,25 @@ export function AttackGraphSpike(): React.ReactElement {
                 ? "arrow-confirmed"
                 : "arrow"
 
+          const isSuggested = edge.id === suggestedTargetEdgeId && valid
+
           return (
             <g
               key={edge.id}
               onClick={() => handleEdgeClick(edge)}
               className={cn(valid && !blocked && "cursor-pointer")}
             >
+              {isSuggested && (
+                <line
+                  x1={start.x}
+                  y1={start.y}
+                  x2={end.x}
+                  y2={end.y}
+                  stroke="rgba(34,197,94,0.55)"
+                  strokeWidth={14}
+                  className="spike-edge-pulse"
+                />
+              )}
               <line
                 x1={start.x}
                 y1={start.y}
@@ -200,6 +216,7 @@ export function AttackGraphSpike(): React.ReactElement {
         {nodes.map((node) => {
           const valid = isValidNodeTarget(node)
           const isAttackerHere = node.id === attackerCurrentNodeId && node.type !== "attacker"
+          const isSuggested = node.id === suggestedTargetNodeId && valid
           return (
             <g
               key={node.id}
@@ -215,6 +232,7 @@ export function AttackGraphSpike(): React.ReactElement {
                     node.compromised && !node.contained && "border-red-500/50 bg-red-500/5",
                     node.contained && "border-green-500/50 bg-green-500/5",
                     valid && "ring-1 ring-green-500/60 shadow-[0_0_20px_rgba(34,197,94,0.2)] -translate-y-0.5",
+                    isSuggested && "spike-node-pulse",
                     isAttackerHere && "shadow-[0_0_24px_rgba(239,68,68,0.4)]"
                   )}
                 >
@@ -251,6 +269,19 @@ export function AttackGraphSpike(): React.ReactElement {
           )
         })}
       </svg>
+      <style>{`
+        @keyframes spikeNodePulseKf {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); transform: translateY(0); }
+          50%      { box-shadow: 0 0 26px 0 rgba(34,197,94,0.45); transform: translateY(-1px); }
+        }
+        .spike-node-pulse { animation: spikeNodePulseKf 2.4s ease-in-out infinite; }
+
+        @keyframes spikeEdgePulseKf {
+          0%, 100% { opacity: 0.25; }
+          50%      { opacity: 0.65; }
+        }
+        .spike-edge-pulse { animation: spikeEdgePulseKf 2s ease-in-out infinite; }
+      `}</style>
     </div>
   )
 }

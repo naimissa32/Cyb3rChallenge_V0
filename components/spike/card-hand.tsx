@@ -4,7 +4,7 @@ import { useState } from "react"
 
 import { cn } from "@/lib/utils"
 import { useSpikeStore } from "@/lib/spike/spike-store"
-import type { SpikeCard, SpikeCardFamily } from "@/types/spike"
+import type { SpikeCard, SpikeCardFamily, SpikeCardId } from "@/types/spike"
 
 const FAMILY_TINT: Record<SpikeCardFamily, { border: string; text: string; bg: string; label: string }> = {
   investigation: { border: "border-cyan-500/30", text: "text-cyan-300", bg: "bg-cyan-500/[0.04]", label: "INVESTIGATION" },
@@ -20,6 +20,7 @@ export function CardHand(): React.ReactElement {
   const elapsedSeconds = useSpikeStore((s) => s.elapsedSeconds)
   const cardUnlocks = useSpikeStore((s) => s.cardUnlocks)
   const playCard = useSpikeStore((s) => s.playCard)
+  const suggestedCardId = useSpikeStore((s) => s.suggestion.cardId)
 
   const [showUnlocks, setShowUnlocks] = useState<string | null>(null)
 
@@ -28,10 +29,14 @@ export function CardHand(): React.ReactElement {
       <div className="px-3 py-1.5 flex items-center gap-2 border-b border-white/5 bg-[#0a0a0c]">
         <span className="font-mono text-[10px] text-green-400 tracking-widest">▣ HAND</span>
         <span className="font-mono text-[10px] text-white/30">·</span>
-        <span className="font-mono text-[10px] text-white/40">
-          {selectedCardId
-            ? `Selected: ${selectedCardId} — clicá un nodo o edge válido del grafo`
-            : "Clicá una carta para seleccionarla, después su target en el grafo"}
+        <span className="font-mono text-[10px] text-white/55">
+          {selectedCardId ? (
+            <>
+              <span className="text-green-300">{selectedCardId}</span> seleccionada — apoyala sobre un target válido del grafo (los pulsantes en verde)
+            </>
+          ) : (
+            <>1. Clicá una carta · 2. Apoyala sobre un nodo o edge del grafo</>
+          )}
         </span>
       </div>
 
@@ -41,6 +46,7 @@ export function CardHand(): React.ReactElement {
             key={card.id}
             card={card}
             selected={card.id === selectedCardId}
+            suggested={card.id === suggestedCardId}
             elapsedSeconds={elapsedSeconds}
             unlockCount={cardUnlocks.filter((u) => u.cardId === card.id && !u.consumed).length}
             onSelect={() => {
@@ -89,12 +95,14 @@ export function CardHand(): React.ReactElement {
 function CardTile({
   card,
   selected,
+  suggested,
   elapsedSeconds,
   unlockCount,
   onSelect,
 }: {
   card: SpikeCard
   selected: boolean
+  suggested: boolean
   elapsedSeconds: number
   unlockCount: number
   onSelect: () => void
@@ -104,6 +112,7 @@ function CardTile({
   const cooldownLeft = onCooldown ? card.cooldownUntil - elapsedSeconds : 0
   const exhausted = card.charges === 0
   const disabled = exhausted || onCooldown
+  const showSuggestion = suggested && !selected && !disabled
 
   return (
     <button
@@ -114,10 +123,16 @@ function CardTile({
         tint.border,
         tint.bg,
         selected && "ring-1 ring-green-500/60 shadow-[0_0_20px_rgba(34,197,94,0.15)] -translate-y-0.5",
+        showSuggestion && "ring-1 ring-green-500/45 spike-card-pulse",
         !disabled && "hover:border-white/30 hover:-translate-y-0.5",
         disabled && "opacity-40 cursor-not-allowed",
       )}
     >
+      {showSuggestion && (
+        <span className="absolute -top-1.5 left-2 font-mono text-[8.5px] uppercase tracking-widest px-1.5 py-0.5 rounded-sm bg-green-500/15 text-green-300 border border-green-500/40 leading-none">
+          ▶ próximo paso
+        </span>
+      )}
       <div className="flex items-center justify-between mb-1.5">
         <span className={cn("font-mono text-[8.5px] tracking-widest", tint.text)}>
           {tint.label}
@@ -145,6 +160,13 @@ function CardTile({
           />
         </div>
       )}
+      <style>{`
+        @keyframes spikeCardPulse {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+          50%      { box-shadow: 0 0 22px 0 rgba(34,197,94,0.35); }
+        }
+        .spike-card-pulse { animation: spikeCardPulse 2.4s ease-in-out infinite; }
+      `}</style>
     </button>
   )
 }

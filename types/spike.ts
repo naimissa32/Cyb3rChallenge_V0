@@ -277,6 +277,43 @@ export interface SpikeScenario {
   optimalSequence: SpikeCardId[]   // for debrief comparison
 }
 
+// ─── Director Bar (phase + suggestion + toasts) ──────────────────────────────
+
+export type DirectorPhaseId = "detection" | "investigation" | "containment" | "closure"
+
+export interface DirectorPhase {
+  id: DirectorPhaseId
+  index: number
+  label: string
+  objective: string
+  tip: string
+}
+
+export interface DirectorSuggestion {
+  cardId: SpikeCardId | null
+  targetNodeId: string | null
+  targetEdgeId: string | null
+  reason: string
+}
+
+export type DirectorToastTone = "success" | "info" | "warning" | "danger"
+
+export interface DirectorToast {
+  id: string
+  tone: DirectorToastTone
+  title: string
+  detail?: string
+  expiresAt: number              // game-time seconds
+}
+
+export interface MentorInboxItem {
+  id: string
+  trigger: string
+  text: string
+  cta: string
+  timestamp: number              // game-time seconds
+}
+
 // ─── Runtime game state (Zustand) ────────────────────────────────────────────
 
 export interface SpikeGameState {
@@ -322,4 +359,12 @@ export interface SpikeGameState {
   selectedArtifactKey: string | null  // for the viewer
   artifactFilter: "all" | "signal" | "noise"
   artifactSearch: string
+
+  // Director Bar
+  phase: DirectorPhase
+  suggestion: DirectorSuggestion
+  toasts: DirectorToast[]
+  mentorInbox: MentorInboxItem[]
+  triggersFired: string[]            // dedupe — never spawn the same mentor twice
+  lastActionAt: number               // game-time seconds; for stall detection
 }
