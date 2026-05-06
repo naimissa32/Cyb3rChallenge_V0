@@ -83,8 +83,12 @@ export function derivePhase(state: SpikeGameState): PhaseSpec {
     return PHASE_CONTAINMENT
   }
 
-  // 2. Investigation: collected evidence or has unlocks pending
-  if (playedAny("collect-evidence") || state.cardUnlocks.length > 0) {
+  // 2. Investigation: any investigation card has been played, OR unlocks are pending.
+  // This includes analyze-alert (which is the natural first step into investigation).
+  if (
+    playedAny("analyze-alert", "collect-evidence", "analyze-indicators", "query-threat-intel") ||
+    state.cardUnlocks.length > 0
+  ) {
     return PHASE_INVESTIGATION
   }
 

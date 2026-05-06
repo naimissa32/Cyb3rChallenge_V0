@@ -224,6 +224,45 @@ export function AttackGraphSpike(): React.ReactElement {
               onClick={() => handleNodeClick(node)}
               className={cn(valid && "cursor-pointer")}
             >
+              {/* Suggested-target halo: SVG circle outside the foreignObject */}
+              {isSuggested && (
+                <>
+                  <rect
+                    x={-NODE_W / 2 - 8}
+                    y={-NODE_H / 2 - 8}
+                    width={NODE_W + 16}
+                    height={NODE_H + 16}
+                    rx={10}
+                    fill="none"
+                    stroke="rgba(34,197,94,0.85)"
+                    strokeWidth={2}
+                    className="spike-node-halo"
+                  />
+                  <text
+                    x={0}
+                    y={-NODE_H / 2 - 16}
+                    textAnchor="middle"
+                    className="font-mono fill-green-300 spike-node-tag"
+                    style={{ fontSize: "10px", fontWeight: 600 }}
+                  >
+                    ▶ APOYÁ ACÁ
+                  </text>
+                </>
+              )}
+              {/* Generic valid-target ring (when card selected, all valid nodes show this) */}
+              {valid && !isSuggested && (
+                <rect
+                  x={-NODE_W / 2 - 4}
+                  y={-NODE_H / 2 - 4}
+                  width={NODE_W + 8}
+                  height={NODE_H + 8}
+                  rx={8}
+                  fill="none"
+                  stroke="rgba(34,197,94,0.55)"
+                  strokeWidth={1.5}
+                  strokeDasharray="3 3"
+                />
+              )}
               <foreignObject width={NODE_W} height={NODE_H} x={-NODE_W / 2} y={-NODE_H / 2}>
                 <div
                   className={cn(
@@ -232,7 +271,6 @@ export function AttackGraphSpike(): React.ReactElement {
                     node.compromised && !node.contained && "border-red-500/50 bg-red-500/5",
                     node.contained && "border-green-500/50 bg-green-500/5",
                     valid && "ring-1 ring-green-500/60 shadow-[0_0_20px_rgba(34,197,94,0.2)] -translate-y-0.5",
-                    isSuggested && "spike-node-pulse",
                     isAttackerHere && "shadow-[0_0_24px_rgba(239,68,68,0.4)]"
                   )}
                 >
@@ -270,11 +308,17 @@ export function AttackGraphSpike(): React.ReactElement {
         })}
       </svg>
       <style>{`
-        @keyframes spikeNodePulseKf {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); transform: translateY(0); }
-          50%      { box-shadow: 0 0 26px 0 rgba(34,197,94,0.45); transform: translateY(-1px); }
+        @keyframes spikeNodeHaloKf {
+          0%, 100% { opacity: 0.55; stroke-width: 2; }
+          50%      { opacity: 1;    stroke-width: 3; }
         }
-        .spike-node-pulse { animation: spikeNodePulseKf 2.4s ease-in-out infinite; }
+        .spike-node-halo { animation: spikeNodeHaloKf 1.6s ease-in-out infinite; }
+
+        @keyframes spikeNodeTagKf {
+          0%, 100% { opacity: 0.6; }
+          50%      { opacity: 1; }
+        }
+        .spike-node-tag { animation: spikeNodeTagKf 1.6s ease-in-out infinite; }
 
         @keyframes spikeEdgePulseKf {
           0%, 100% { opacity: 0.25; }

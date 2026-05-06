@@ -32,7 +32,9 @@ export function CardHand(): React.ReactElement {
         <span className="font-mono text-[10px] text-white/55">
           {selectedCardId ? (
             <>
-              <span className="text-green-300">{selectedCardId}</span> seleccionada — apoyala sobre un target válido del grafo (los pulsantes en verde)
+              <span className="text-green-300">{selectedCardId}</span> seleccionada — clicá el nodo marcado{" "}
+              <span className="text-green-300 font-semibold">▶ APOYÁ ACÁ</span>
+              {" "}(o cualquier nodo con outline verde dasheado)
             </>
           ) : (
             <>1. Clicá una carta · 2. Apoyala sobre un nodo o edge del grafo</>
