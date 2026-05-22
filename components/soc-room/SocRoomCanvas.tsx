@@ -13,21 +13,26 @@ import { SOC_SPRITE_FILTER } from "@/components/soc-room/config/soc-layout"
 import type { OfficeState } from "@/components/soc-room/office/engine/officeState"
 interface SocRoomCanvasProps {
   officeStateRef: RefObject<OfficeState | null>
+  /** When true, officeStateRef.current is guaranteed non-null — starts the game loop */
+  isReady: boolean
   controls: {
     handleAgentClick: (agentId: number) => void
   }
   className?: string
 }
 
-export function SocRoomCanvas({ officeStateRef, controls, className }: SocRoomCanvasProps) {
+export function SocRoomCanvas({ officeStateRef, isReady, controls, className }: SocRoomCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [zoom, setZoom] = useState(2)
   const panX = useRef(0)
   const panY = useRef(0)
 
   // ─── Start game loop once canvas and officeState are ready ──────────────
+  // isReady flips to true after useSocRoom's useEffect sets officeStateRef.current,
+  // ensuring the game loop starts only after OfficeState is fully initialized.
 
   useEffect(() => {
+    if (!isReady) return
     const canvas = canvasRef.current
     const officeState = officeStateRef.current
     if (!canvas || !officeState) return
@@ -68,9 +73,8 @@ export function SocRoomCanvas({ officeStateRef, controls, className }: SocRoomCa
       stopLoop()
       window.removeEventListener("resize", handleResize)
     }
-    // officeStateRef.current changes are handled imperatively — no re-render needed
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [isReady])
 
   // ─── Click handler: detect agent at pixel position ───────────────────────
 

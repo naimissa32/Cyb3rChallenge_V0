@@ -110,10 +110,8 @@ export function SocShell() {
         <div className="relative flex-1">
           <SocRoomCanvas
             officeStateRef={socRoom.officeStateRef}
-            controls={{
-              ...socRoom,
-              handleAgentClick,
-            }}
+            isReady={socRoom.isReady}
+            controls={{ handleAgentClick }}
           />
 
           {/* Attacker event alert overlay */}

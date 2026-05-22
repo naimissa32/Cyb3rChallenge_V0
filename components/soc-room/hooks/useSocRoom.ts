@@ -1,11 +1,13 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { useSimulationStore } from "@/store/simulation-store"
 import type { ActionId, GameAction } from "@/types/simulation"
-import { SOC_AGENTS, ACTION_TO_AGENT, type SocAgentId } from "@/components/soc-room/config/soc-layout"
+import { SOC_AGENTS, ACTION_TO_AGENT, SOC_LAYOUT_PATH, type SocAgentId } from "@/components/soc-room/config/soc-layout"
 import { OfficeState } from "@/components/soc-room/office/engine/officeState"
 import { setProviderCapabilities } from "@/components/soc-room/office/toolUtils"
+import { deserializeLayout } from "@/components/soc-room/office/layout/layoutSerializer"
+import { loadAndRegisterCharacterSprites, loadAndRegisterFurnitureCatalog } from "@/components/soc-room/office/sprites/spriteLoader"
 
 // Tool names that trigger the "reading" animation vs "typing"
 // Register once so isReadingToolName() works correctly in the engine
@@ -18,6 +20,8 @@ const AGENT_BUSY_DURATION_MS = 4000
 export interface SocRoomControls {
   /** The OfficeState instance — passed to SocRoomCanvas to drive the game loop */
   officeStateRef: RefObject<OfficeState | null>
+  /** True once OfficeState has been initialized — canvas should not start until this is true */
+  isReady: boolean
   /** Available (non-locked, non-executed) actions grouped by SOC agent */
   agentActions: Record<SocAgentId, GameAction[]>
   /** Execute an IR action — wraps store.executeAction */
@@ -30,6 +34,7 @@ export interface SocRoomControls {
 
 export function useSocRoom(): SocRoomControls {
   const officeStateRef = useRef<OfficeState | null>(null)
+  const [isReady, setIsReady] = useState(false)
 
   // Store subscriptions — granular selectors to minimize re-renders
   const actions = useSimulationStore((s) => s.actions)
@@ -42,28 +47,56 @@ export function useSocRoom(): SocRoomControls {
   // ─── Initialize OfficeState once ─────────────────────────────────────────
 
   useEffect(() => {
-    // Register reading tools so the engine knows which animations to use
-    setProviderCapabilities({
-      readingTools: READING_TOOL_NAMES,
-      subagentToolNames: [],
-    })
+    let cancelled = false
 
-    const state = new OfficeState()
-    officeStateRef.current = state
+    async function init() {
+      // Register reading tools so the engine knows which animations to use
+      setProviderCapabilities({
+        readingTools: READING_TOOL_NAMES,
+        subagentToolNames: [],
+      })
 
-    // Add 4 SOC agents — they auto-assign to available seats in the layout
-    // Palette 0-5 are the character variants from pixel-agents assets
-    state.addAgent(SOC_AGENTS.tier1.id,     0, 0, undefined, true)
-    state.addAgent(SOC_AGENTS.forensics.id, 1, 0, undefined, true)
-    state.addAgent(SOC_AGENTS.teamlead.id,  2, 0, undefined, true)
-    state.addAgent(SOC_AGENTS.ops.id,       3, 0, undefined, true)
+      // Load sprites + furniture catalog + layout in parallel.
+      // Furniture catalog MUST be loaded before new OfficeState() so layoutToSeats()
+      // can find chairs via getCatalogEntry(). Character sprites can load concurrently.
+      const [, layoutResult] = await Promise.allSettled([
+        Promise.all([
+          loadAndRegisterCharacterSprites("/assets/soc-room/characters", 6),
+          loadAndRegisterFurnitureCatalog("/assets/soc-room/furniture"),
+        ]),
+        // Load the SOC room layout — provides desks, chairs, and furniture
+        fetch(SOC_LAYOUT_PATH)
+          .then((res) => (res.ok ? res.text() : null))
+          .then((json) => (json ? (deserializeLayout(json) ?? undefined) : undefined))
+          .catch(() => undefined),
+      ])
 
-    // All agents start active (seated at their workstations)
-    for (const agent of Object.values(SOC_AGENTS)) {
-      state.setAgentActive(agent.id, true)
+      const layout = layoutResult.status === "fulfilled" ? layoutResult.value : undefined
+
+      if (cancelled) return
+
+      const state = new OfficeState(layout)
+      officeStateRef.current = state
+
+      // Add 4 SOC agents — they auto-assign to available seats in the layout
+      // Palette 0-5 are the character variants from pixel-agents assets
+      state.addAgent(SOC_AGENTS.tier1.id,     0, 0, undefined, true)
+      state.addAgent(SOC_AGENTS.forensics.id, 1, 0, undefined, true)
+      state.addAgent(SOC_AGENTS.teamlead.id,  2, 0, undefined, true)
+      state.addAgent(SOC_AGENTS.ops.id,       3, 0, undefined, true)
+
+      // All agents start active (seated at their workstations)
+      for (const agent of Object.values(SOC_AGENTS)) {
+        state.setAgentActive(agent.id, true)
+      }
+
+      setIsReady(true)
     }
 
+    void init()
+
     return () => {
+      cancelled = true
       officeStateRef.current = null
     }
   }, [])
@@ -159,6 +192,7 @@ export function useSocRoom(): SocRoomControls {
 
   return {
     officeStateRef,
+    isReady,
     agentActions,
     handleExecuteAction,
     handleAgentClick,
