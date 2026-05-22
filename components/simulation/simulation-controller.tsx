@@ -3,7 +3,7 @@
 import { useEffect } from "react"
 import { useSimulationStore } from "@/store/simulation-store"
 import { BriefScreen } from "@/components/simulation/brief-screen"
-import { SimulationShell } from "@/components/simulation/simulation-shell"
+import { SocShell } from "@/components/simulation/soc-shell"
 import { DebriefScreen } from "@/components/simulation/debrief-screen"
 import type { Scenario } from "@/types/simulation"
 
@@ -35,7 +35,7 @@ export function SimulationController({ scenario }: SimulationControllerProps) {
   }
 
   if (screen === "playing") {
-    return <SimulationShell />
+    return <SocShell />
   }
 
   return <DebriefScreen />

@@ -4,7 +4,7 @@ import type React from "react"
 import { useEffect } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { useSimulationStore } from "@/store/simulation-store"
-import { SimulationShell } from "@/components/simulation/simulation-shell"
+import { SocShell } from "@/components/simulation/soc-shell"
 
 export default function PlayPage(): React.ReactElement | null {
   const scenario = useSimulationStore((s) => s.scenario)
@@ -39,5 +39,5 @@ export default function PlayPage(): React.ReactElement | null {
 
   if (scenario === null) return null
 
-  return <SimulationShell />
+  return <SocShell />
 }
