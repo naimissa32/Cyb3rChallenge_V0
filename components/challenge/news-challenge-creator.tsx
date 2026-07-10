@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useChallengeGeneration } from "@/hooks/use-challenge-generation"
 import { cn } from "@/lib/utils"
+import type { ApiResponse } from "@/types/api"
 import type { NewsContext } from "@/types/conversation"
 import type { NewsCategory, NewsFeedResponse, NewsItem, NewsSeverity } from "@/types/news"
 
@@ -81,8 +82,9 @@ export function NewsChallengeCreator({ initialTopic }: NewsChallengeCreatorProps
     try {
       const response = await fetch(`/api/news?category=${encodeURIComponent(selected)}`)
       if (!response.ok) throw new Error(`Failed to fetch news: ${response.statusText}`)
-      const data: NewsFeedResponse = await response.json()
-      setItems(data.items)
+      const json: ApiResponse<NewsFeedResponse> = await response.json()
+      if (!json.success) throw new Error(json.error.message)
+      setItems(json.data.items)
     } catch {
       toast.error("Could not load the threat feed", {
         description: "You can still type your own topic below.",
