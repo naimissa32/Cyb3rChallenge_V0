@@ -73,8 +73,31 @@ const transformChallengeDataToCreateInput = (challenge: ChallengeData): Partial<
   }
 }
 
+interface InspiredByInfo {
+  title: string
+  url: string
+  source: string
+}
+
+/** Narrow Challenge.metadata.inspiredBy into a displayable provenance object */
+function extractInspiredBy(metadata: Record<string, unknown> | null | undefined): InspiredByInfo | null {
+  if (!metadata || typeof metadata.inspiredBy !== 'object' || metadata.inspiredBy === null) {
+    return null
+  }
+  const inspiredBy = metadata.inspiredBy as Record<string, unknown>
+  if (
+    typeof inspiredBy.title === 'string' &&
+    typeof inspiredBy.url === 'string' &&
+    typeof inspiredBy.source === 'string'
+  ) {
+    return { title: inspiredBy.title, url: inspiredBy.url, source: inspiredBy.source }
+  }
+  return null
+}
+
 export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
   const [challenge, setChallenge] = useState<ChallengeData | null>(null)
+  const [inspiredBy, setInspiredBy] = useState<InspiredByInfo | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
@@ -108,6 +131,7 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
         const challengeData = transformChallengeToChallengeData(data.data)
         setChallenge(challengeData)
         setEditedChallenge(challengeData)
+        setInspiredBy(extractInspiredBy(data.data.metadata))
       } else {
         throw new Error(data.success === false ? data.error.message : 'Failed to fetch challenge')
       }
@@ -393,6 +417,20 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
             <p className="text-sm text-muted-foreground">
               {challenge.questions.length} question{challenge.questions.length !== 1 ? "s" : ""}
             </p>
+            {inspiredBy && (
+              <p className="text-xs text-muted-foreground font-mono mt-1">
+                Inspired by{" "}
+                <a
+                  href={inspiredBy.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-green-500 hover:text-green-400 transition-colors underline underline-offset-2"
+                >
+                  {inspiredBy.title}
+                </a>{" "}
+                · {inspiredBy.source}
+              </p>
+            )}
           </div>
           <div className="flex gap-2">
             {isEditing ? (
@@ -435,12 +473,6 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={handlePlayMultiplayer}
-                >
-                  <Users className="w-4 h-4 mr-2" />
-                  Multiplayer
-                </Button>
-                <Button
                   onClick={handlePlaySolo}
                   disabled={startingSolo}
                 >
@@ -455,6 +487,13 @@ export function ChallengeDetail({ challengeId }: ChallengeDetailProps) {
                       Play Solo
                     </>
                   )}
+                </Button>
+                <Button
+                  onClick={handlePlayMultiplayer}
+                  className="bg-green-500 text-black hover:bg-green-400"
+                >
+                  <Users className="w-4 h-4 mr-2" />
+                  Host Multiplayer Game
                 </Button>
               </>
             )}

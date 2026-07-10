@@ -9,8 +9,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createConversationSessionWithParams, updateConversationStage, startChallengeGeneration } from '@/lib/services/chat-orchestrator'
 import type { ChallengeGenerationRequest, ChallengeGenerationResponse } from '@/types/api'
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/types/api'
-import type { FocusArea, AudienceLevel } from '@/types/conversation'
+import type { FocusArea, AudienceLevel, NewsContext } from '@/types/conversation'
 import { checkRateLimit, DEFAULT_RATE_LIMITS } from '@/lib/middleware/rate-limit'
+import { getCurrentUser } from '@/lib/middleware/auth'
+import { newsContextSchema } from '@/lib/validations/challenge'
 import { validateTopic } from '@/lib/utils/input-sanitizer'
 import { logger, LogCategory } from '@/lib/utils/logger'
 
@@ -71,8 +73,28 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        // Get user ID from headers (if authenticated)
-        const userId = request.headers.get('x-user-id') || undefined
+        // Resolve the authenticated user from the Supabase session so the
+        // challenge is owned by its creator and shows up in their library.
+        // The x-user-id header is kept only as a fallback for legacy clients.
+        const { user: authUser } = await getCurrentUser()
+        const userId = authUser?.id || request.headers.get('x-user-id') || undefined
+
+        // Optional news provenance (create-from-news flow)
+        let newsContext: NewsContext | undefined
+        if (body.newsContext) {
+            const parsed = newsContextSchema.safeParse(body.newsContext)
+            if (!parsed.success) {
+                return NextResponse.json(
+                    createErrorResponse(
+                        ApiErrorCode.VALIDATION_ERROR,
+                        'Invalid news context',
+                        parsed.error.flatten()
+                    ),
+                    { status: 400 }
+                )
+            }
+            newsContext = parsed.data
+        }
 
         // Create conversation session with all parameters at once
         const session = await createConversationSessionWithParams(
@@ -83,6 +105,7 @@ export async function POST(request: NextRequest) {
                 questionCount: body.questionCount,
                 includeCommands: body.includeCommands,
                 warRoomMode: body.warRoomMode,
+                newsContext,
             },
             userId
         )

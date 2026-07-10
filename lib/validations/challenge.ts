@@ -24,7 +24,19 @@ export const challengeCreateSchema = z.object({
 
 export const challengeUpdateSchema = challengeCreateSchema.partial()
 
+// News provenance sent by the create-from-news flow; persisted in Challenge.metadata
+export const newsContextSchema = z.object({
+  title: z.string().min(1).max(300),
+  url: z.string().url().max(2000),
+  source: z.string().min(1).max(200),
+  category: z.string().min(1).max(50),
+  severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']),
+  cves: z.array(z.string().regex(/^CVE-\d{4}-\d{4,7}$/i)).max(10).default([]),
+  publishedAt: z.string().max(50),
+})
+
 export type ChallengeCreateInput = z.infer<typeof challengeCreateSchema>
 export type ChallengeUpdateInput = z.infer<typeof challengeUpdateSchema>
 export type QuestionInput = z.infer<typeof questionSchema>
 export type OptionInput = z.infer<typeof optionSchema>
+export type NewsContextInput = z.infer<typeof newsContextSchema>

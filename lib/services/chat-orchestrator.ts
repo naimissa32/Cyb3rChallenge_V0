@@ -835,6 +835,9 @@ export async function startChallengeGeneration(
                         researchSources: generationResult.researchSources
                             ? JSON.stringify(generationResult.researchSources)
                             : null,
+                        metadata: state.collected.newsContext
+                            ? JSON.stringify({ inspiredBy: state.collected.newsContext })
+                            : null,
                     },
                 })
 

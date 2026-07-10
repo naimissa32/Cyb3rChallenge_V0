@@ -27,6 +27,20 @@ export interface Message {
   metadata?: Record<string, unknown>
 }
 
+/**
+ * Provenance of a challenge generated from a news item.
+ * Persisted in Challenge.metadata as { inspiredBy: NewsContext }.
+ */
+export interface NewsContext {
+  title: string
+  url: string
+  source: string
+  category: string
+  severity: string
+  cves: string[]
+  publishedAt: string
+}
+
 export interface CollectedParams {
   topic?: string
   services?: string[]
@@ -35,6 +49,7 @@ export interface CollectedParams {
   questionCount?: number
   includeCommands?: boolean
   warRoomMode?: boolean
+  newsContext?: NewsContext
 }
 
 export interface ConversationState {

@@ -1,5 +1,6 @@
 // Import types
 import type { Challenge } from './challenge'
+import type { NewsContext } from './conversation'
 import type { CompleteResearchResult } from './research'
 
 // Standard API Response Types
@@ -38,6 +39,7 @@ export interface ChallengeGenerationRequest {
   questionCount?: number
   includeCommands?: boolean
   warRoomMode?: boolean
+  newsContext?: NewsContext
 }
 
 export interface ChallengeGenerationResponse {
