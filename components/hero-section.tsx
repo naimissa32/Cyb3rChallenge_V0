@@ -7,8 +7,6 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, Play } from "lucide-react"
 import { cn } from "@/lib/utils"
-import type { CatalogChallenge } from "@/types/catalog"
-import type { ApiResponse } from "@/types/api"
 
 // ─── Animated counter ────────────────────────────────────────────────────────
 
@@ -71,7 +69,6 @@ export function HeroSection(): React.ReactElement {
   const [displayedText1, setDisplayedText1] = useState("")
   const [displayedText2, setDisplayedText2] = useState("")
   const [isTypingDone, setIsTypingDone] = useState(false)
-  const [featured, setFeatured] = useState<CatalogChallenge | null>(null)
 
   // Challenge input state
   const [inputValue, setInputValue] = useState("")
@@ -133,7 +130,7 @@ export function HeroSection(): React.ReactElement {
 
   const handleLaunchChallenge = (): void => {
     if (inputValue.trim()) {
-      router.push(`/simulation/create?prompt=${encodeURIComponent(inputValue.trim())}`)
+      router.push(`/create-challenge?topic=${encodeURIComponent(inputValue.trim())}`)
     }
   }
 
@@ -141,22 +138,6 @@ export function HeroSection(): React.ReactElement {
     if (e.key === "Enter") handleLaunchChallenge()
   }
 
-  // Fetch a featured challenge for quick-start
-  useEffect(() => {
-    async function loadFeatured(): Promise<void> {
-      try {
-        const res = await fetch("/api/catalog?limit=1")
-        if (!res.ok) return
-        const json = (await res.json()) as ApiResponse<{ challenges: CatalogChallenge[] }>
-        if (json.success && json.data?.challenges?.[0]) {
-          setFeatured(json.data.challenges[0])
-        }
-      } catch {
-        // Silent fail — featured is optional
-      }
-    }
-    void loadFeatured()
-  }, [])
 
   return (
     <section className="relative overflow-hidden pt-16 pb-20 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-32">
@@ -294,47 +275,41 @@ export function HeroSection(): React.ReactElement {
             AI-powered incident response simulations built on real-world threats. No setup. No infrastructure.
           </p>
 
-          {/* Quick Start — Featured Challenge Card */}
-          {featured && (
-            <div className="mx-auto mb-10 max-w-lg">
-              <Link
-                href={`/simulation/${featured.slug}/brief`}
-                className={cn(
-                  "group flex items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-4",
-                  "transition-all duration-300 hover:border-green-500/40 hover:bg-green-500/5",
-                  "hover:shadow-[0_0_30px_rgba(34,197,94,0.08)]"
-                )}
-              >
-                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-md border border-green-500/20 bg-green-500/10 transition-colors group-hover:bg-green-500/20">
-                  <Play className="h-5 w-5 text-green-500 fill-green-500" />
-                </div>
+          {/* Quick Start — Threat Feed Card */}
+          <div className="mx-auto mb-10 max-w-lg">
+            <Link
+              href="/create-challenge"
+              className={cn(
+                "group flex items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-4",
+                "transition-all duration-300 hover:border-green-500/40 hover:bg-green-500/5",
+                "hover:shadow-[0_0_30px_rgba(34,197,94,0.08)]"
+              )}
+            >
+              <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-md border border-green-500/20 bg-green-500/10 transition-colors group-hover:bg-green-500/20">
+                <Play className="h-5 w-5 text-green-500 fill-green-500" />
+              </div>
 
-                <div className="flex-1 text-left min-w-0">
-                  <p className="font-mono text-[10px] tracking-[2px] uppercase text-green-500/60">
-                    Or start with a ready-made scenario
-                  </p>
-                  <p className="font-mono text-sm font-medium text-white truncate">
-                    {featured.title}
-                  </p>
-                  <div className="mt-0.5 flex items-center gap-2">
-                    <span className={cn(
-                      "font-mono text-[10px] uppercase",
-                      featured.difficulty === "easy" ? "text-green-400" :
-                      featured.difficulty === "medium" ? "text-amber-400" : "text-red-400"
-                    )}>
-                      {featured.difficulty}
-                    </span>
-                    <span className="text-white/20">·</span>
-                    <span className="font-mono text-[10px] text-white/30">
-                      {featured.category}
-                    </span>
-                  </div>
+              <div className="flex-1 text-left min-w-0">
+                <p className="font-mono text-[10px] tracking-[2px] uppercase text-green-500/60">
+                  Or generate from this week&apos;s threats
+                </p>
+                <p className="font-mono text-sm font-medium text-white truncate">
+                  Live threat feed → playable challenge
+                </p>
+                <div className="mt-0.5 flex items-center gap-2">
+                  <span className="font-mono text-[10px] uppercase text-green-400">
+                    Updated daily
+                  </span>
+                  <span className="text-white/20">·</span>
+                  <span className="font-mono text-[10px] text-white/30">
+                    Real CVEs · Real incidents
+                  </span>
                 </div>
+              </div>
 
-                <ArrowRight className="h-4 w-4 flex-shrink-0 text-white/20 transition-all group-hover:text-green-500 group-hover:translate-x-0.5" />
-              </Link>
-            </div>
-          )}
+              <ArrowRight className="h-4 w-4 flex-shrink-0 text-white/20 transition-all group-hover:text-green-500 group-hover:translate-x-0.5" />
+            </Link>
+          </div>
         </div>
       </div>
     </section>

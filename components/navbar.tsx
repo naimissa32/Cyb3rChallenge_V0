@@ -65,16 +65,14 @@ export function Navbar(): React.ReactElement {
           <nav className="hidden items-center gap-6 md:flex">
             {user ? (
               <>
-                <NavLink href="/simulation/dashboard">Dashboard</NavLink>
-                <NavLink href="/simulation/library">Library</NavLink>
-                <NavLink href="/simulation/create">Create</NavLink>
+                <NavLink href="/create-challenge">Create</NavLink>
+                <NavLink href="/challenges">Challenges</NavLink>
                 <span className="relative" onClick={markNewsSeen}>
                   <NavLink href="/news">Threat Feed</NavLink>
                   {hasNewNews && (
                     <span className="absolute -top-1 -right-2 h-2 w-2 rounded-full bg-green-500" />
                   )}
                 </span>
-                <NavLink href="/team">Team</NavLink>
               </>
             ) : (
               <>
@@ -122,25 +120,18 @@ export function Navbar(): React.ReactElement {
             {user ? (
               <>
                 <Link
-                  href="/simulation/dashboard"
-                  className="text-sm text-muted-foreground py-1"
-                  onClick={() => setIsOpen(false)}
-                >
-                  Dashboard
-                </Link>
-                <Link
-                  href="/simulation/library"
-                  className="text-sm text-muted-foreground py-1"
-                  onClick={() => setIsOpen(false)}
-                >
-                  Library
-                </Link>
-                <Link
-                  href="/simulation/create"
+                  href="/create-challenge"
                   className="text-sm text-muted-foreground py-1"
                   onClick={() => setIsOpen(false)}
                 >
                   Create
+                </Link>
+                <Link
+                  href="/challenges"
+                  className="text-sm text-muted-foreground py-1"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Challenges
                 </Link>
                 <Link
                   href="/news"
@@ -175,20 +166,11 @@ export function Navbar(): React.ReactElement {
               {loading ? (
                 <div className="h-8 w-8 animate-pulse rounded-full bg-muted" />
               ) : user ? (
-                <>
-                  <Link
-                    href="/simulation/profile"
-                    className="text-sm text-muted-foreground py-1"
-                    onClick={() => setIsOpen(false)}
-                  >
-                    Skill Profile
-                  </Link>
-                  <form action="/auth/signout" method="POST">
-                    <Button type="submit" variant="ghost" size="sm" className="w-full justify-start">
-                      Log out
-                    </Button>
-                  </form>
-                </>
+                <form action="/auth/signout" method="POST">
+                  <Button type="submit" variant="ghost" size="sm" className="w-full justify-start">
+                    Log out
+                  </Button>
+                </form>
               ) : (
                 <>
                   <Button variant="ghost" size="sm" asChild>

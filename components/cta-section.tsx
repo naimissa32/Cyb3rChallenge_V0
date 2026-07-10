@@ -45,7 +45,7 @@ export function CTASection(): React.ReactElement {
           </p>
           <div className="mt-8">
             <Link
-              href="/register"
+              href="/signup"
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-500 px-8 py-3.5 text-sm font-semibold text-black transition-all duration-200 hover:bg-green-400 hover:shadow-lg hover:shadow-green-500/20"
             >
               Start Free

@@ -120,7 +120,7 @@ export function NewsFeed() {
     }
 
     sessionStorage.setItem("news_challenge_context", JSON.stringify(context))
-    router.push("/simulation/create")
+    router.push("/create-challenge")
   }
 
   function formatFetchedAt(iso: string): string {

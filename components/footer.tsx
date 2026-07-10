@@ -2,9 +2,9 @@ import Link from "next/link"
 
 const footerLinks = {
   Product: [
-    { label: "Challenges", href: "/simulation/library" },
+    { label: "Challenges", href: "/challenges" },
     { label: "Pricing", href: "#pricing" },
-    { label: "News", href: "/simulation/news" },
+    { label: "News", href: "/news" },
   ],
   Legal: [
     { label: "Terms", href: "#" },

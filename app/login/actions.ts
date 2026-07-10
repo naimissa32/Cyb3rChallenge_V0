@@ -61,5 +61,5 @@ export async function login(formData: FormData) {
     }
   }
 
-  redirect('/simulation/dashboard')
+  redirect('/create-challenge')
 }

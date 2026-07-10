@@ -38,7 +38,7 @@ export default function OnboardingPage() {
     const success = await save()
     if (success) {
       toast.success("Perfil guardado")
-      router.push("/simulation/dashboard")
+      router.push("/create-challenge")
     } else {
       toast.error("Error al guardar el perfil")
     }

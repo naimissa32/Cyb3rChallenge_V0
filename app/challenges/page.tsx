@@ -1,5 +1,6 @@
 import { Metadata } from "next"
 import { ChallengesLibrary } from "@/components/challenge/challenges-library"
+import { Navbar } from "@/components/navbar"
 
 export const metadata: Metadata = {
   title: "My Challenges - Cyb3rChallenge",
@@ -8,7 +9,8 @@ export const metadata: Metadata = {
 
 export default function ChallengesPage() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pt-16">
+      <Navbar />
       <ChallengesLibrary />
     </div>
   )
