@@ -681,7 +681,7 @@ export async function startChallengeGeneration(
 
     try {
         // Step 1: Research (20%)
-        const researchMessage = 'Investigando vulnerabilidades recientes...'
+        const researchMessage = 'Researching recent vulnerabilities...'
         logger.info(LogCategory.GENERATION, 'research_step', 'Starting research phase', {
             sessionId,
             data: { progress: 20 },
@@ -741,7 +741,7 @@ export async function startChallengeGeneration(
         }
 
         // Step 2: Generate challenge (60%)
-        const generationMessage = 'Generando challenge con IA...'
+        const generationMessage = 'Generating challenge with AI...'
         logger.info(LogCategory.GENERATION, 'llm_generation_step', 'Starting LLM generation phase', {
             sessionId,
             data: { progress: 60 },
@@ -801,7 +801,7 @@ export async function startChallengeGeneration(
         }
 
         // Step 3: Save challenge to database (90%)
-        const saveMessage = 'Guardando challenge...'
+        const saveMessage = 'Saving challenge...'
         logger.info(LogCategory.GENERATION, 'save_step', 'Starting database save phase', {
             sessionId,
             data: {
@@ -942,7 +942,7 @@ export async function startChallengeGeneration(
         await updateConversationStage(sessionId, 'completed', updatedCollected)
 
         // Step 4: Complete (100%)
-        const completeMessage = 'Challenge generado exitosamente!'
+        const completeMessage = 'Challenge generated successfully — complete!'
         const totalDuration = Date.now() - generationStartTime
 
         logger.info(LogCategory.GENERATION, 'save_step', 'Challenge saved successfully', {

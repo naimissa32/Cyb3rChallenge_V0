@@ -18,7 +18,7 @@ import Link from 'next/link'
 import { requestPasswordReset } from '@/app/forgot-password/actions'
 
 const forgotPasswordSchema = z.object({
-  email: z.string().min(1, 'El email es requerido').email('Ingresá un email válido'),
+  email: z.string().min(1, 'Email is required').email('Enter a valid email'),
 })
 
 type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>
@@ -102,21 +102,21 @@ export function ForgotPasswordForm() {
             )}
           />
           <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? 'Enviando...' : 'Enviar link de recuperación'}
+            {isLoading ? 'Sending...' : 'Send recovery link'}
           </Button>
         </form>
       </Form>
       <div className="text-center text-sm text-muted-foreground space-y-2">
         <div>
-          ¿Recordaste tu contraseña?{' '}
+          Remembered your password?{' '}
           <Link href="/login" className="text-primary hover:underline">
-            Iniciá sesión
+            Sign in
           </Link>
         </div>
         <div>
-          ¿No tenés cuenta?{' '}
+          Don&apos;t have an account?{' '}
           <Link href="/signup" className="text-primary hover:underline">
-            Registrate
+            Sign up
           </Link>
         </div>
       </div>

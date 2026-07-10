@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button"
 import { Link2Off, Trophy } from "lucide-react"
 
 export const metadata: Metadata = {
-  title: "Enlace no válido - Cyb3rChallenge",
-  description: "Este desafío ha finalizado",
+  title: "Link no longer valid - Cyb3rChallenge",
+  description: "This challenge has ended",
 }
 
 interface GameEndedPageProps {
@@ -25,25 +25,25 @@ export default async function GameEndedPage({ searchParams }: GameEndedPageProps
             <Link2Off className="h-7 w-7 text-muted-foreground" />
           </div>
           <CardTitle className="text-xl">
-            {hostLeft ? 'El host abandonó la partida' : 'Este enlace ya no es válido'}
+            {hostLeft ? 'The host left the game' : 'This link is no longer valid'}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-center">
           <p className="text-muted-foreground text-sm">
             {hostLeft
-              ? 'El anfitrión cerró la sesión o perdió la conexión. Todas las sesiones de este desafío han finalizado.'
-              : 'El desafío ha finalizado. Si el host compartió este enlace, ya no podés unirte ni volver a jugar desde aquí.'}
+              ? 'The host closed the session or lost connection. All sessions for this challenge have ended.'
+              : 'This challenge has ended. If the host shared this link, you can no longer join or replay from here.'}
           </p>
           {sessionId ? (
             <Button asChild variant="secondary" className="w-full">
               <Link href={`/results/${sessionId}`}>
                 <Trophy className="mr-2 h-4 w-4" />
-                Ver resultados del juego
+                View game results
               </Link>
             </Button>
           ) : null}
           <Button asChild variant="ghost" className="w-full">
-            <Link href="/challenges">Volver a Challenges</Link>
+            <Link href="/challenges">Back to Challenges</Link>
           </Button>
         </CardContent>
       </Card>

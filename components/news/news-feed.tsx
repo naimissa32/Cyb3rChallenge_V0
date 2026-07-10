@@ -76,7 +76,7 @@ export function NewsFeed() {
         await res.json()
 
       if (!json.success || !json.data) {
-        throw new Error(json.error?.message ?? "Respuesta inválida del servidor")
+        throw new Error(json.error?.message ?? "Invalid server response")
       }
 
       setItems(
@@ -125,7 +125,7 @@ export function NewsFeed() {
 
   function formatFetchedAt(iso: string): string {
     try {
-      return new Date(iso).toLocaleTimeString("es-AR", {
+      return new Date(iso).toLocaleTimeString("en-US", {
         hour: "2-digit",
         minute: "2-digit",
         timeZoneName: "short",
@@ -150,12 +150,12 @@ export function NewsFeed() {
           <span className="text-green-500">Feed</span>
         </h1>
         <p className="font-sans text-sm text-muted-foreground max-w-xl">
-          Amenazas reales en tiempo real. Seleccioná incidentes y generá un challenge personalizado basado en las últimas amenazas activas.
+          Real threats, in real time. Select incidents and generate a custom challenge based on the latest active threats.
         </p>
 
         {fetchedAt && !isLoading && (
           <p className="font-mono text-xs text-muted-foreground/50 mt-3">
-            {cached ? "// cached · " : "// actualizado · "}
+            {cached ? "// cached · " : "// updated · "}
             {formatFetchedAt(fetchedAt)}
           </p>
         )}
@@ -177,14 +177,14 @@ export function NewsFeed() {
         <div className="flex items-start gap-3 px-5 py-4 rounded-lg border border-red-500/20 bg-red-500/5">
           <AlertCircle className="h-4 w-4 text-red-400 flex-shrink-0 mt-0.5" />
           <div>
-            <p className="font-mono text-sm text-red-400">Error al cargar el feed</p>
+            <p className="font-mono text-sm text-red-400">Failed to load the feed</p>
             <p className="font-mono text-xs text-red-400/60 mt-1">{error}</p>
           </div>
         </div>
       ) : items.length === 0 ? (
         <div className="py-16 text-center">
           <p className="font-mono text-sm text-muted-foreground">
-            // No se encontraron amenazas para esta categoría
+            // No threats found for this category
           </p>
         </div>
       ) : (

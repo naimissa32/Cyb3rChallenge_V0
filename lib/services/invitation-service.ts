@@ -124,7 +124,7 @@ export async function acceptInvitation(
   // If this is an email-targeted invitation, ensure only the intended recipient can accept it
   if (invitation.email !== null) {
     if (!userEmail || userEmail.toLowerCase() !== invitation.email.toLowerCase()) {
-      throw new Error("Esta invitación fue enviada a otra dirección de email")
+      throw new Error("This invitation was sent to a different email address")
     }
   }
 

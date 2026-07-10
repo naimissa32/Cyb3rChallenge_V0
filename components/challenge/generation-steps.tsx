@@ -38,13 +38,13 @@ const getStepIndexFromProgress = (progress: number, message?: string): number =>
 }
 
 const ALL_STEPS = [
-  "Recopilando información en OWASP Top Ten",
-  "Revisando fuentes de CVE recientes",
-  "Consultando bases de datos de vulnerabilidades",
-  "Diseñando el escenario y generando preguntas",
-  "Revisando contenido",
-  "Guardando challenge",
-  "Challenge generado exitosamente",
+  "Gathering OWASP Top Ten intelligence",
+  "Reviewing recent CVE sources",
+  "Querying vulnerability databases",
+  "Designing the scenario and generating questions",
+  "Reviewing content",
+  "Saving challenge",
+  "Challenge generated successfully",
 ]
 
 export function GenerationSteps({ currentStep, progress }: GenerationStepsProps) {

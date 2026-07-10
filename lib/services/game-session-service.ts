@@ -9,7 +9,7 @@ import { logger, LogCategory } from '@/lib/utils/logger'
 
 /**
  * Closes all game sessions for a given challenge (any status).
- * Called when a challenge ends so every play link for that challenge shows "enlace no válido".
+ * Called when a challenge ends so every play link for that challenge shows "link no longer valid".
  *
  * @param challengeId - The ID of the challenge
  * @returns The number of sessions updated to finished

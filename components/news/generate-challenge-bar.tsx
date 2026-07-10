@@ -17,7 +17,7 @@ export function GenerateChallengeBar({ count, onGenerate, onClear }: GenerateCha
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0" />
           <span className="font-mono text-sm text-green-500">
-            {count} amenaza{count !== 1 ? "s" : ""} seleccionada{count !== 1 ? "s" : ""}
+            {count} threat{count !== 1 ? "s" : ""} selected
           </span>
         </div>
 
@@ -28,14 +28,14 @@ export function GenerateChallengeBar({ count, onGenerate, onClear }: GenerateCha
             onClick={onClear}
             className="font-mono text-xs text-muted-foreground hover:text-foreground"
           >
-            Limpiar
+            Clear
           </Button>
           <Button
             size="sm"
             onClick={onGenerate}
             className="font-mono text-xs bg-green-500/10 hover:bg-green-500/20 border border-green-500/30 hover:border-green-500/60 text-green-400 hover:text-green-300 transition-all duration-200"
           >
-            Generar Challenge →
+            Generate Challenge →
           </Button>
         </div>
       </div>

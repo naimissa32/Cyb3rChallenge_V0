@@ -124,7 +124,7 @@ export function NewsItemCard({ item, isTagged, onToggleTag, relevantToStack }: N
         <button
           type="button"
           onClick={onToggleTag}
-          aria-label={isTagged ? "Quitar tag" : "Agregar tag"}
+          aria-label={isTagged ? "Remove tag" : "Add tag"}
           className={cn(
             "flex-shrink-0 p-1 rounded transition-colors duration-200",
             isTagged
