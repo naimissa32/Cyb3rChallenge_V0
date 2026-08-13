@@ -111,8 +111,7 @@ export async function POST(
         if (gameSession.hostParticipates) {
             logger.info(LogCategory.API, 'checking_host_player', 'Checking if host has player entry', {
                 sessionId,
-                hostId: authUser.id,
-                existingPlayersCount: gameSession.players.length,
+                data: { hostId: authUser.id, existingPlayersCount: gameSession.players.length },
             })
             
             // Try to find existing host player only by name/email match (do NOT use players[0] as fallback:
@@ -139,20 +138,18 @@ export async function POST(
                 
                 logger.info(LogCategory.API, 'host_player_created', 'Created player entry for host', {
                     sessionId,
-                    hostId: authUser.id,
-                    playerId: hostPlayer.id,
+                    data: { hostId: authUser.id, playerId: hostPlayer.id },
                 })
             } else {
                 logger.info(LogCategory.API, 'host_player_exists', 'Using existing player entry', {
                     sessionId,
-                    hostId: authUser.id,
-                    playerId: hostPlayer.id,
+                    data: { hostId: authUser.id, playerId: hostPlayer.id },
                 })
             }
         } else {
             logger.info(LogCategory.API, 'host_facilitator_mode', 'Host is in facilitator mode, not creating player entry', {
                 sessionId,
-                hostId: authUser.id,
+                data: { hostId: authUser.id },
             })
         }
 
@@ -185,9 +182,11 @@ export async function POST(
 
         logger.info(LogCategory.API, 'game_session_started', 'Game session started successfully', {
             sessionId,
-            hostId: authUser.id,
-            playerCount: updatedSession.players.length,
-            questionCount: updatedSession.challenge.questions.length,
+            data: {
+                hostId: authUser.id,
+                playerCount: updatedSession.players.length,
+                questionCount: updatedSession.challenge.questions.length,
+            },
         })
 
         // Get first question for response

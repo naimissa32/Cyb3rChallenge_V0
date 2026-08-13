@@ -122,8 +122,7 @@ export async function POST(
 
         logger.info(LogCategory.API, 'player_joined', 'Player joined game session', {
             sessionId,
-            playerId: player.id,
-            playerName: player.name,
+            data: { playerId: player.id, playerName: player.name },
         })
 
         // Fetch updated session with all players

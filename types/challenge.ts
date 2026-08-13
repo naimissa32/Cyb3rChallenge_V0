@@ -40,6 +40,7 @@ export interface ChallengeCreateInput {
   creatorId?: string
   researchSources?: string[] | null
   metadata?: Record<string, unknown> | null
+  status?: ChallengeStatus
   questions: QuestionCreateInput[]
 }
 

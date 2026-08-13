@@ -22,6 +22,10 @@ export async function getCurrentUser(): Promise<AuthResult> {
   try {
     const supabase = await createClient()
 
+    if (!supabase) {
+      return { user: null, error: 'Supabase is not configured' }
+    }
+
     // Use getUser() to validate the JWT signature
     // This ensures the session is valid and not expired
     const {
@@ -31,7 +35,7 @@ export async function getCurrentUser(): Promise<AuthResult> {
 
     if (error) {
       logger.warn(LogCategory.API, 'auth_error', 'Failed to get user from session', {
-        error: error.message,
+        error: new Error(error.message),
       })
       return { user: null, error: error.message }
     }

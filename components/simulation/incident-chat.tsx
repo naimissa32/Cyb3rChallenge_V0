@@ -405,7 +405,12 @@ export function IncidentChat() {
             {/* Action cards — appear after lead message finishes */}
             {cardsVisible && displayActions.length > 0 && (() => {
               const executed   = displayActions.filter((a) => a.state === "executed")
-              const actionable = displayActions.filter((a) => a.state === "available" || a.state === "recommended")
+              // "status" is a meta/utility command (always typeable, per command-parser.ts),
+              // not a real investigative step — excluded here the same way it's excluded
+              // from scoring/sequencing elsewhere (rubric-engine.ts, decision-analytics.ts).
+              const actionable = displayActions.filter(
+                (a) => (a.state === "available" || a.state === "recommended") && a.id !== "status"
+              )
 
               return (
                 <div className="mt-2 mb-4 animate-cards-in">

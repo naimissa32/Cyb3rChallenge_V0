@@ -98,8 +98,8 @@ export function validateOpenEnded(
         }
     } catch (error) {
         logger.warn(LogCategory.VALIDATION, 'regex_validation_error', 'Invalid regex pattern', {
-            pattern: correctAnswer,
-            error: error instanceof Error ? error.message : String(error),
+            data: { pattern: correctAnswer },
+            error: error instanceof Error ? error : new Error(String(error)),
         })
     }
 
@@ -239,7 +239,7 @@ export function validateAnswer(
             )
         } else {
             logger.warn(LogCategory.VALIDATION, 'unknown_question_type', 'Unknown question type', {
-                questionType,
+                data: { questionType },
             })
             // Default to open-ended validation
             return validateOpenEnded(String(playerAnswer), String(correctAnswer))
@@ -247,7 +247,7 @@ export function validateAnswer(
     } catch (error) {
         logger.error(LogCategory.VALIDATION, 'validation_error', 'Error validating answer', {
             error: error instanceof Error ? error : new Error(String(error)),
-            questionType,
+            data: { questionType },
         })
         // On error, default to incorrect
         return {

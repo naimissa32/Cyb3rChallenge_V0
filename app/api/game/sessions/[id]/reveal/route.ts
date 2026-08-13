@@ -125,11 +125,12 @@ export async function GET(
 
     // Get correct answer text
     const correctAnswer = currentQuestion.correctAnswer
+    const correctAnswerIndex = Number(correctAnswer)
     const correctAnswerText =
       currentQuestion.type === 'multiple-choice'
         ? currentQuestion.options?.find(
-            (opt, idx) => idx === (correctAnswer as number)
-          )?.text || `Option ${String.fromCharCode(65 + (correctAnswer as number))}`
+            (opt, idx) => idx === correctAnswerIndex
+          )?.text || `Option ${String.fromCharCode(65 + correctAnswerIndex)}`
         : String(correctAnswer)
 
     logger.info(LogCategory.API, 'reveal_data_fetched', 'Reveal data fetched successfully', {

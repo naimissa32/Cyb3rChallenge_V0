@@ -135,6 +135,7 @@ function validateChallengeStructure(parsed: unknown): ChallengeCreateInput {
     if (question.type !== 'multiple-choice' && question.type !== 'open-ended') {
       throw new Error(`Question ${index} has invalid type: ${question.type}`)
     }
+    const type: 'multiple-choice' | 'open-ended' = question.type
 
     // Validate text
     if (typeof question.text !== 'string' || question.text.length === 0) {
@@ -142,7 +143,9 @@ function validateChallengeStructure(parsed: unknown): ChallengeCreateInput {
     }
 
     // Validate correctAnswer
-    if (question.type === 'multiple-choice') {
+    let correctAnswer: string | number
+    let options: unknown[] | undefined
+    if (type === 'multiple-choice') {
       if (typeof question.correctAnswer !== 'number') {
         throw new Error(`Question ${index} (multiple-choice) has invalid correctAnswer: must be a number`)
       }
@@ -154,11 +157,14 @@ function validateChallengeStructure(parsed: unknown): ChallengeCreateInput {
       if (question.correctAnswer < 0 || question.correctAnswer >= question.options.length) {
         throw new Error(`Question ${index} (multiple-choice) has correctAnswer out of bounds`)
       }
+      correctAnswer = question.correctAnswer
+      options = question.options
     } else {
       // open-ended
       if (typeof question.correctAnswer !== 'string' || question.correctAnswer.length === 0) {
         throw new Error(`Question ${index} (open-ended) has invalid correctAnswer: must be a non-empty string`)
       }
+      correctAnswer = question.correctAnswer
     }
 
     // Validate explanation
@@ -172,16 +178,16 @@ function validateChallengeStructure(parsed: unknown): ChallengeCreateInput {
       : []
 
     return {
-      type: question.type,
+      type,
       text: question.text,
-      correctAnswer: question.correctAnswer,
+      correctAnswer,
       explanation: question.explanation,
       sources,
       order: index,
-      options: question.type === 'multiple-choice' ? question.options.map((opt: unknown, optIndex: number) => ({
+      options: options?.map((opt: unknown, optIndex: number) => ({
         text: typeof opt === 'string' ? opt : String(opt),
         order: optIndex,
-      })) : undefined,
+      })),
     }
   })
 

@@ -45,8 +45,7 @@ export function sanitizeInput(
   // Check length
   if (sanitized.length > opts.maxLength) {
     logger.warn(LogCategory.VALIDATION, 'input_too_long', 'Input exceeds maximum length', {
-      length: sanitized.length,
-      maxLength: opts.maxLength,
+      data: { length: sanitized.length, maxLength: opts.maxLength },
     })
     sanitized = sanitized.substring(0, opts.maxLength)
   }
@@ -68,7 +67,7 @@ export function sanitizeInput(
   // Validate allowed characters
   if (opts.allowedChars && !opts.allowedChars.test(sanitized)) {
     logger.warn(LogCategory.VALIDATION, 'invalid_characters', 'Input contains invalid characters', {
-      input: sanitized.substring(0, 100), // Log first 100 chars only
+      data: { input: sanitized.substring(0, 100) }, // Log first 100 chars only
     })
     // Remove invalid characters
     sanitized = sanitized.split('').filter((char) => opts.allowedChars!.test(char)).join('')

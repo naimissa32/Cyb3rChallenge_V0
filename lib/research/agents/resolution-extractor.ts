@@ -202,7 +202,8 @@ function buildTimeline(text: string, patches: PatchInfo[]): ResolutionStep[] {
     steps.push({
       date: patch.releaseDate,
       action: `Patch released: ${patch.vendor} ${patch.product} ${patch.version}`,
-      description: patch.description
+      description: patch.description,
+      source: patch.downloadUrl || `${patch.vendor} ${patch.product}`
     })
   }
   

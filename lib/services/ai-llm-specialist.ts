@@ -224,7 +224,7 @@ export async function generateChallenge(
             'parse_response',
             () => parseChallengeResponse(response, (error) => {
                 logger.warn(LogCategory.LLM, 'parse_response', 'Parsing error, generating retry prompt', {
-                    error: error instanceof Error ? error : new Error(String(error)),
+                    error: new Error(error),
                 })
                 return generateRetryPrompt(error)
             })

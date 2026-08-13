@@ -139,12 +139,10 @@ export async function POST(request: NextRequest) {
         }
 
         // Create game session
-        // Note: hostParticipates field exists in schema - using type assertion for Prisma client compatibility
         const gameSessionRaw = await prisma.gameSession.create({
             data: {
                 challengeId,
                 hostId,
-                // @ts-expect-error - hostParticipates exists in schema but Prisma types may need regeneration
                 hostParticipates,
                 status: 'lobby',
                 currentQuestion: 0,

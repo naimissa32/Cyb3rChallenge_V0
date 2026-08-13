@@ -13,6 +13,7 @@ import type { Challenge, ChallengeCreateInput } from '@/types/challenge'
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/types/api'
 import { getCurrentUser } from '@/lib/middleware/auth'
 import { logger, LogCategory } from '@/lib/utils/logger'
+import { challengeUpdateSchema } from '@/lib/validations/challenge'
 
 /**
  * GET /api/challenges/[id]
@@ -63,7 +64,11 @@ export async function GET(
             )
         }
 
-        // Check authorization (if user is not the creator, they can still view published challenges)
+        // Check authorization (if user is not the creator, they can still view published challenges).
+        // There is no anonymous-session tracking, so an anonymous (creatorId === null) draft cannot
+        // be scoped to "its" creator — it must stay 403 for everyone except once published, same as
+        // any other unowned/draft content. Do not special-case creatorId === null here: doing so would
+        // make every anonymously-created draft (including correctAnswer/explanation) world-readable.
         if (challenge.status !== 'published' && challenge.creatorId !== userId) {
             return NextResponse.json(
                 createErrorResponse(
@@ -187,8 +192,22 @@ export async function PUT(
             )
         }
 
-        // Parse request body
-        const body: Partial<ChallengeCreateInput> = await request.json()
+        // Parse and validate request body
+        const rawBody = await request.json()
+        const parsed = challengeUpdateSchema.safeParse(rawBody)
+
+        if (!parsed.success) {
+            return NextResponse.json(
+                createErrorResponse(
+                    ApiErrorCode.VALIDATION_ERROR,
+                    'Invalid challenge update payload',
+                    parsed.error.flatten()
+                ),
+                { status: 400 }
+            )
+        }
+
+        const body: Partial<ChallengeCreateInput> = parsed.data
 
         // Update challenge
         const challenge = await prisma.challenge.update({
@@ -213,7 +232,8 @@ export async function PUT(
         })
 
         // If questions are provided, update them using a transaction for atomicity
-        if (body.questions) {
+        const questions = body.questions
+        if (questions) {
             const updated = await prisma.$transaction(async (tx) => {
                 // Delete existing questions (cascade will delete options)
                 await tx.question.deleteMany({
@@ -222,7 +242,7 @@ export async function PUT(
 
                 // Create all questions with their options in one transaction
                 const createdQuestions = await Promise.all(
-                    body.questions.map(async (q, index) => {
+                    questions.map(async (q, index) => {
                         const question = await tx.question.create({
                             data: {
                                 challengeId: id,

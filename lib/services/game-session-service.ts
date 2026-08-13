@@ -33,8 +33,8 @@ export async function closeAllSessionsForChallenge(challengeId: string): Promise
         select: { id: true },
       })
       logger.info(LogCategory.API, 'sessions_closed', 'Closed all sessions for challenge', {
-        challengeId,
         data: {
+          challengeId,
           sessionsClosed: result.count,
           sessionIds: closed.map((s) => s.id),
         },
@@ -44,7 +44,7 @@ export async function closeAllSessionsForChallenge(challengeId: string): Promise
     return result.count
   } catch (error) {
     logger.error(LogCategory.API, 'close_sessions_error', 'Failed to close sessions for challenge', {
-      challengeId,
+      data: { challengeId },
       error: error instanceof Error ? error : new Error(String(error)),
     })
     throw error

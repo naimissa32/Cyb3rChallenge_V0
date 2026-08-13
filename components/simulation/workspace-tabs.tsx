@@ -1,11 +1,12 @@
 "use client"
 
 import { useState, useRef, useEffect, useMemo, type KeyboardEvent } from "react"
+import type React from "react"
 
 import { cn } from "@/lib/utils"
 import { useSimulationStore } from "@/store/simulation-store"
 import { useUISounds } from "@/hooks/use-ui-sounds"
-import type { Artifact, ChatRole, TerminalEntry } from "@/types/simulation"
+import type { Artifact, ChatRole, GameAction, TerminalEntry } from "@/types/simulation"
 
 // ─── Tab types ────────────────────────────────────────────────────────────────
 
@@ -89,6 +90,48 @@ function getGhostSuffix(input: string, allCommands: string[]): string {
   return match ? match.slice(input.length) : ""
 }
 
+// ─── Command chips (available/recommended actions, clickable into the input) ──
+
+interface CommandChipsProps {
+  actions: GameAction[]
+  onSelect: (command: string) => void
+}
+
+function CommandChips({ actions, onSelect }: CommandChipsProps): React.ReactElement | null {
+  // "status" is a meta/utility command, always typeable, not a real next step —
+  // excluded here the same way incident-chat.tsx excludes it from "Próximos pasos".
+  const actionable = actions.filter(
+    (a) => (a.state === "available" || a.state === "recommended") && a.id !== "status"
+  )
+
+  if (actionable.length === 0) return null
+
+  return (
+    <div className="flex flex-wrap gap-1.5 px-4 pt-2 pb-1.5 border-t border-white/5 flex-shrink-0">
+      {actionable.map((action) => {
+        const isRecommended = action.state === "recommended"
+        return (
+          <button
+            key={action.id}
+            type="button"
+            title={action.description}
+            onClick={() => onSelect(action.command)}
+            className={cn(
+              "font-mono text-[10px] px-2 py-1 rounded border transition-colors duration-150 whitespace-nowrap",
+              isRecommended
+                ? "border-green-400/50 bg-green-500/10 text-green-300 hover:bg-green-500/20"
+                : "border-green-500/20 bg-white/[0.02] text-zinc-400 hover:border-green-500/40 hover:text-green-300"
+            )}
+          >
+            {isRecommended && <span className="mr-1 text-green-400">★</span>}
+            {action.command}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function TerminalTab() {
   const terminalHistory = useSimulationStore((s) => s.terminalHistory)
   const executeCommand = useSimulationStore((s) => s.executeCommand)
@@ -156,6 +199,15 @@ function TerminalTab() {
           )
         })}
       </div>
+
+      {/* Command chips — available/recommended actions, click to fill the prompt */}
+      <CommandChips
+        actions={actions}
+        onSelect={(command) => {
+          setInputValue(command)
+          inputRef.current?.focus()
+        }}
+      />
 
       {/* Input row */}
       <div

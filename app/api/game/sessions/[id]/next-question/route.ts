@@ -112,8 +112,7 @@ export async function POST(
 
       logger.info(LogCategory.API, 'game_session_finished', 'Game session finished', {
         sessionId,
-        hostId: authUser.id,
-        totalQuestions,
+        data: { hostId: authUser.id, totalQuestions },
       })
 
       // Close all other active sessions for this challenge
@@ -122,8 +121,8 @@ export async function POST(
         const { closeAllSessionsForChallenge } = await import('@/lib/services/game-session-service')
         const closedCount = await closeAllSessionsForChallenge(gameSession.challengeId)
         logger.info(LogCategory.API, 'challenge_sessions_closed', 'Closed all sessions for challenge', {
-          challengeId: gameSession.challengeId,
           data: {
+            challengeId: gameSession.challengeId,
             closedCount,
             currentSessionId: sessionId,
           },
@@ -131,7 +130,7 @@ export async function POST(
       } catch (error) {
         // Log error but don't fail the request - the current session is already closed
         logger.error(LogCategory.API, 'close_other_sessions_error', 'Failed to close other sessions', {
-          challengeId: gameSession.challengeId,
+          data: { challengeId: gameSession.challengeId },
           error: error instanceof Error ? error : new Error(String(error)),
         })
       }
@@ -176,8 +175,7 @@ export async function POST(
 
     logger.info(LogCategory.API, 'question_advanced', 'Question advanced successfully', {
       sessionId,
-      previousQuestion: gameSession.currentQuestion,
-      currentQuestion: nextQuestionIndex,
+      data: { previousQuestion: gameSession.currentQuestion, currentQuestion: nextQuestionIndex },
     })
 
     return NextResponse.json(

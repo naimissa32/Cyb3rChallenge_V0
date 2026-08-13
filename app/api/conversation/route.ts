@@ -6,7 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { createConversationSession, processUserMessage, getConversationState } from '@/lib/services/chat-orchestrator'
+import { createConversationSession, processUserMessage, getConversationState, parseYesNo } from '@/lib/services/chat-orchestrator'
 import type { ChatResponse } from '@/types/conversation'
 import { ApiErrorCode, createErrorResponse, createSuccessResponse } from '@/types/api'
 import { checkRateLimit, DEFAULT_RATE_LIMITS } from '@/lib/middleware/rate-limit'
@@ -84,11 +84,7 @@ export async function POST(request: NextRequest) {
 
         // Get current state to check if we're about to start generation
         const currentState = await getConversationState(currentSessionId)
-        const isAboutToGenerate = currentState?.stage === 'confirm' &&
-            (sanitizedMessage.toLowerCase().includes('sí') ||
-                sanitizedMessage.toLowerCase().includes('yes') ||
-                sanitizedMessage.toLowerCase().includes('confirmar') ||
-                sanitizedMessage.toLowerCase().includes('confirm'))
+        const isAboutToGenerate = currentState?.stage === 'confirm' && parseYesNo(sanitizedMessage)
 
         // Apply stricter rate limiting when starting generation
         if (isAboutToGenerate) {

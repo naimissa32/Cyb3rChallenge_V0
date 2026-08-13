@@ -379,16 +379,10 @@ async function handleGreetingStage(
     state: ConversationState,
     userMessage: string
 ): Promise<ChatResponse> {
-    const greeting = `¡Hola! 👋 Voy a ayudarte a crear un challenge personalizado de ciberseguridad.
-
-¿Sobre qué tema te gustaría enfocarte? Puedes mencionar servicios, tecnologías o áreas específicas (ej: "AWS IAM y Okta", "vulnerabilidades web", etc.)`
-
-    await updateConversationStage(state.sessionId, 'topic')
-
-    return {
-        message: greeting,
-        stage: 'topic',
-    }
+    // The client already shows a static greeting before the user types anything,
+    // so their first message is already their answer to "what topic" — process it
+    // as such instead of re-echoing the greeting and discarding their input.
+    return handleTopicStage(state, userMessage)
 }
 
 /**
@@ -407,14 +401,14 @@ async function handleTopicStage(
         services,
     })
 
-    const response = `Excelente elección. ${topic} es un tema muy relevante.
+    const response = `Great choice. ${topic} is a very relevant topic.
 
-¿Qué aspecto específico te interesa más?
+Which specific angle interests you most?
 
-A) Configuración y troubleshooting técnico
-B) Vulnerabilidades e incident response
-C) Best practices y hardening
-D) Déjame sugerirte basado en vulnerabilidades recientes`
+A) Technical configuration and troubleshooting
+B) Vulnerabilities and incident response
+C) Best practices and hardening
+D) Let me suggest one based on recent vulnerabilities`
 
     return {
         message: response,
@@ -434,20 +428,20 @@ async function handleFocusStage(
 
     if (!focus) {
         return {
-            message: 'Por favor elige una opción válida (A, B, C o D)',
+            message: 'Please pick a valid option (A, B, C or D)',
             stage: 'focus',
         }
     }
 
     await updateConversationStage(state.sessionId, 'audience', { focus })
 
-    const response = `Perfecto, vamos con ${getFocusLabel(focus)}.
+    const response = `Perfect, let's go with ${getFocusLabel(focus)}.
 
-¿Para qué nivel de audiencia es este challenge?
+What audience level is this challenge for?
 
-• Junior (< 2 años de experiencia)
-• Mid-level (2-5 años)
-• Senior (5+ años)
+• Junior (< 2 years of experience)
+• Mid-level (2-5 years)
+• Senior (5+ years)
 • Mixed team`
 
     return {
@@ -468,20 +462,20 @@ async function handleAudienceStage(
 
     if (!audience) {
         return {
-            message: 'Por favor elige un nivel válido (Junior, Mid-level, Senior o Mixed)',
+            message: 'Please pick a valid level (Junior, Mid-level, Senior or Mixed)',
             stage: 'audience',
         }
     }
 
     await updateConversationStage(state.sessionId, 'format', { audience })
 
-    const response = `Genial, apuntaremos a nivel ${getAudienceLabel(audience)}. 🎯
+    const response = `Great, we'll target ${getAudienceLabel(audience)} level. 🎯
 
-¿Cuántas preguntas quieres que tenga el challenge?
+How many questions do you want the challenge to have?
 
-• 5 preguntas (15-20 min) - Gratis ✅
-• 10 preguntas (30-40 min) - Premium ⭐
-• Personalizado (especifica el número)`
+• 5 questions (15-20 min) - Free ✅
+• 10 questions (30-40 min) - Premium ⭐
+• Custom (specify a number)`
 
     return {
         message: response,
@@ -501,7 +495,7 @@ async function handleFormatStage(
 
     if (!questionCount || questionCount < 1) {
         return {
-            message: 'Por favor especifica un número válido de preguntas (mínimo 1)',
+            message: 'Please specify a valid number of questions (minimum 1)',
             stage: 'format',
         }
     }
@@ -510,9 +504,9 @@ async function handleFormatStage(
         questionCount,
     })
 
-    const response = `Perfecto, ${questionCount} preguntas para un challenge de ~${Math.round(questionCount * 3)}-${Math.round(questionCount * 4)} minutos.
+    const response = `Perfect, ${questionCount} questions for a ~${Math.round(questionCount * 3)}-${Math.round(questionCount * 4)} minute challenge.
 
-¿Quieres incluir preguntas con comandos CLI? (Sí/No)`
+Want to include questions with CLI commands? (Yes/No)`
 
     return {
         message: response,
@@ -541,11 +535,11 @@ async function handleWarRoomStage(
         warRoomMode,
     })
 
-    const response = `Perfecto. Aquí está el resumen de tu challenge:
+    const response = `Perfect. Here's your challenge summary:
 
 ${summary}
 
-¿Todo se ve bien? Responde "Sí" para generar el challenge o "No" para editar algo.`
+Does everything look good? Reply "Yes" to generate the challenge or "No" to change something.`
 
     return {
         message: response,
@@ -588,7 +582,7 @@ async function handleCompletedStage(
         })
 
         return {
-            message: '¡Perfecto! Vamos a crear otro challenge. ¿Sobre qué tema te gustaría crear el challenge?',
+            message: "Great! Let's create another challenge. What topic would you like this one to be about?",
             stage: 'greeting',
             collected: {},
         }
@@ -603,7 +597,7 @@ async function handleCompletedStage(
         lower.includes('show')
     ) {
         return {
-            message: 'Challenge generado exitosamente! 🎉\n\nPuedes ver tus challenges en la página de Challenges. ¿Quieres crear otro challenge?',
+            message: 'Challenge generated successfully! 🎉\n\nYou can see your challenges on the Challenges page. Want to create another one?',
             stage: 'completed',
             collected: state.collected,
         }
@@ -611,7 +605,7 @@ async function handleCompletedStage(
 
     // Default: offer options
     return {
-        message: `¡Challenge generado exitosamente! 🎉\n\n¿Qué te gustaría hacer ahora?\n\n• Crear otro challenge\n• Ver el challenge generado\n• Editar el challenge\n\nSolo dime qué prefieres.`,
+        message: `Challenge generated successfully! 🎉\n\nWhat would you like to do now?\n\n• Create another challenge\n• View the generated challenge\n• Edit the challenge\n\nJust let me know what you prefer.`,
         stage: 'completed',
         collected: state.collected,
     }
@@ -628,7 +622,7 @@ async function handleConfirmStage(
 
     if (!confirmed) {
         return {
-            message: '¿Qué te gustaría cambiar? Puedes decirme qué ajustar.',
+            message: "What would you like to change? Let me know what to adjust.",
             stage: 'confirm',
         }
     }
@@ -644,7 +638,7 @@ async function handleConfirmStage(
     })
 
     return {
-        message: '¡Perfecto! Comenzando la generación de tu challenge... Esto puede tomar unos momentos.',
+        message: "Perfect! Starting to generate your challenge... This may take a few moments.",
         stage: 'generating',
         progress: 0,
     }
@@ -681,7 +675,7 @@ export async function startChallengeGeneration(
 
     try {
         // Step 1: Research (20%)
-        const researchMessage = 'Investigando vulnerabilidades recientes...'
+        const researchMessage = 'Researching recent vulnerabilities...'
         logger.info(LogCategory.GENERATION, 'research_step', 'Starting research phase', {
             sessionId,
             data: { progress: 20 },
@@ -741,7 +735,7 @@ export async function startChallengeGeneration(
         }
 
         // Step 2: Generate challenge (60%)
-        const generationMessage = 'Generando challenge con IA...'
+        const generationMessage = 'Generating challenge with AI...'
         logger.info(LogCategory.GENERATION, 'llm_generation_step', 'Starting LLM generation phase', {
             sessionId,
             data: { progress: 60 },
@@ -801,7 +795,7 @@ export async function startChallengeGeneration(
         }
 
         // Step 3: Save challenge to database (90%)
-        const saveMessage = 'Guardando challenge...'
+        const saveMessage = 'Saving challenge...'
         logger.info(LogCategory.GENERATION, 'save_step', 'Starting database save phase', {
             sessionId,
             data: {
@@ -939,7 +933,7 @@ export async function startChallengeGeneration(
         await updateConversationStage(sessionId, 'completed', updatedCollected)
 
         // Step 4: Complete (100%)
-        const completeMessage = 'Challenge generado exitosamente!'
+        const completeMessage = 'Challenge generated successfully!'
         const totalDuration = Date.now() - generationStartTime
 
         logger.info(LogCategory.GENERATION, 'save_step', 'Challenge saved successfully', {
@@ -1047,26 +1041,26 @@ function parseQuestionCount(text: string): number | null {
     return null
 }
 
-function parseYesNo(text: string): boolean {
+export function parseYesNo(text: string): boolean {
     const normalized = text.toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     return normalized.startsWith('si') || normalized.startsWith('yes') || normalized.startsWith('y')
 }
 
 function getFocusLabel(focus: FocusArea): string {
     const labels: Record<FocusArea, string> = {
-        technical: 'Configuración y troubleshooting técnico',
-        vulnerabilities: 'Vulnerabilidades e incident response',
-        'best-practices': 'Best practices y hardening',
-        mixed: 'Enfoque mixto basado en vulnerabilidades recientes',
+        technical: 'Technical configuration and troubleshooting',
+        vulnerabilities: 'Vulnerabilities and incident response',
+        'best-practices': 'Best practices and hardening',
+        mixed: 'Mixed focus based on recent vulnerabilities',
     }
     return labels[focus]
 }
 
 function getAudienceLabel(audience: AudienceLevel): string {
     const labels: Record<AudienceLevel, string> = {
-        junior: 'Junior (< 2 años)',
-        mid: 'Mid-level (2-5 años)',
-        senior: 'Senior (5+ años)',
+        junior: 'Junior (< 2 years)',
+        mid: 'Mid-level (2-5 years)',
+        senior: 'Senior (5+ years)',
         mixed: 'Mixed team',
     }
     return labels[audience]
@@ -1079,27 +1073,27 @@ function buildConfirmationSummary(
     const parts: string[] = []
 
     if (collected.topic) {
-        parts.push(`📌 Tema: ${collected.topic}`)
+        parts.push(`📌 Topic: ${collected.topic}`)
     }
 
     if (collected.focus) {
-        parts.push(`🎯 Enfoque: ${getFocusLabel(collected.focus)}`)
+        parts.push(`🎯 Focus: ${getFocusLabel(collected.focus)}`)
     }
 
     if (collected.audience) {
-        parts.push(`👥 Audiencia: ${getAudienceLabel(collected.audience)}`)
+        parts.push(`👥 Audience: ${getAudienceLabel(collected.audience)}`)
     }
 
     if (collected.questionCount) {
-        parts.push(`❓ Preguntas: ${collected.questionCount}`)
+        parts.push(`❓ Questions: ${collected.questionCount}`)
     }
 
     if (additional.includeCommands) {
-        parts.push(`💻 Incluir comandos CLI: Sí`)
+        parts.push(`💻 Include CLI commands: Yes`)
     }
 
     if (additional.warRoomMode) {
-        parts.push(`🚨 War Room Mode: Activado`)
+        parts.push(`🚨 War Room Mode: On`)
     }
 
     return parts.join('\n')

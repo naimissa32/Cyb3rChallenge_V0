@@ -68,8 +68,7 @@ export async function POST(
 
     logger.info(LogCategory.API, 'session_ended_host_left', 'Session ended because host left', {
       sessionId,
-      challengeId: gameSession.challengeId,
-      data: { closedCount, callerId: authUser?.id ?? 'anonymous' },
+      data: { challengeId: gameSession.challengeId, closedCount, callerId: authUser?.id ?? 'anonymous' },
     })
 
     return NextResponse.json(

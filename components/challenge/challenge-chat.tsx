@@ -37,7 +37,7 @@ export function ChallengeChat({
     {
       id: "1",
       role: "assistant",
-      content: "¡Hola! 👋 Voy a ayudarte a crear un challenge personalizado de ciberseguridad. ¿Sobre qué tema te gustaría enfocarte?",
+      content: "Hey! 👋 I'll help you create a custom cybersecurity challenge. What topic would you like to focus on?",
       timestamp: new Date(),
     },
   ])
@@ -160,17 +160,17 @@ export function ChallengeChat({
       // Provide user-friendly error messages
       let userFriendlyMessage = errorMessage
       if (errorMessage.includes("Failed to fetch") || errorMessage.includes("NetworkError")) {
-        userFriendlyMessage = "Error de conexión. Por favor verifica tu conexión e intenta de nuevo."
+        userFriendlyMessage = "Connection error. Please check your connection and try again."
       }
-      
-      toast.error("Error al enviar mensaje", {
+
+      toast.error("Failed to send message", {
         description: userFriendlyMessage,
       })
 
       const errorMsg: Message = {
         id: Date.now().toString(),
         role: "assistant",
-        content: `Lo siento, encontré un error: ${userFriendlyMessage}. Por favor intenta de nuevo.`,
+        content: `Sorry, I ran into an error: ${userFriendlyMessage}. Please try again.`,
         timestamp: new Date(),
       }
       setMessages((prev) => [...prev, errorMsg])
@@ -206,7 +206,7 @@ export function ChallengeChat({
         // Check for timeout
         if (attempts >= MAX_POLLING_ATTEMPTS) {
           stopPolling()
-          throw new Error("El proceso está tomando más tiempo del esperado. Por favor intenta de nuevo.")
+          throw new Error("This is taking longer than expected. Please try again.")
         }
 
         const response = await fetch(`/api/challenges/generate/${sessionId}`, {
@@ -236,13 +236,13 @@ export function ChallengeChat({
         // Update progress message
         if (status.progress > 0) {
           // Use message from backend if available, otherwise generate one
-          const progressMessage = status.message 
+          const progressMessage = status.message
             ? `${status.message} (${status.progress}%)`
-            : status.status === 'researching' 
-            ? `Investigando vulnerabilidades... (${status.progress}%)`
+            : status.status === 'researching'
+            ? `Researching vulnerabilities... (${status.progress}%)`
             : status.status === 'generating'
-            ? `Generando challenge... (${status.progress}%)`
-            : `Procesando... (${status.progress}%)`
+            ? `Generating challenge... (${status.progress}%)`
+            : `Processing... (${status.progress}%)`
           
           onGenerationStart(progressMessage)
         }
@@ -263,7 +263,7 @@ export function ChallengeChat({
               const completionMessage: Message = {
                 id: Date.now().toString(),
                 role: "assistant",
-                content: "¡Perfecto! He creado tu challenge. Revisa el preview a la derecha y haz los ajustes que necesites.",
+                content: "Perfect! I've created your challenge. Check out the preview on the right and make any adjustments you need.",
                 timestamp: new Date(),
               }
               setMessages((prev) => [...prev, completionMessage])
@@ -274,22 +274,22 @@ export function ChallengeChat({
             stopPolling()
             setIsLoading(false)
             setIsInGeneration(false)
-            const errorMsg = status.error || "Ocurrió un error durante la generación"
-            
-            toast.error("Error en la generación", {
+            const errorMsg = status.error || "An error occurred during generation"
+
+            toast.error("Generation failed", {
               description: errorMsg,
               action: {
-                label: "Reintentar",
+                label: "Retry",
                 onClick: () => {
                   setInput("")
                 },
               },
             })
-            
+
             const errorMessage: Message = {
               id: Date.now().toString(),
               role: "assistant",
-              content: `Lo siento, hubo un error: ${errorMsg}. Por favor intenta crear otro challenge.`,
+              content: `Sorry, something went wrong: ${errorMsg}. Please try creating another challenge.`,
               timestamp: new Date(),
             }
             setMessages((prev) => [...prev, errorMessage])
@@ -315,10 +315,10 @@ export function ChallengeChat({
         
         // Only show toast if it's not already shown (avoid duplicates)
         if (!errorMessage.includes("timeout")) {
-          toast.error("Error al verificar estado", {
+          toast.error("Failed to check status", {
             description: errorMessage,
             action: {
-              label: "Reintentar",
+              label: "Retry",
               onClick: () => {
                 setInput("")
                 inputRef.current?.focus()
@@ -330,7 +330,7 @@ export function ChallengeChat({
         const errorMsg: Message = {
           id: Date.now().toString(),
           role: "assistant",
-          content: `Lo siento, hubo un error: ${errorMessage}. Por favor intenta de nuevo.`,
+          content: `Sorry, something went wrong: ${errorMessage}. Please try again.`,
           timestamp: new Date(),
         }
         setMessages((prev) => [...prev, errorMsg])
@@ -407,7 +407,7 @@ export function ChallengeChat({
           <div className="flex justify-start">
             <div className="bg-muted rounded-lg px-4 py-2 flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">Pensando...</span>
+              <span className="text-sm text-muted-foreground">Thinking...</span>
             </div>
           </div>
         )}
@@ -422,7 +422,7 @@ export function ChallengeChat({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder="Escribe tu respuesta..."
+            placeholder="Type your answer..."
             disabled={isLoading || isGenerating || isInGeneration}
             className="flex-1"
           />
